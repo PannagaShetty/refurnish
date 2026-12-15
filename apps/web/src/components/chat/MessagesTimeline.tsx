@@ -77,6 +77,8 @@ import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplat
 import { type ChatFileAttachment, type TurnDiffSummary } from "../../types";
 import {
   ArrowRightIcon,
+  EyeIcon,
+  HistoryIcon,
   BotIcon,
   CircleAlertIcon,
   MessageSquareIcon,
@@ -137,7 +139,7 @@ import {
   type TimelineRow,
 } from "./timelineRowContext";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
-import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
+import { ActivityShimmerOverlay } from "./TimelineRowParts";
 import {
   WorkGroupSection,
   WorkingTimelineRow,
@@ -2153,9 +2155,9 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
   return (
     <div
       className={cn(
-        isWorkLogRow || isWorkLogEvent
+        isWorkLogRow || isWorkLogEvent || row.kind === "turn-fold"
           ? undefined
-          : row.kind === "turn-fold" || row.kind === "working"
+          : row.kind === "working"
             ? "pb-1.5"
             : row.kind === "message" && row.groupedWithNext
               ? "pb-1"
@@ -2398,22 +2400,35 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
     ctx.onToggleTurnFold(row.runId),
   );
 
+  const Icon = row.wakeSummary ? EyeIcon : HistoryIcon;
   return (
-    <div className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1">
-      <div className="relative flex items-center gap-1">
-        <WorkDisclosure
-          expanded={row.expanded}
-          loading={loading}
-          onToggle={toggle}
-          agents={row.agents}
-          label={error ? `${row.label} · ${error}` : row.label}
-        />
-        <TimelineRowTimestamp
-          createdAt={row.createdAt}
-          timestampFormat={ctx.timestampFormat}
-          className="ms-auto"
-        />
-      </div>
+    <div className="pb-1">
+      <WorkDisclosure
+        compact
+        expanded={row.expanded}
+        loading={loading}
+        onToggle={toggle}
+        agents={row.agents}
+        label={
+          <>
+            <Icon className="size-3.5 shrink-0" aria-hidden />
+            {row.wakeSummary && !row.expanded && (
+              <span className="truncate">{row.wakeSummary}</span>
+            )}
+            {row.duration ? (
+              <>
+                <span className="sr-only">{row.label}</span>
+                <span aria-hidden className="shrink-0">
+                  {row.duration}
+                </span>
+              </>
+            ) : (
+              row.label
+            )}
+            {error && <span className="text-destructive">{error}</span>}
+          </>
+        }
+      />
       {loading ? <WorkHistorySkeleton /> : null}
     </div>
   );

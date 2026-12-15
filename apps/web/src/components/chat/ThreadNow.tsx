@@ -13,6 +13,14 @@ export interface ThreadNowItem {
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
+  /** The composer separates the background process from the current turn. */
+  readonly background?: {
+    readonly summary: string;
+    readonly preview: string;
+    readonly command: boolean;
+    readonly startedAtMs: number | null;
+    readonly controls: ReactNode;
+  };
 }
 
 /** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */

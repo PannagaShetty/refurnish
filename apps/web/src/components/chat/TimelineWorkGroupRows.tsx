@@ -20,7 +20,13 @@ import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
-import { ChevronDownIcon, ChevronRightIcon, Minimize2Icon, XIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  Minimize2Icon,
+  TerminalIcon,
+  XIcon,
+} from "lucide-react";
 import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import {
@@ -356,6 +362,7 @@ function ExpandedWorkGroupEntries({
 const workEntryKey = (entry: TimelineWorkEntry) => entry.id;
 
 export function WorkDisclosure({
+  compact = false,
   expanded,
   loading,
   onToggle,
@@ -367,6 +374,7 @@ export function WorkDisclosure({
   onToggle: () => void;
   agents: Extract<TimelineRow, { kind: "turn-fold" }>["agents"];
   label: ReactNode;
+  compact?: boolean;
 }) {
   const gt = useGT();
   const count = agents?.running ?? 0;
@@ -378,9 +386,12 @@ export function WorkDisclosure({
       data-scroll-anchor-ignore
       onClick={onToggle}
       aria-busy={loading}
-      className="flex min-w-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+      className={cn(
+        "flex min-w-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        compact && "min-h-6 max-w-full text-xs text-muted-foreground/85 hover:bg-foreground/5",
+      )}
     >
-      <span>
+      <span className={compact ? "flex min-w-0 items-center gap-1.5" : undefined}>
         {label}
         {!expanded && count > 0 ? (
           <>
@@ -698,6 +709,22 @@ export function LiveWorkEntryTimelineRow({
       ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+  if (row.composerStatus && item?.type === "command_execution" && !failed && !thoughtLine) {
+    return (
+      <WorkDisclosure
+        compact
+        expanded={row.expanded}
+        agents={undefined}
+        onToggle={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
+        label={
+          <>
+            <TerminalIcon aria-hidden className="size-3.5 shrink-0" />
+            {gt`Tool calls`}
+          </>
+        }
+      />
+    );
+  }
 
   return (
     <button

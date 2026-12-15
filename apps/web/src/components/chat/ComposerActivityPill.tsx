@@ -11,6 +11,8 @@ import { turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
 import { turnItemIsWorkspacePreparation } from "@t3tools/client-runtime/state/turn-item-presentation";
+import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import type { EnvironmentId, RunId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -23,6 +25,7 @@ import {
   FileDiffIcon,
   LoaderIcon,
   MessageCircleQuestionMarkIcon,
+  TerminalIcon,
 } from "lucide-react";
 import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 import { observeResize } from "~/lib/observeResize";
@@ -30,6 +33,7 @@ import { tickTextContent } from "~/lib/tickTextContent";
 import { cn } from "~/lib/utils";
 import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { ThreadNow, type ThreadNowItem } from "./ThreadNow";
 import { AgentElapsed } from "./AgentElapsed";
@@ -59,23 +63,21 @@ export interface ComposerActivity {
   scroll: { summary: string | null; onClick: () => void } | null;
 }
 
-const minutes = new Intl.NumberFormat(undefined, {
-  style: "unit",
-  unit: "minute",
-  unitDisplay: "long",
-});
-const seconds = new Intl.NumberFormat(undefined, {
-  style: "unit",
-  unit: "second",
-  unitDisplay: "long",
-});
-const durationParts = new Intl.ListFormat(undefined, { type: "conjunction", style: "long" });
-
-function elapsed(start: number, now: number) {
-  const time = Math.max(0, Math.floor((now - start) / 1000));
-  if (time < 60) return seconds.format(time);
-  const mins = minutes.format(Math.floor(time / 60));
-  return time % 60 ? durationParts.format([mins, seconds.format(time % 60)]) : mins;
+function ActivityTime({ start, environmentId }: { start: number; environmentId: EnvironmentId }) {
+  const m = useMessages();
+  return (
+    <span
+      data-activity="elapsed"
+      className="truncate text-muted-foreground tabular-nums"
+      ref={tickTextContent((now) => {
+        const duration = Math.max(
+          0,
+          Math.floor((toServerClock(environmentId, now) - start) / 1000),
+        );
+        return duration === 0 ? "0s" : formatDuration(duration * 1000, m);
+      }, true)}
+    />
+  );
 }
 
 function Diff({ totals }: { totals: ReturnType<typeof turnChanges>["totals"] }) {
@@ -143,7 +145,18 @@ export function ComposerActivityPill({
   const key = questionId ?? attention?.id ?? runId ?? "active";
   const [toggle, setToggle] = useState<{ key: string; open: boolean } | null>(null);
   const expanded = toggle?.key === key ? toggle.open : !!questionId || !!attention;
-  const detail = !!question || !!status || agents.length > 0 || !!totals;
+  const background = work?.background;
+  const current =
+    activity?.working && runId
+      ? activity.items.findLast(({ item }) => item.runId === runId && item.status === "running")
+      : null;
+  const command =
+    current?.item.type === "command_execution" &&
+    !turnItemIsWorkspacePreparation(current.item) &&
+    !activity?.compacting
+      ? commandDisplayText(current.item.input)
+      : null;
+  const detail = !!question || !!status || !!command || agents.length > 0 || !!totals;
   const open = expanded && detail && (!voice || (!!attention && !question));
   // Only celebrate a turn observed live. Opening old threads must not resurface old results.
   const liveRun = useRef<RunId | null>(null);
@@ -164,29 +177,40 @@ export function ComposerActivityPill({
   }, [working, runId, completed, open, questionId, dictating]);
   const done = !!runId && recent === runId && !working && !!completed;
   if (!voice && !question && !working && !done && !scroll) return null;
-  const current =
-    working && runId
-      ? activity?.items.findLast(({ item }) => item.runId === runId && item.status === "running")
-      : null;
   const task = activity?.compacting
     ? gt`Compacting context`
-    : current?.item.type === "subagent"
-      ? null
-      : current?.item.type === "reasoning"
+    : command
+      ? gt`Working`
+      : current?.item.type === "subagent"
+        ? null
+        : current?.item.type === "reasoning"
+          ? gt`Thinking`
+          : current?.item.type === "assistant_message"
+            ? gt`Writing`
+            : current &&
+                isCompleteTurnItemRow(current) &&
+                !turnItemIsWorkspacePreparation(current.item)
+              ? stepLabel(
+                  projectedWorkEntry(current, m),
+                  activity?.workspaceRoot,
+                  !!activity?.workspaceRoot?.includes("\\"),
+                  m,
+                )
+              : null;
+  // An older shell can outlive its turn. Its age must never label a new turn.
+  const foreground = activity?.working || activity?.compacting;
+  const backgroundOnly = !foreground && !attention && !!background;
+  const started = backgroundOnly
+    ? background.startedAtMs
+    : activity?.startedAt && foreground
+      ? Date.parse(activity.startedAt)
+      : null;
+  const fallback =
+    runningAgents > 0
+      ? waitingOnSubagentsLabel(runningAgents, m)
+      : runId
         ? gt`Thinking`
-        : current?.item.type === "assistant_message"
-          ? gt`Writing`
-          : current &&
-              isCompleteTurnItemRow(current) &&
-              !turnItemIsWorkspacePreparation(current.item)
-            ? stepLabel(
-                projectedWorkEntry(current, m),
-                activity?.workspaceRoot,
-                !!activity?.workspaceRoot?.includes("\\"),
-                m,
-              )
-            : null;
-  const started = activity?.startedAt ? Date.parse(activity.startedAt) : NaN;
+        : gt`Working`;
   const fileLabel =
     totals?.count === 1 ? gt`1 file changed` : gt`${{ count: totals?.count ?? 0 }} files changed`;
   const label = question
@@ -196,16 +220,10 @@ export function ComposerActivityPill({
         ? fileLabel
         : gt`Done`
       : (attention?.title ??
-        (work?.id.startsWith("run-stop:") ? work.title : null) ??
-        (activity?.working && current?.item.type !== "reasoning" ? task || null : null) ??
-        work?.title ??
+        (background ? null : work?.title) ??
+        task ??
         activity?.startup ??
-        (task ||
-          (runningAgents > 0
-            ? waitingOnSubagentsLabel(runningAgents, m)
-            : runId
-              ? gt`Thinking`
-              : gt`Working`)));
+        (backgroundOnly ? background.summary : fallback));
   const summary = !!question || working || done;
   const prompt = question && request?.questions[question.questionIndex];
   const compactQuestion =
@@ -225,9 +243,11 @@ export function ComposerActivityPill({
           data-activity="inner"
           style={{
             width: open
-              ? status || (question && !compactQuestion)
+              ? attention || (question && !compactQuestion)
                 ? "min(460px,100cqi)"
-                : "min(308px,100cqi)"
+                : background || command
+                  ? "min(352px,100cqi)"
+                  : "min(308px,100cqi)"
               : "max-content",
           }}
         >
@@ -237,7 +257,48 @@ export function ComposerActivityPill({
             </div>
           ) : open ? (
             <div data-activity="details">
-              <ThreadNow attention={attention} work={work} goal={null} />
+              <ThreadNow attention={attention} work={background ? null : work} goal={null} />
+              {command && command !== background?.preview && (
+                <div data-activity="command">
+                  <TerminalIcon aria-hidden />
+                  <SharedTooltipTrigger
+                    render={
+                      <code dir="ltr" className="truncate">
+                        {command}
+                      </code>
+                    }
+                    label={
+                      <code className="line-clamp-6 whitespace-pre-wrap wrap-anywhere">
+                        {command}
+                      </code>
+                    }
+                  />
+                </div>
+              )}
+              {background && (
+                <div data-activity="background">
+                  <div data-activity="process">
+                    {work?.icon}
+                    <span className="truncate font-medium">{gt`Background`}</span>
+                    {!backgroundOnly && background.startedAtMs !== null && activity && (
+                      <ActivityTime
+                        start={background.startedAtMs}
+                        environmentId={activity.environmentId}
+                      />
+                    )}
+                    <span data-activity="controls">{background.controls}</span>
+                  </div>
+                  <div data-activity="command">
+                    {background.command ? (
+                      <code dir="ltr" className="truncate">
+                        {background.preview}
+                      </code>
+                    ) : (
+                      <span className="truncate">{background.preview}</span>
+                    )}
+                  </div>
+                </div>
+              )}
               {totals && (
                 <button
                   type="button"
@@ -349,15 +410,8 @@ export function ComposerActivityPill({
                 {!question &&
                   (done && totals ? (
                     <Diff totals={totals} />
-                  ) : working && activity && Number.isFinite(started) ? (
-                    <span
-                      data-activity="elapsed"
-                      className="truncate text-muted-foreground tabular-nums"
-                      ref={tickTextContent(
-                        (now) => elapsed(started, toServerClock(activity.environmentId, now)),
-                        true,
-                      )}
-                    />
+                  ) : working && activity && started !== null && Number.isFinite(started) ? (
+                    <ActivityTime start={started} environmentId={activity.environmentId} />
                   ) : null)}
                 {detail && (
                   <ChevronUpIcon className={cn("text-muted-foreground", open && "rotate-180")} />

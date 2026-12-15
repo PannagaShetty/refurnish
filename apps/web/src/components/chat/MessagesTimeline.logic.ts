@@ -649,6 +649,8 @@ type MessagesTimelineRowContent =
     }
   | {
       kind: "turn-fold";
+      duration?: string;
+      wakeSummary?: string;
       agents?: TurnAgents | undefined;
       deferredWorkItemIds?: ReadonlyArray<string>;
       id: string;
@@ -831,6 +833,8 @@ function deriveTerminalAssistantMessageIds(timelineEntries: ReadonlyArray<Timeli
 }
 
 interface TurnFold {
+  duration?: string;
+  wakeSummary?: string;
   runId: RunId;
   anchorEntryId: string;
   createdAt: string;
@@ -1181,6 +1185,7 @@ function timelineEntryToTurnFoldReplyEntry(entry: TimelineEntry): TurnFoldReplyE
 }
 
 interface TurnGroup {
+  notification: WorkLogEntry | null;
   entries: Array<TimelineEntry>;
   /** An imported V1 turn, keyed by its prompt instead of a run. */
   runless: boolean;
@@ -1217,7 +1222,11 @@ function groupTimelineEntriesByTurn(
   // Key runless responses per prompt to prevent V2 runs unfolding imported turns.
   let runlessKey: RunId | null = null;
   let responseKey: RunId | null = null;
-  let pendingBoundary: { createdAt: string; anchorEntryId: string } | null = null;
+  let pendingBoundary: {
+    createdAt: string;
+    anchorEntryId: string;
+    notification: WorkLogEntry | null;
+  } | null = null;
   const wakeTargetByRunId = new Map<RunId, RunId>();
   const completedWakeIds = new Set<string>();
   const wakes = createSubagentWakeMatcher();
@@ -1245,7 +1254,7 @@ function groupTimelineEntriesByTurn(
     } else if (timelineEntryStartsResponse(entry)) {
       const nextEntry = timelineEntries[index + 1];
       pendingBoundary = nextEntry
-        ? { createdAt: entry.createdAt, anchorEntryId: nextEntry.id }
+        ? { createdAt: entry.createdAt, anchorEntryId: nextEntry.id, notification: wake }
         : null;
       const boundaryRunId = responseBoundaryRunId(entry);
       runlessKey = boundaryRunId == null ? RunId.make(`runless:${entry.id}`) : null;
@@ -1285,6 +1294,7 @@ function groupTimelineEntriesByTurn(
         entries: [],
         runless: runId === runlessKey,
         startBoundary: pendingBoundary?.createdAt ?? null,
+        notification: pendingBoundary?.notification ?? null,
         anchorEntryId: pendingBoundary?.anchorEntryId ?? entry.id,
         steerSegments: [],
       };
@@ -1525,11 +1535,29 @@ function deriveTurnFolds(input: {
     const segmentHiddenIds = (entries: ReadonlyArray<TimelineEntry>) =>
       new Set(entries.flatMap((entry) => (hiddenEntryIds.has(entry.id) ? [entry.id] : [])));
     const firstSegment = group.entries.slice(0, group.steerSegments[0]?.startIndex);
-    foldsByAnchorEntryId.set(group.anchorEntryId, {
+    // A routine PR update and the work it triggered share one disclosure.
+    // Expanding still reveals the full notification, including the original links.
+    const notice = group.notification?.projectedItem?.item;
+    const wake =
+      !isStoppedTurn &&
+      notice?.type === "notification" &&
+      notice.runId === runId &&
+      notice.source.kind === "monitor" &&
+      notice.source.pullRequest &&
+      !notice.source.pullRequest.watchEnded &&
+      !notice.source.otherPullRequests?.length &&
+      (notice.outcome === "completed" || notice.outcome === "updated")
+        ? notice
+        : null;
+    const anchorEntryId = wake?.id ?? group.anchorEntryId;
+    const hidden = segmentHiddenIds(firstSegment);
+    foldsByAnchorEntryId.set(anchorEntryId, {
       runId,
-      anchorEntryId: group.anchorEntryId,
+      anchorEntryId,
+      ...(!isStoppedTurn && duration ? { duration } : {}),
+      ...(wake ? { wakeSummary: wake.summary } : {}),
       createdAt: group.startBoundary ?? firstEntry.createdAt,
-      hiddenEntryIds: segmentHiddenIds(firstSegment),
+      hiddenEntryIds: wake ? new Set([wake.id, ...hidden]) : hidden,
       entryIds: new Set(firstSegment.map((entry) => entry.id)),
       label,
     });
@@ -2351,6 +2379,8 @@ export function deriveMessagesTimelineRows(
             ),
         runId: turnFold.runId,
         label: turnFold.label,
+        ...(turnFold.duration ? { duration: turnFold.duration } : {}),
+        ...(turnFold.wakeSummary ? { wakeSummary: turnFold.wakeSummary } : {}),
         agents: agentsByRun.get(turnFold.runId),
         expanded,
       });
@@ -3273,7 +3303,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bf.createdAt &&
         a.label === bf.label &&
         a.expanded === bf.expanded &&
-        (a.kind !== "turn-fold" || (bf.kind === "turn-fold" && shallow(a.agents, bf.agents))) &&
+        (a.kind !== "turn-fold" ||
+          (bf.kind === "turn-fold" &&
+            a.duration === bf.duration &&
+            a.wakeSummary === bf.wakeSummary &&
+            shallow(a.agents, bf.agents))) &&
         anchors.length === nextAnchors.length &&
         anchors.every((id, index) => id === nextAnchors[index])
       );
