@@ -531,7 +531,7 @@ describe("deriveMessagesTimelineRows", () => {
     }
   });
 
-  it("splits a settled turn's work at each steer and keeps the total time on top", () => {
+  it("groups steers above one fold and restores chronological work when opened", () => {
     const runId = RunId.make("steered-run");
     const time = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
     const message = (
@@ -588,24 +588,21 @@ describe("deriveMessagesTimelineRows", () => {
         supportsConversationRollback: false,
       });
 
-    const segmentKey = RunId.make(`${runId}:steer:steer`);
     const collapsed = rows(new Set());
     expect(collapsed.map((row) => row.id)).toEqual([
       "prompt",
-      `turn-fold:${runId}`,
       "steer",
-      `turn-fold:${segmentKey}`,
+      `turn-fold:${runId}`,
       "final",
-      "late-subagent",
     ]);
-    expect(collapsed[1]).toMatchObject({ label: "Worked for 30s" });
-    expect(collapsed[3]).toMatchObject({ label: "Continued for 20s", createdAt: time(10) });
-
-    expect(rows(new Set([segmentKey])).map((row) => row.id)).toEqual([
+    expect(collapsed[0]).toMatchObject({ groupedWithNext: true });
+    expect(collapsed[1]).toMatchObject({ groupedWithPrevious: true, continuesSteer: true });
+    expect(collapsed[2]).toMatchObject({ label: "Worked for 30s" });
+    expect(rows(new Set([runId])).map((row) => row.id)).toEqual([
       "prompt",
       `turn-fold:${runId}`,
+      "work-before-steer",
       "steer",
-      `turn-fold:${segmentKey}`,
       "work-after-steer",
       "final",
       "late-subagent",
@@ -2041,7 +2038,7 @@ describe("v2 run and attempt history", () => {
             completedAt: null,
             updatedAt: {},
             type,
-            message: "Stopped",
+            message: "Stopped by user",
           },
         } as never,
       });

@@ -577,7 +577,7 @@ function LiveActivityRow({
   return (
     <div
       ref={animated ? observeVisibleAnimation : undefined}
-      className="relative min-h-6 w-fit max-w-full min-w-0 overflow-hidden rounded-md text-sm leading-relaxed"
+      className="relative min-h-6 w-fit max-w-full min-w-0 overflow-hidden rounded-md text-xs leading-relaxed"
     >
       <LiveActivityContent
         label={label}
@@ -703,7 +703,7 @@ export function LiveWorkEntryTimelineRow({
       ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
-  if (row.composerStatus && item?.type === "command_execution" && !failed && !thoughtLine) {
+  if (row.composerStatus && !failed && item?.type !== "approval_request") {
     return (
       <WorkDisclosure
         compact

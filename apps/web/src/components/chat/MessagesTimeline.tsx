@@ -662,7 +662,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const toolCallVisibility =
     findActive && preferredToolCallVisibility === "zen" ? "hideAll" : preferredToolCallVisibility;
   const revealedMessageId = citationRequest?.citation.messageId ?? null;
-  // Imported turns and post-steer work fold under synthetic keys, not the entries' run ids.
+  // Imported turns fold under synthetic keys, not the entries' run ids.
   const findFoldRunIds = findActive
     ? timelineTurnFoldRunIdsByEntryId(
         {
@@ -771,6 +771,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     latestRun,
     runningRunId,
     expandedRunIds: visibleExpandedRunIds,
+    retryableWorkspacePreparationRunIds,
     composerStatus: composerStatus && !isPreparingWorktree && worktreeSetup?.phase !== "running",
     composerAgents: composerAgents && !findActive && !revealedMessageId,
     subagentRequests,
@@ -2158,7 +2159,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           : row.kind === "working"
             ? "pb-1.5"
             : row.kind === "message" && row.groupedWithNext
-              ? "pb-1"
+              ? "pb-0.5"
               : (row.kind === "message" &&
                     row.message.role === "assistant" &&
                     !row.showAssistantMeta) ||
@@ -2317,15 +2318,13 @@ function ContextCompactionTimelineRow({
     <div
       role="separator"
       aria-label={row.failure ? `${label}: ${row.failure}` : label}
-      className="py-1"
+      className="text-xs"
     >
       <div
         ref={row.active ? observeVisibleAnimation : undefined}
         className={cn(
           "relative w-fit max-w-full overflow-hidden",
-          row.compacted &&
-            !row.failed &&
-            "mx-auto py-0.5 text-xs tabular-nums opacity-80 [&_svg]:size-3 [&_span]:text-xs",
+          row.compacted && !row.failed && "mx-auto tabular-nums opacity-80 [&_svg]:size-3.5",
         )}
       >
         {renderRow(false)}
@@ -2435,7 +2434,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
   const Chevron = row.expanded ? ChevronDownIcon : ChevronRightIcon;
 
   return (
-    <div className="border-b border-border/60 pb-1 pe-0.5">
+    <div className="pb-1 pe-0.5">
       <button
         type="button"
         aria-expanded={row.expanded}
@@ -2445,7 +2444,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
         aria-busy={loading}
         aria-label={error ? undefined : row.label}
         aria-describedby={error ? undefined : reasonId}
-        className="flex w-full cursor-pointer select-none flex-wrap items-center gap-x-2.5 rounded-md p-1 text-start text-sm leading-relaxed text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        className="flex w-full cursor-pointer select-none flex-wrap items-center gap-x-2.5 rounded-md p-1 text-start text-xs leading-relaxed text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         <span className="flex min-w-0 items-center gap-1 wrap-anywhere">
           {row.label}

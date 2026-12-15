@@ -1020,8 +1020,7 @@ function UserTimelineRow({
   }
   const attachmentsAboveText = filesAboveText || recordings.length > 0;
 
-  // Touch shows actions all the time, and narrow lanes have no room beside the
-  // bubble, so both keep the actions on their own line.
+  // Keep actions reachable on touch. On desktop, grouped bubbles share the gutter.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
   const messageActions = (
     <div
@@ -1037,6 +1036,11 @@ function UserTimelineRow({
         >
           <T>Open thread</T>
         </InlineButton>
+      ) : null}
+      {row.continuesSteer &&
+      (row.message.inputIntent === "steer" ||
+        row.message.inputIntent === "promoted_queued_to_steer") ? (
+        <UserMessageIntentMarker intent={row.message.inputIntent} unread={false} />
       ) : null}
       <time className="sr-only" dateTime={row.message.createdAt}>
         {formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
@@ -1070,12 +1074,11 @@ function UserTimelineRow({
     </div>
   );
   const footerActions =
-    !folded || expanded ? (
+    !floatActions && (!folded || expanded) ? (
       <div
         className={cn(
           "flex justify-end",
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
-          floatActions && "@min-[37rem]:hidden",
           ACTIONS_REVEAL_CLASS_NAME,
         )}
       >
@@ -1303,7 +1306,7 @@ function UserTimelineRow({
         {floatActions ? (
           <div
             className={cn(
-              "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex",
+              "absolute end-full top-1/2 me-2 flex w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2",
               ACTIONS_REVEAL_CLASS_NAME,
             )}
           >

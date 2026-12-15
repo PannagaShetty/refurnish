@@ -35,6 +35,7 @@ import {
 } from "@t3tools/client-runtime/state/subagent-display";
 import {
   ProviderDriverKind,
+  RUN_STOPPED_BY_USER_REASON,
   type ModelSelection,
   type OrchestrationV2ModelSwitch,
   type OrchestrationV2Notification,
@@ -110,8 +111,10 @@ export function V2LifecycleRow(props: {
         }
         label={
           <span className="wrap-anywhere">
-            {gt`Run interrupted`}
-            {reason ? <span className="whitespace-pre-wrap opacity-70"> {reason}</span> : null}
+            {item.message === RUN_STOPPED_BY_USER_REASON ? reason : gt`Run interrupted`}
+            {reason && item.message !== RUN_STOPPED_BY_USER_REASON ? (
+              <span className="whitespace-pre-wrap opacity-70"> {reason}</span>
+            ) : null}
           </span>
         }
         trailing={
@@ -637,7 +640,7 @@ function SubagentTimelineLink(props: {
     label: (
       <span className="flex min-w-0 items-baseline gap-2">
         <span
-          className="min-w-0 truncate font-medium text-foreground"
+          className="min-w-0 truncate font-medium text-foreground/85"
           dir={textDirection(props.title)}
         >
           {props.title}
