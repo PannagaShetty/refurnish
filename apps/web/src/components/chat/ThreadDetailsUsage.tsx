@@ -186,19 +186,21 @@ export function ThreadDetailsUsage({
             (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`);
           const count = pool?.columns.length ?? 1;
           const [weekly] = weeklyLimits;
+          const open = !(collapsed[key] ?? Boolean(weekly));
+          const compact = weekly && !open && groups.length === 1 && !accountLabel && !pool;
           const summary = weekly ? [weekly] : limits.length > 3 ? limits.slice(0, 2) : limits;
           const overflow = (weekly ? weeklyLimits : limits).length - summary.length;
           return (
             <Collapsible
               key={key}
-              open={!(collapsed[key] ?? Boolean(weekly))}
-              onOpenChange={(open) =>
-                setCollapsed((current) => ({ ...collapsedGroups(current), [key]: !open }))
+              open={open}
+              onOpenChange={(nextOpen) =>
+                setCollapsed((current) => ({ ...collapsedGroups(current), [key]: !nextOpen }))
               }
               className="col-span-3 min-w-0"
             >
               <CollapsibleTrigger render={<ThreadDetailsControl />} className="group/limits">
-                {driver ? (
+                {driver && !compact ? (
                   <ProviderInstanceIcon
                     driverKind={driver}
                     displayName={label}
@@ -206,7 +208,7 @@ export function ThreadDetailsUsage({
                   />
                 ) : null}
                 <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="truncate">{label}</span>
+                  <span className={compact ? "sr-only" : "truncate"}>{label}</span>
                   {weekly ? (
                     <span className="truncate text-xs font-normal text-muted-foreground group-aria-expanded/limits:hidden">
                       {weekly.reading.window.label}
@@ -247,7 +249,13 @@ export function ThreadDetailsUsage({
                       <span className="text-muted-foreground">+{overflow}</span>
                     ) : null}
                   </span>
-                  <span className="sr-only group-aria-expanded/limits:hidden">
+                  <span
+                    className={
+                      compact
+                        ? "-ms-1 text-xs font-normal text-muted-foreground lowercase"
+                        : "sr-only group-aria-expanded/limits:hidden"
+                    }
+                  >
                     {showUsed
                       ? gt({ context: "consumed usage" })`Used`
                       : gt({ context: "remaining usage" })`Left`}
