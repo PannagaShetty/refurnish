@@ -14,7 +14,14 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import {
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  MessageSquareDashedIcon,
+  PlusIcon,
+  ScaleIcon,
+} from "lucide-react";
 import {
   Fragment,
   type Ref,
@@ -115,6 +122,7 @@ interface BranchToolbarProps {
   projectId: ProjectId;
   worktreePath: string | null;
   isServerThread: boolean;
+  noProject?: boolean;
   /** Offers the workspace choice: the project folder is a repository or tracks one. */
   showGitControls: boolean;
   /** False when the project folder has no branch of its own to pick. Defaults to `showGitControls`. */
@@ -707,6 +715,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   projectId,
   worktreePath,
   isServerThread,
+  noProject = false,
   showGitControls,
   showBranchControls = showGitControls,
   draftId,
@@ -976,6 +985,26 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
+      {noProject ? (
+        <SharedTooltipTrigger
+          label={activeProject.workspaceRoot}
+          render={
+            <span
+              data-composer-context-control
+              data-composer-no-project
+              className="inline-flex h-6 min-w-0 items-center gap-1.5 px-1.75"
+              onContextMenu={(event) =>
+                showWorkspaceContextMenu(event, activeProject.workspaceRoot)
+              }
+            />
+          }
+        >
+          <MessageSquareDashedIcon aria-hidden="true" className="size-3 shrink-0" />
+          <ComposerContextLabel>
+            <T>No project</T>
+          </ComposerContextLabel>
+        </SharedTooltipTrigger>
+      ) : null}
       {trailing}
     </ComposerSurface.ContextStrip>
   );

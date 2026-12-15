@@ -214,7 +214,9 @@ export function ComposerControlsBar(props: {
         MODEL_TRIGGER_STATES,
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
-      {...(pickerOwnsModeShortcut ? { triggerShortcuts: "composer.mode" } : {})}
+      {...(pickerOwnsModeShortcut && !props.permissionsShownInStrip
+        ? { triggerShortcuts: "composer.mode" }
+        : {})}
       effortColumn={
         hasComposerModelOptions(traitsInput) ? (
           <ComposerEffortColumn traits={traitsInput} optionsOnly />
