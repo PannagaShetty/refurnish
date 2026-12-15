@@ -34,6 +34,7 @@
     "@noble/ciphers": "2.4.0",
     "@noble/hashes": "catalog:",
     "@pierre/diffs": "catalog:",
+    "@pierre/icons": "2.0.0-beta.6",
     "@pierre/trees": "catalog:",
     "@pierre/words": "file:deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz",
     "@t3tools/client-runtime": "workspace:*",

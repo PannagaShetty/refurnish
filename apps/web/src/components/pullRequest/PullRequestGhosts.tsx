@@ -9,7 +9,7 @@ import {
   TagIcon,
   UserPlusIcon,
   UsersIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { msg, T, useGT, useMessages, Var, select, plural, part } from "gt-react";
 import type { ReactNode } from "react";
 import {

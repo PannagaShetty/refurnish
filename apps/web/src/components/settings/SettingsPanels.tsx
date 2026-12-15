@@ -9,7 +9,7 @@ import {
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/classicIcons";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";

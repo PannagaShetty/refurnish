@@ -11,7 +11,7 @@ import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/th
 import type { ThreadGroup } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
-import { ListTreeIcon } from "lucide-react";
+import { ListTreeIcon } from "~/classicIcons";
 import { lazy, Suspense, useState } from "react";
 import { create } from "zustand";
 

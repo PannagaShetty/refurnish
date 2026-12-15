@@ -1,7 +1,7 @@
 import { resolveTimelineMinimapPreview, type TimelineMinimapItem } from "./timelineMinimapItems";
 import { useImperativeHandle, useRef, useState, type MouseEvent, type Ref } from "react";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon } from "~/classicIcons";
 import { Button } from "../ui/button";
 import {
   resolveTimelineMinimapHeightStyle,

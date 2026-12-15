@@ -22,11 +22,14 @@ import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
+  CalendarIcon,
+  ClockIcon,
   GaugeIcon,
   Minimize2Icon,
   RotateCcwIcon,
   TrendingUpIcon,
-} from "lucide-react";
+  type LucideIcon,
+} from "~/classicIcons";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -48,7 +51,10 @@ import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usa
 import { contextWindowSegments, formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
-import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
+import {
+  THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+  THREAD_DETAILS_PANEL_ROW_CLASS,
+} from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   nextPoolReset,
@@ -173,6 +179,7 @@ export function ThreadDetailsUsage({
           />
         ) : notice && quotas.length === 0 ? (
           <UsageRow
+            icon={ClockIcon}
             label={gt({ context: "usage limits row label" })`Limits`}
             fill={null}
             tone={null}
@@ -717,12 +724,20 @@ function LimitRow({
               ...timing,
               ...(account ? [account] : []),
             ].join(". ")}
-            className="@container/limit group/limit flex min-h-7 min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]"
+            className={cn(
+              THREAD_DETAILS_PANEL_ROW_CLASS,
+              "@container/limit group/limit flex items-center border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
+            )}
           />
         }
       >
-        <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground group-hover/limit:text-foreground">
-          <span className="wrap-anywhere">{window.label}</span>
+        {window.kind === "weekly" ? (
+          <CalendarIcon aria-hidden className="size-4 shrink-0 text-foreground/80" />
+        ) : (
+          <ClockIcon aria-hidden className="size-4 shrink-0 text-foreground/80" />
+        )}
+        <span className="flex min-w-0 items-center gap-1.5 text-foreground/80 group-hover/limit:text-foreground">
+          <span className="truncate font-medium">{window.label}</span>
           {chip ? (
             <AccountChip email={chip} />
           ) : name ? (
@@ -732,7 +747,7 @@ function LimitRow({
         {reset && !member && accounts === 1 && window.label.length <= 9 ? (
           <span
             aria-hidden
-            className="hidden shrink-0 items-center gap-1 text-2xs whitespace-nowrap text-muted-foreground/80 tabular-nums @min-[14rem]/limit:inline-flex"
+            className="hidden shrink-0 items-center gap-1 text-2xs whitespace-nowrap text-muted-foreground/80 tabular-nums @min-[16rem]/limit:inline-flex"
           >
             <RotateCcwIcon className="size-2.5" />
             {reset.duration}
@@ -765,10 +780,12 @@ function LimitRow({
   );
 }
 
-/** One label, hairline, and value row; the whole row opens the details tooltip. With `opensUsage` it links to the usage page. */
+/** One icon, label, optional hairline, and right-aligned value row, styled like the limit rows; the whole row opens the details tooltip. With `opensUsage` it links to the usage page. */
 export function UsageRow({
+  icon: Icon,
   label,
   fill,
+  showBar = true,
   tone,
   tick = null,
   value,
@@ -778,9 +795,12 @@ export function UsageRow({
   muted = false,
   opensUsage = false,
 }: {
+  readonly icon?: LucideIcon;
   readonly label: string;
-  /** Bar fill from 0 to 100. Null hides the bar. */
+  /** Bar fill from 0 to 100. Null hides the bar and mutes the value. */
   readonly fill: number | null;
+  /** False keeps the value color of a filled row without drawing the bar. */
+  readonly showBar?: boolean;
   readonly tone: UsageTone;
   /** A marker on the bar, from 0 to 100. */
   readonly tick?: number | null;
@@ -797,9 +817,10 @@ export function UsageRow({
   const rowProps = {
     "aria-label": [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". "),
     className: cn(
-      "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+      THREAD_DETAILS_PANEL_ROW_CLASS,
+      "@container/usage group/usage col-span-3 flex items-center border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:data-popup-open:bg-white/[0.08]",
       opensUsage
-        ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
+        ? "cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
     ),
   };
@@ -814,11 +835,16 @@ export function UsageRow({
           )
         }
       >
-        <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
+        {Icon ? <Icon aria-hidden className="size-4 shrink-0 text-foreground/80" /> : null}
+        <span className="min-w-0 truncate font-medium text-foreground/80 group-hover/usage:text-foreground">
           {label}
         </span>
-        {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
+        {showBar && fill !== null ? (
+          // A thin capacity hint next to the value; it drops out before it would squeeze the label.
+          <span
+            aria-hidden
+            className="relative ms-auto hidden h-[3px] w-full max-w-16 min-w-6 rounded-full bg-muted-foreground/25 @min-[15rem]/usage:block dark:bg-muted-foreground/20 forced-colors:outline"
+          >
             {fill > 0 ? (
               <span
                 className={cn(
@@ -829,10 +855,10 @@ export function UsageRow({
                     : tone === "warning"
                       ? "bg-warning"
                       : muted
-                        ? "bg-muted-foreground"
+                        ? "bg-muted-foreground/70"
                         : "bg-foreground/80",
                 )}
-                style={{ width: `max(${fill}%, 6px)` }}
+                style={{ width: `max(${fill}%, 3px)` }}
               />
             ) : null}
             {tick !== null ? (
@@ -846,9 +872,8 @@ export function UsageRow({
         ) : null}
         <span
           className={cn(
-            // Text-only rows span the bar column so they never widen the shared value column.
-            "text-end font-medium whitespace-nowrap tabular-nums",
-            fill === null && "col-span-2",
+            "ms-auto shrink-0 text-end font-medium whitespace-nowrap tabular-nums",
+            showBar && fill !== null && "@min-[15rem]/usage:ms-0",
             tone === "error"
               ? "text-error-foreground"
               : tone === "warning"

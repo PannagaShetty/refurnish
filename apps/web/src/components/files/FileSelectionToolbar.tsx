@@ -1,6 +1,6 @@
 import type { EditorSelection } from "@pierre/diffs/edit";
 import { useGT } from "gt-react";
-import { MessageCircleIcon, QuoteIcon } from "lucide-react";
+import { MessageCircleIcon, QuoteIcon } from "~/classicIcons";
 import {
   useEffect,
   useEffectEvent,

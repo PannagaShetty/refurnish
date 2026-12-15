@@ -1,6 +1,43 @@
-import type { SidebarRowToken } from "@t3tools/client-runtime/thread-row-layout";
+import {
+  isDefaultSidebarRowLayout as isDefaultSharedSidebarRowLayout,
+  resolveSidebarRowLayout as resolveSharedSidebarRowLayout,
+  storedSidebarRowLayout as storedSharedSidebarRowLayout,
+  type SidebarRowLayout,
+  type SidebarRowToken,
+  type StoredSidebarRowLayout,
+} from "@t3tools/client-runtime/thread-row-layout";
 
 export * from "@t3tools/client-runtime/thread-row-layout";
+
+/**
+ * The desktop sidebar's default card: icon, title and time on one line, and a second line only
+ * when the thread has live details, such as running terminals, a pull request or another machine.
+ * The provider shows in the hover card, not on every row. Saved layouts keep their own lines.
+ */
+export const DESKTOP_DEFAULT_STORED_LAYOUT: NonNullable<
+  Parameters<typeof resolveSharedSidebarRowLayout>[1]
+> = {
+  top: ["projectIcon", "title", "time"],
+  middle: [],
+  bottom: ["environment:wide", "spacer", "terminals", "subagents", "pullRequest", "issues"],
+  hidden: ["projectName", "branch:wide", "agents"],
+};
+
+// These shadow the shared exports above, so the sidebar, its drafts and the layout editor all
+// read the desktop default.
+export function resolveSidebarRowLayout(stored: StoredSidebarRowLayout): SidebarRowLayout {
+  return resolveSharedSidebarRowLayout(stored, DESKTOP_DEFAULT_STORED_LAYOUT);
+}
+
+export function isDefaultSidebarRowLayout(layout: SidebarRowLayout) {
+  return isDefaultSharedSidebarRowLayout(layout, DESKTOP_DEFAULT_STORED_LAYOUT);
+}
+
+export function storedSidebarRowLayout(layout: SidebarRowLayout): StoredSidebarRowLayout {
+  return storedSharedSidebarRowLayout(layout, DESKTOP_DEFAULT_STORED_LAYOUT);
+}
+
+export const DEFAULT_SIDEBAR_ROW_LAYOUT = resolveSidebarRowLayout({});
 
 const SHARED_TEXT_CLASS_NAME = "min-w-0 max-w-max basis-0 grow-[100]";
 

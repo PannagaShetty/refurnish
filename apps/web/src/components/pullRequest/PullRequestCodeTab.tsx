@@ -50,7 +50,7 @@ import {
   TriangleAlertIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";

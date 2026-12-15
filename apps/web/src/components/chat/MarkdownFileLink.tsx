@@ -11,7 +11,7 @@ import {
 import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
-import { FolderIcon } from "lucide-react";
+import { FolderIcon } from "~/classicIcons";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { readLocalApi } from "../../localApi";

@@ -18,7 +18,7 @@ import {
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "~/classicIcons";
 import { memo, type ReactNode, Suspense, use } from "react";
 
 import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";

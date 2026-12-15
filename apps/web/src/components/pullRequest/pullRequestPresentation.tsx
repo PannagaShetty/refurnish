@@ -21,7 +21,7 @@ import {
   UserCheckIcon,
   UserRoundIcon,
   UserRoundXIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Children, type CSSProperties, isValidElement, type ReactNode, useState } from "react";
 

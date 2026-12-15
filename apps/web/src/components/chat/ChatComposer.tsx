@@ -281,7 +281,7 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "~/classicIcons";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation } from "../../lib/assistantCitationNavigation";
@@ -298,6 +298,7 @@ import {
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
 import { usePendingUserInputDraft } from "./usePendingThreadRequests";
+import type { TimelineRowSharedState } from "./timelineRowContext";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
 import {
   composerRunsDraftLocally,
@@ -498,6 +499,7 @@ export interface ChatComposerProps {
     readonly connection: EnvironmentConnectionPresentation;
   } | null;
 
+  onRespondToApproval?: TimelineRowSharedState["onRespondToApproval"];
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
@@ -791,10 +793,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onFocus: onTypingGuardFocus,
     onBlur: onTypingGuardBlur,
     onSend: onTypingGuardSend,
-  } = useComposerTypingGuard(composerDraftTargetKey, [
-    ...pendingApprovals.map((request) => request.requestId),
-    ...incomingPendingUserInputs.map((request) => request.requestId),
-  ]);
+  } = useComposerTypingGuard(
+    composerDraftTargetKey,
+    pendingApprovals.map((request) => request.requestId),
+  );
   // A layout effect so the timeline never paints a held approval as answerable.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes held requests to the timeline without lifting per-keystroke typing state
   useLayoutEffect(() => {
@@ -804,12 +806,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     incomingPendingApproval && !heldRequestIds.has(incomingPendingApproval.requestId)
       ? incomingPendingApproval
       : null;
-  const holdingUserInput = incomingPendingUserInputs[0]
-    ? heldRequestIds.has(incomingPendingUserInputs[0].requestId)
-    : false;
-  const pendingUserInputs = holdingUserInput ? [] : incomingPendingUserInputs;
-  const activePendingProgress = holdingUserInput ? null : incomingPendingProgress;
-  const activePendingIsResponding = !holdingUserInput && incomingPendingIsResponding;
+  // Only borrow the full editor when the user explicitly asks for voice or files.
+  const [richAnswerKey, setRichAnswerKey] = useState<string | null>(null);
+  const questionRequest = incomingPendingUserInputs[0];
+  const questionKey =
+    questionRequest && incomingPendingProgress?.activeQuestion
+      ? JSON.stringify([
+          composerDraftTargetKey,
+          questionRequest.requestId,
+          incomingPendingProgress.activeQuestion.id,
+        ])
+      : null;
+  const hasAnswerFiles = (incomingPendingProgress?.activeDraft?.attachmentCount ?? 0) > 0;
+  const richAnswer = questionKey !== null && (questionKey === richAnswerKey || hasAnswerFiles);
+  const pendingUserInputs = richAnswer ? incomingPendingUserInputs : [];
+  const activePendingProgress = richAnswer ? incomingPendingProgress : null;
+  const activePendingIsResponding = richAnswer && incomingPendingIsResponding;
   const isLiteralPendingAnswer = activePendingProgress?.activeQuestion?.initialAnswer !== undefined;
   const isEditingQueuedMessage = editingQueuedAttachments !== null;
   const applyThreadModelPick = useApplyThreadModelPick();
@@ -843,7 +855,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsQuestionAttachments &&
     activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
     !activePendingIsResponding;
-  const questionRequest = pendingUserInputs[0];
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question request so off-screen voice commits ignore requests resolved afterward
   useLayoutEffect(() => {
     if (!activeThreadId || !questionRequest) return;
@@ -2396,19 +2408,44 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const activityPill = (
     <ComposerActivityPill
       activity={props.activity}
-      approval={activePendingApproval}
+      approval={
+        activePendingApproval && !questionRequest
+          ? {
+              approval: activePendingApproval,
+              respondingRequestIds,
+              canOperateThread,
+              onRespondToApproval: props.onRespondToApproval,
+              activeThreadEnvironmentId: environmentId,
+            }
+          : null
+      }
       voice={voice}
       question={
-        showComposerTopDrawer
+        questionRequest
           ? {
-              pendingUserInputs,
+              pendingUserInputs: incomingPendingUserInputs,
+              answerField: {
+                richAnswer,
+                onChange: (id, value) =>
+                  onChangeActivePendingUserInputCustomAnswer(
+                    id,
+                    value,
+                    value.length,
+                    value.length,
+                    false,
+                  ),
+                onPrevious: onPreviousActivePendingUserInputQuestion,
+                onToggleEditor:
+                  hasAnswerFiles || voiceInputActive
+                    ? undefined
+                    : () => setRichAnswerKey(richAnswer ? null : questionKey),
+              },
               cwd: gitCwd ?? undefined,
               threadRef: routeThreadRef,
               disabled: !canOperateThread,
-              respondingRequestIds:
-                activePendingIsResponding && activePendingUserInput
-                  ? [...respondingRequestIds, activePendingUserInput.requestId]
-                  : respondingRequestIds,
+              respondingRequestIds: incomingPendingIsResponding
+                ? [...respondingRequestIds, questionRequest.requestId]
+                : respondingRequestIds,
               answers: activePendingDraftAnswers,
               questionIndex: activePendingQuestionIndex,
               onToggleOption: onSelectActivePendingUserInputOption,
@@ -4702,7 +4739,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 anchor={composerMenuAnchor}
               >
                 {voice && (
-                  <ComposerActivityPill activity={undefined} question={null} voice={voice} />
+                  <ComposerActivityPill
+                    activity={undefined}
+                    approval={null}
+                    question={null}
+                    voice={voice}
+                  />
                 )}
                 <ComposerCommandMenu
                   listId={composerSuggestionListId}

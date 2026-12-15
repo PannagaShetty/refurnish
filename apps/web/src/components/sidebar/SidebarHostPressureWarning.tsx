@@ -18,7 +18,7 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "lucide-react";
+import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "~/classicIcons";
 import { memo, useId } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";

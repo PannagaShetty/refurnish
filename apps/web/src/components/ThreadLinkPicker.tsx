@@ -14,7 +14,7 @@ import {
   threadIssueKeysEqual,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { CheckIcon, MessageSquareIcon } from "lucide-react";
+import { CheckIcon, MessageSquareIcon } from "~/classicIcons";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 

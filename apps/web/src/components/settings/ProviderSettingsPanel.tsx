@@ -40,7 +40,7 @@ import {
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "~/classicIcons";
 import { useContext, useRef, useState, type ReactNode } from "react";
 import { getMessages, msg, plural, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";

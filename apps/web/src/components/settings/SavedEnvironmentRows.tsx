@@ -9,7 +9,7 @@ import {
   PinIcon,
   PinOffIcon,
   RouteIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import {

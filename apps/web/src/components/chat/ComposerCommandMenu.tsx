@@ -23,7 +23,7 @@ import {
   SettingsIcon,
   UserRoundIcon,
   type LucideIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 

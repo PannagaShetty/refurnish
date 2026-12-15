@@ -6,7 +6,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { trimAsciiWhitespace } from "@t3tools/contracts";
 import { foldSearchText } from "@t3tools/shared/path";
-import { FolderGitIcon } from "lucide-react";
+import { FolderGitIcon } from "~/classicIcons";
 import { T, useGT, useMessages } from "gt-react";
 import { Fragment, memo, useEffect, useEffectEvent, useState } from "react";
 

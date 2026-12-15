@@ -36,7 +36,7 @@ import {
   TagIcon,
   UserPlusIcon,
   UsersIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";

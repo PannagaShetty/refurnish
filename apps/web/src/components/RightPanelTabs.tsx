@@ -56,7 +56,7 @@ import {
   Volume2Icon,
   VolumeOffIcon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,

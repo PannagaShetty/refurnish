@@ -14,7 +14,7 @@ import {
   XIcon,
   LockIcon,
   LockOpenIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { Fragment, useState, type ReactElement, type ReactNode } from "react";

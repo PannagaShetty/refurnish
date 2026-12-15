@@ -546,10 +546,13 @@ export function usePendingThreadRequests(input: {
     if (!activePendingUserInput) {
       return false;
     }
+    const editingInComposer =
+      composerRef.current?.getSendContext().answeringPendingUserInput !== false;
     // The option replaces the custom answer. Anything typed there is the user's text, so it
     // goes back to the thread draft instead of vanishing, with what was attached to it.
-    const displacedAnswer =
-      readPendingUserInputDraft(draftScope).activePendingDraftAnswers[questionId]?.customAnswer;
+    const displacedAnswer = editingInComposer
+      ? readPendingUserInputDraft(draftScope).activePendingDraftAnswers[questionId]?.customAnswer
+      : undefined;
     const currentPrompt =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "";
     const nextPrompt = carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
@@ -622,8 +625,10 @@ export function usePendingThreadRequests(input: {
         },
       };
     });
-    promptRef.current = "";
-    composerRef.current?.resetCursorState({ cursor: 0 });
+    if (editingInComposer) {
+      promptRef.current = "";
+      composerRef.current?.resetCursorState({ cursor: 0 });
+    }
     return true;
   };
   const onSelectActivePendingUserInputOptionStable = useStableCallback(
@@ -631,10 +636,12 @@ export function usePendingThreadRequests(input: {
   );
 
   const writePrompt = useStableCallback((prompt: string) => {
-    promptRef.current = prompt;
+    if (composerRef.current?.getSendContext().answeringPendingUserInput !== false)
+      promptRef.current = prompt;
   });
   // Undo can put set-aside text back into the answer; left in the draft too, it is sent twice.
   const withdrawRestoredAnswer = useStableCallback((questionId: string, value: string) => {
+    if (composerRef.current?.getSendContext().answeringPendingUserInput === false) return;
     const key = `${activePendingRequestKey}:${questionId}`;
     const entries = displacedAnswers.current;
     const index = entries.findLastIndex(

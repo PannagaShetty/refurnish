@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "lucide-react";
+import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "~/classicIcons";
 
 import { openCommandPalette } from "../../commandPaletteBus";
 import { PageEmptyState } from "../PageEmptyState";

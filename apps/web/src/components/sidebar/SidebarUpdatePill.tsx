@@ -4,7 +4,7 @@ import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
 import { type DesktopBridge, type DesktopUpdateState } from "@t3tools/contracts";
 import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import * as Schema from "effect/Schema";
-import { ArrowUpCircleIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowUpCircleIcon, TriangleAlertIcon } from "~/classicIcons";
 import { getMessages, msg, T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -260,11 +260,12 @@ function ManualUpdateNotice({
           <PopoverTitle>{title}</PopoverTitle>
           <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
           <div className="mt-3 flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => dismiss(version)}>
+            <Button size="xs" variant="ghost" onClick={() => dismiss(version)}>
               <T>Dismiss</T>
             </Button>
             <Button
-              size="sm"
+              size="xs"
+              variant="outline"
               onClick={() => void ensureLocalApi().shell.openExternal(desktopDownloadPage(channel))}
             >
               <T>Open downloads</T>
@@ -578,11 +579,11 @@ function SidebarUpdateControl() {
           }
           aria-disabled={isInteractionDisabled || undefined}
           className={cn(
-            "inline-flex size-8 items-center justify-center rounded-full outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
+            "inline-flex size-8 items-center justify-center rounded-md outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
             isInteractionDisabled ? "cursor-not-allowed" : "cursor-pointer",
             showUpdateIconState
               ? cn(
-                  "bg-sidebar-control-surface text-sidebar-foreground",
+                  "text-sidebar-foreground",
                   !isInteractionDisabled && "hover:bg-sidebar-row-hover",
                 )
               : cn(

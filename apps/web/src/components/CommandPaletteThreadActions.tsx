@@ -23,7 +23,7 @@ import {
   SquareArrowOutUpRightIcon,
   TimerIcon,
   Trash2Icon,
-} from "lucide-react";
+} from "~/classicIcons";
 
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import {

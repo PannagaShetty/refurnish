@@ -13,7 +13,7 @@ import {
   GitBranchIcon,
   MessageSquareIcon,
   PlayIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { useMessages, msg, Select, T, useGT } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
 
@@ -268,7 +268,7 @@ export function PullRequestPrimaryAction({
             <span className="inline-flex shrink-0">
               <Button
                 size="xs"
-                variant="default"
+                variant="outline"
                 disabled={actionPending}
                 onClick={() => void perform("ready")}
                 aria-label={gt`Ready for review`}
@@ -292,7 +292,7 @@ export function PullRequestPrimaryAction({
             <span className="inline-flex shrink-0">
               <Button
                 size="xs"
-                variant="default"
+                variant="outline"
                 disabled={actionPending}
                 aria-disabled={mergeBlockedReason !== null || undefined}
                 aria-description={mergeBlockedReason ?? undefined}
@@ -357,7 +357,7 @@ export function PullRequestPrimaryAction({
             <span className="inline-flex shrink-0">
               <Button
                 size="xs"
-                variant="default"
+                variant="outline"
                 disabled={actionPending}
                 aria-disabled={mergeBlockedReason !== null || undefined}
                 aria-description={mergeBlockedReason ?? undefined}

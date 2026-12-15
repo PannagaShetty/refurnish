@@ -41,16 +41,16 @@ import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
   CalendarClockIcon,
+  Clock3Icon,
   ChevronDownIcon,
   DownloadIcon,
   EyeIcon,
   type LucideIcon,
   MessagesSquareIcon,
   MonitorUpIcon,
-  Redo2Icon,
   PencilIcon,
   LinkIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { Button, InlineButton } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { FreshSessionRow, useModelSwitchNote } from "./V2LifecycleRow";
@@ -432,13 +432,7 @@ function AutomationMessageRow({
 
   return (
     <div className="group flex flex-col items-end gap-1" data-user-message-attribution="automation">
-      {row.message.inputIntent === "steer" ||
-      row.message.inputIntent === "promoted_queued_to_steer" ? (
-        <UserMessageIntentMarker
-          intent={row.message.inputIntent}
-          unread={row.projectedItem?.item.status === "pending"}
-        />
-      ) : null}
+      {userMessageAwaitsRead(row) ? <UserMessagePendingMarker /> : null}
       <div
         className={cn(
           "min-w-0 max-w-[80%] rounded-2xl bg-message text-message-foreground",
@@ -1037,11 +1031,6 @@ function UserTimelineRow({
           <T>Open thread</T>
         </InlineButton>
       ) : null}
-      {row.continuesSteer &&
-      (row.message.inputIntent === "steer" ||
-        row.message.inputIntent === "promoted_queued_to_steer") ? (
-        <UserMessageIntentMarker intent={row.message.inputIntent} unread={false} />
-      ) : null}
       <time className="sr-only" dateTime={row.message.createdAt}>
         {formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
       </time>
@@ -1104,14 +1093,7 @@ function UserTimelineRow({
           <GuestMessageName name={userMessage.guestName} />
         </div>
       ) : null}
-      {(row.message.inputIntent === "steer" ||
-        row.message.inputIntent === "promoted_queued_to_steer") &&
-      !row.continuesSteer ? (
-        <UserMessageIntentMarker
-          intent={row.message.inputIntent}
-          unread={row.projectedItem?.item.status === "pending"}
-        />
-      ) : null}
+      {userMessageAwaitsRead(row) ? <UserMessagePendingMarker /> : null}
       {mediaAboveText ? (
         <div className="flex max-w-[80%] justify-end">
           {/* The heading leads the media so screen readers reach it before the images. */}
@@ -1330,34 +1312,31 @@ function UserTimelineRow({
 const ACTIONS_REVEAL_CLASS_NAME =
   "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
 
-function UserMessageIntentMarker({
-  intent,
-  unread,
-}: {
-  readonly intent: "steer" | "promoted_queued_to_steer";
-  readonly unread: boolean;
-}) {
+// Sent into a running turn but not read yet. Read messages need no label.
+function userMessageAwaitsRead(row: Extract<TimelineRow, { kind: "message" }>): boolean {
+  return (
+    (row.message.inputIntent === "steer" ||
+      row.message.inputIntent === "promoted_queued_to_steer") &&
+    row.projectedItem?.item.status === "pending"
+  );
+}
+
+function UserMessagePendingMarker() {
   const gt = useGT();
   return (
     <SharedTooltipTrigger
       render={
         <div
           className="me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground"
-          data-user-message-intent={intent}
+          data-user-message-pending="true"
         />
       }
-      label={
-        unread
-          ? gt`Waiting for the agent to read this. It reads steers between steps, after a running command finishes.`
-          : intent === "promoted_queued_to_steer"
-            ? gt`Originally queued, then promoted to steer the active turn`
-            : gt`Steered the active turn`
-      }
+      label={gt`Waiting for the agent to read this. It reads new messages between steps, after a running command finishes.`}
     >
-      <Redo2Icon aria-hidden="true" className="size-3" />
-      {unread
-        ? gt`Steer · waiting to be read`
-        : gt({ context: "noun, a message that steers the running turn" })`Steer`}
+      <Clock3Icon aria-hidden="true" className="size-3" />
+      <span className="sr-only">{gt({
+        context: "status, a sent message the agent has not read yet",
+      })`Not read yet`}</span>
     </SharedTooltipTrigger>
   );
 }

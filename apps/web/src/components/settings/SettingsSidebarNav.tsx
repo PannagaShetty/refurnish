@@ -35,7 +35,7 @@ import {
   SmartphoneIcon,
   WrenchIcon,
   XIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";

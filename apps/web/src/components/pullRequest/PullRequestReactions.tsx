@@ -6,7 +6,7 @@ import type {
   PullRequestRef,
 } from "@t3tools/contracts";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
-import { SmilePlusIcon } from "lucide-react";
+import { SmilePlusIcon } from "~/classicIcons";
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";

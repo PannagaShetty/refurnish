@@ -11,7 +11,7 @@ import {
   type EnvironmentId,
   type SettingsSecretValue,
 } from "@t3tools/contracts";
-import { XIcon } from "lucide-react";
+import { XIcon } from "~/classicIcons";
 
 import { deviceEasAccountCheck, deviceEnvironment } from "../../state/device";
 import { useAtomCommand } from "../../state/use-atom-command";

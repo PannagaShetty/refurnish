@@ -84,7 +84,7 @@ import {
   Minimize2Icon,
   ChevronDownIcon,
   ChevronRightIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Skeleton } from "../ui/skeleton";
 import { ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -264,6 +264,7 @@ export interface MessagesTimelineHistoryControls {
 
 interface MessagesTimelineProps {
   pendingApprovals?: ReadonlyArray<PendingApproval>;
+  composerApprovalId?: string | undefined;
   heldApprovalRequestIds?: ReadonlySet<string> | undefined;
   respondingRequestIds?: TimelineRowSharedState["respondingRequestIds"];
   canOperateThread?: boolean;
@@ -409,6 +410,7 @@ export function MessagesTimeline(props: MessagesTimelineProps) {
 
 const ConversationTimeline = memo(function ConversationTimeline({
   pendingApprovals = EMPTY_PENDING_APPROVALS,
+  composerApprovalId,
   heldApprovalRequestIds,
   respondingRequestIds = EMPTY_RESPONDING_REQUEST_IDS,
   canOperateThread = false,
@@ -761,12 +763,17 @@ const ConversationTimeline = memo(function ConversationTimeline({
       : paintedExpandedAttemptIds;
 
   const isVisiblePendingApproval = (approval: PendingApproval) =>
-    !heldApprovalRequestIds?.has(approval.requestId);
+    approval.requestId !== composerApprovalId && !heldApprovalRequestIds?.has(approval.requestId);
   const pendingApprovalRequestIds = new Set(
     pendingApprovals.filter(isVisiblePendingApproval).map((approval) => approval.requestId),
   );
   const rawRows = useIncrementalTimelineRows(`${listIdentityKey}\0${workspaceRoot ?? ""}`, {
-    timelineEntries,
+    timelineEntries: composerApprovalId
+      ? timelineEntries.filter((entry) => {
+          const item = entry.kind === "work" ? entry.entry.projectedItem?.item : null;
+          return item?.type !== "approval_request" || item.requestId !== composerApprovalId;
+        })
+      : timelineEntries,
     pendingApprovalRequestIds,
     latestRun,
     runningRunId,

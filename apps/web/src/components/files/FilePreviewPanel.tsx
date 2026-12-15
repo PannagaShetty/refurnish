@@ -8,7 +8,7 @@ import {
   EyeIcon,
   QuoteIcon,
   Table2Icon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -58,7 +58,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import { FolderTree, Globe2, WrapTextIcon } from "lucide-react";
+import { FolderTree, Globe2, WrapTextIcon } from "~/classicIcons";
 import * as Schema from "effect/Schema";
 import {
   lazy,

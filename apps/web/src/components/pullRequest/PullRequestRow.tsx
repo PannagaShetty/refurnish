@@ -2,7 +2,7 @@ import type { PullRequestAction } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { T, useMessages } from "gt-react";
-import { EyeIcon, SearchIcon, type LucideIcon } from "lucide-react";
+import { EyeIcon, SearchIcon, type LucideIcon } from "~/classicIcons";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import { PullRequestStackPopover } from "./PullRequestStackPopover";
 import {

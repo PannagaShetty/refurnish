@@ -1,6 +1,6 @@
 import type { SnapShotSource } from "@t3tools/contracts";
 import { useMessages, T, useGT } from "gt-react";
-import { CheckIcon, CopyIcon, ImageIcon, TextIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, ImageIcon, TextIcon } from "~/classicIcons";
 import { Suspense, useRef, useState } from "react";
 
 import { useRenderedAppearance } from "../../hooks/useTheme";

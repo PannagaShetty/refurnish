@@ -18,7 +18,7 @@ import {
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { Popover, PopoverPopup, PopoverTrigger } from "./ui/popover";
-import { FolderGit2Icon, GitBranchIcon } from "lucide-react";
+import { FolderGit2Icon, GitBranchIcon } from "~/classicIcons";
 import {
   useEffect,
   useEffectEvent,

@@ -25,7 +25,7 @@ import {
 } from "@t3tools/shared/model";
 import { type M, mSource, msg, T, useMessages, type Msg } from "gt-react";
 import { memo } from "react";
-import { GaugeIcon } from "lucide-react";
+import { GaugeIcon } from "~/classicIcons";
 import {
   Menu,
   MenuGroup,

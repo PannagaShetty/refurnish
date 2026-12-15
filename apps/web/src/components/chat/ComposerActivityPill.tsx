@@ -26,15 +26,15 @@ import {
   TerminalIcon,
   ShieldIcon,
   ActivityIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
-import { projectedWorkEntry, type PendingApproval } from "~/session-logic";
+import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
-import { approvalTitle } from "./TimelinePendingApprovalRow";
+import { approvalTitle, PendingApprovalCard } from "./TimelinePendingApprovalRow";
 import { ThreadNow, type ThreadNowItem } from "./ThreadNow";
 import { AgentElapsed } from "./AgentElapsed";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -129,7 +129,7 @@ export function ComposerActivityPill({
   voice,
 }: {
   activity: ComposerActivity | undefined;
-  approval?: PendingApproval | null;
+  approval: ComponentProps<typeof PendingApprovalCard> | null;
   question: ComponentProps<typeof ComposerPendingUserInputPanel> | null;
   voice: { ownerKey: string; live: boolean } | null;
 }) {
@@ -166,7 +166,7 @@ export function ComposerActivityPill({
   const totals = changes?.totals.count ? changes.totals : null;
   const request = question?.pendingUserInputs[0];
   const questionId = request && question ? request.requestId + "-" + question.questionIndex : null;
-  const key = questionId ?? attention?.id ?? runId ?? "active";
+  const key = questionId ?? approval?.approval.requestId ?? attention?.id ?? runId ?? "active";
   const [toggle, setToggle] = useState<{ key: string; open: boolean } | null>(null);
   const expanded = toggle?.key === key ? toggle.open : !!questionId || !!attention;
   const background = work?.background;
@@ -205,7 +205,8 @@ export function ComposerActivityPill({
     activity?.working && !command && !activity.compacting && !approval && !attention && !question
       ? (task ?? (current ? null : activity.startup))
       : null;
-  const detail = !!step || !!question || !!status || !!command || agents.length > 0 || !!totals;
+  const detail =
+    !!approval || !!step || !!question || !!status || !!command || agents.length > 0 || !!totals;
   const open = expanded && detail && (!voice || (!!attention && !question));
   // Only celebrate a turn observed live. Opening old threads must not resurface old results.
   const liveRun = useRef<RunId | null>(null);
@@ -224,7 +225,8 @@ export function ComposerActivityPill({
     }, 12000);
     return () => window.clearTimeout(timer);
   }, [working, runId, completed, open, questionId, dictating]);
-  const done = !!runId && recent === runId && !working && !!completed;
+  const done =
+    (!!totals || agents.length > 0) && !!runId && recent === runId && !working && !!completed;
   if (!voice && !question && !working && !done && !scroll) return null;
   // An older shell can outlive its turn. Its age must never label a new turn.
   const foreground = activity?.working || activity?.compacting;
@@ -243,9 +245,11 @@ export function ComposerActivityPill({
     : done
       ? totals
         ? fileLabel
-        : gt`Done`
-      : (attention?.title ??
-        (approval ? m(approvalTitle(approval)) : null) ??
+        : agents.length === 1
+          ? gt`1 agent`
+          : gt`${{ count: agents.length }} agents`
+      : ((approval ? m(approvalTitle(approval.approval)) : null) ??
+        attention?.title ??
         (background ? null : work?.title) ??
         (activity?.compacting ? task : null) ??
         (backgroundOnly ? background.summary : fallback));
@@ -268,7 +272,7 @@ export function ComposerActivityPill({
           data-activity="inner"
           style={{
             width: open
-              ? attention || (question && !compactQuestion)
+              ? approval || attention || (question && !compactQuestion)
                 ? "min(460px,100cqi)"
                 : background || command
                   ? "min(352px,100cqi)"
@@ -279,6 +283,10 @@ export function ComposerActivityPill({
           {question ? (
             <div hidden={!open} data-activity="question">
               <ComposerPendingUserInputPanel {...question} pillCollapsed={!open} />
+            </div>
+          ) : approval && open ? (
+            <div data-activity="question">
+              <PendingApprovalCard {...approval} inPill />
             </div>
           ) : open ? (
             <div data-activity="details">
@@ -399,7 +407,8 @@ export function ComposerActivityPill({
           <div data-activity="summary">
             {voice ? (
               voice.live ? (
-                <span className="flex min-w-0 items-center">
+                <span data-activity="dictation" className="flex min-w-0 items-center">
+                  {activity?.working && <ActivitySpinner />}
                   <ComposerDictationLevel size="activity" {...voice} />
                 </span>
               ) : (
@@ -422,11 +431,15 @@ export function ComposerActivityPill({
                 {question ? (
                   <MessageCircleQuestionMarkIcon className="text-warning" />
                 ) : done ? (
-                  <CheckIcon className="text-success" />
-                ) : attention ? (
-                  attention.icon
+                  totals ? (
+                    <FileDiffIcon />
+                  ) : (
+                    <BotIcon />
+                  )
                 ) : approval ? (
                   <ShieldIcon className="text-warning" />
+                ) : attention ? (
+                  attention.icon
                 ) : (
                   <ActivitySpinner />
                 )}

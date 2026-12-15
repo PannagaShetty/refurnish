@@ -37,7 +37,7 @@ import {
   LockIcon,
   MinusIcon,
   ShieldCheckIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 

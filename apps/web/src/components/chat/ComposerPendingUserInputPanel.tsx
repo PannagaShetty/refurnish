@@ -17,6 +17,8 @@ import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
 import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { ArrowUpIcon, PaperclipIcon, ChevronLeftIcon } from "~/classicIcons";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Kbd } from "../ui/kbd";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
@@ -26,6 +28,14 @@ import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
 
 interface PendingUserInputPanelProps {
+  answerField?:
+    | {
+        richAnswer: boolean;
+        onChange: (questionId: string, value: string) => void;
+        onPrevious: () => void;
+        onToggleEditor: (() => void) | undefined;
+      }
+    | undefined;
   pillCollapsed?: boolean;
   pendingUserInputs: PendingUserInput[];
   cwd: string | undefined;
@@ -51,6 +61,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onToggleOption,
   onAdvance,
   onDismiss,
+  answerField,
   pillCollapsed,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
@@ -61,6 +72,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     <ComposerPendingUserInputCard
       key={activePrompt.requestId}
       prompt={activePrompt}
+      answerField={answerField}
       pillCollapsed={pillCollapsed}
       cwd={cwd}
       threadRef={threadRef}
@@ -86,8 +98,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onToggleOption,
   onAdvance,
   onDismiss,
+  answerField,
   pillCollapsed,
 }: {
+  answerField?: PendingUserInputPanelProps["answerField"];
   prompt: PendingUserInput;
   pillCollapsed?: boolean | undefined;
   cwd: string | undefined;
@@ -147,7 +161,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   }, [activeQuestion?.id, disabled]);
 
   const handleOptionSelection = (questionId: string, optionValue: string) => {
-    if (disabled || isResponding) return;
+    if (responseDisabled) return;
     if (activeQuestion?.multiSelect) {
       onToggleOption(questionId, optionValue);
       return;
@@ -192,6 +206,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
       let digit: number;
       if (isComposerEditorElement(target)) {
+        if (answerField && !answerField.richAnswer) return;
         digit = answerBoxShortcutDigit(event);
       } else {
         if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -217,7 +232,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     };
     ownerDocument.addEventListener("keydown", handler);
     return () => ownerDocument.removeEventListener("keydown", handler);
-  }, [activeQuestion, shortcutOptionCount, ownerDocument]);
+  }, [activeQuestion, shortcutOptionCount, ownerDocument, answerField]);
 
   if (!activeQuestion) {
     return null;
@@ -247,6 +262,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         !option.preview &&
         (!option.description || option.description === option.label),
     );
+  const canSubmit =
+    !responseDisabled && progress.canAdvance && (!progress.isLastQuestion || progress.isComplete);
+  const allowText = activeQuestion.allowCustomAnswer !== false;
   const showMarkdown = !isCollapsed && !inlineQuestion;
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
   const promptClass = cn(
@@ -427,6 +445,81 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 );
               })}
             </div>
+            {answerField && (allowText || questionIndex > 0 || activeQuestion.multiSelect) && (
+              <div className="mt-1 flex min-w-0 items-end gap-1">
+                {questionIndex > 0 && !answerField.richAnswer && (
+                  <button
+                    type="button"
+                    aria-label={gt`Previous question`}
+                    disabled={responseDisabled}
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/10"
+                    onClick={answerField.onPrevious}
+                  >
+                    <ChevronLeftIcon className="size-4 rtl:rotate-180" />
+                  </button>
+                )}
+                {allowText && !answerField.richAnswer && (
+                  <textarea
+                    aria-label={gt`Your answer`}
+                    rows={1}
+                    dir="auto"
+                    disabled={responseDisabled}
+                    className="max-h-24 min-h-8 min-w-0 flex-1 resize-none rounded-xl bg-foreground/5 px-2.5 py-1.5 text-sm/5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-inset focus-visible:ring-1 focus-visible:ring-ring"
+                    placeholder={
+                      activeQuestion.options.length ? gt`Or type an answer…` : gt`Type an answer…`
+                    }
+                    value={progress.customAnswer}
+                    onChange={(event) =>
+                      answerField.onChange(activeQuestion.id, event.currentTarget.value)
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
+                        return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (canSubmit) advance();
+                    }}
+                  />
+                )}
+                {allowText && answerField.onToggleEditor && (
+                  <SharedTooltipTrigger
+                    label={
+                      answerField.richAnswer
+                        ? gt`Return to answer field`
+                        : gt`Use the composer for voice and attachments`
+                    }
+                    render={
+                      <button
+                        type="button"
+
+                        aria-label={gt`Use the composer for voice and attachments`}
+                        aria-pressed={answerField.richAnswer}
+                        disabled={responseDisabled}
+                        className="grid h-8 min-w-7 place-items-center rounded-xl px-1 text-muted-foreground hover:bg-foreground/10"
+                        onClick={answerField.onToggleEditor}
+                      />
+                    }
+                  >
+                    {answerField.richAnswer ? (
+                      gt`Return to answer field`
+                    ) : (
+                      <PaperclipIcon className="size-4" />
+                    )}
+                  </SharedTooltipTrigger>
+                )}
+                {!answerField.richAnswer && (allowText || activeQuestion.multiSelect) && (
+                  <button
+                    type="button"
+                    disabled={!canSubmit}
+                    onClick={onAdvance}
+                    aria-label={progress.isLastQuestion ? gt`Submit answer` : gt`Next question`}
+                    className="ms-auto flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-foreground px-2 font-medium text-background disabled:opacity-40"
+                  >
+                    {progress.isLastQuestion ? <ArrowUpIcon className="size-4" /> : gt`Next`}
+                  </button>
+                )}
+              </div>
+            )}
           </CollapsiblePanel>
         </ComposerBanner.Body>
       </ComposerBanner.Scroll>

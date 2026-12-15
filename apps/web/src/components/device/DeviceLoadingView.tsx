@@ -1,6 +1,6 @@
 import { useGT } from "gt-react";
 import type { ReactNode } from "react";
-import { Smartphone } from "lucide-react";
+import { Smartphone } from "~/classicIcons";
 
 import { Spinner } from "~/components/ui/spinner";
 

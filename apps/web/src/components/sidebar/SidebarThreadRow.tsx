@@ -62,7 +62,7 @@ import {
   Undo2Icon,
   UnplugIcon,
   XIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import {
   memo,
   Fragment,
@@ -904,6 +904,8 @@ type SidebarThreadRowProps = {
   readOpensPullRequestsInRightPanel: () => boolean;
   jumpLabel: string | null;
   environmentLabel: string | null;
+  /** The row leaves out its machine, which the hover card still names. */
+  hidesEnvironment?: boolean | undefined;
   environmentMachine: EnvironmentMachineKind;
   project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
@@ -1649,7 +1651,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </span>
         ) : null;
       case "environment":
-        if (props.environmentLabel === null) return null;
+        if (props.environmentLabel === null || props.hidesEnvironment) return null;
         return token.form === "compact" ? (
           compactEnvironment
         ) : (

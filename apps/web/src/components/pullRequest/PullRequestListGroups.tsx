@@ -1,5 +1,5 @@
 import type { EnvironmentId, PullRequestAction } from "@t3tools/contracts";
-import { EyeIcon, LayersIcon, PenLineIcon, UsersIcon, type LucideIcon } from "lucide-react";
+import { EyeIcon, LayersIcon, PenLineIcon, UsersIcon, type LucideIcon } from "~/classicIcons";
 import { useMessages } from "gt-react";
 import { Fragment, useDeferredValue, type RefCallback } from "react";
 

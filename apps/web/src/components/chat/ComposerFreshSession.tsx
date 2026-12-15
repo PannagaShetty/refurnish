@@ -1,5 +1,5 @@
 import { mSource, msg } from "gt-react";
-import { EraserIcon } from "lucide-react";
+import { EraserIcon } from "~/classicIcons";
 
 import type { MessageResolver } from "../../i18n/messages";
 

@@ -39,7 +39,7 @@ export function VoiceLevelLine(props: {
     const view = canvas?.ownerDocument.defaultView;
     if (!canvas || !context || !view) return;
     let lastDraw = -Infinity;
-    const draw = () => {
+    const draw = (progress = 1) => {
       if (timeline && prefersReducedMotion) {
         const now = view.performance.now();
         if (now - lastDraw < 180) return;
@@ -66,7 +66,10 @@ export function VoiceLevelLine(props: {
       const current = lift(history[history.length - 1] ?? 0);
       for (let bar = 0; bar < bars; bar++) {
         // Reduced motion holds every bar still and lets only its opacity follow the voice.
-        const level = prefersReducedMotion ? 0.4 : lift(history[history.length - bars + bar] ?? 0);
+        const index = history.length - bars + bar;
+        const sample = history[index] ?? 0;
+        const previous = progress === 1 ? sample : (history[index - 1] ?? 0);
+        const level = prefersReducedMotion ? 0.4 : lift(previous + (sample - previous) * progress);
 
         const position = bars > 1 ? bar / (bars - 1) : 1;
         if (timeline) {
@@ -95,7 +98,31 @@ export function VoiceLevelLine(props: {
       }
     };
     draw();
-    return subscribe?.(draw);
+    if (!subscribe || !timeline || prefersReducedMotion) return subscribe?.(draw);
+
+    // The worklet shifts history at 20 Hz. Blend adjacent samples in place so a crest
+    // travels smoothly past fixed bars. No frames are scheduled between voice sessions.
+    let frame = 0;
+    const unsubscribe = subscribe(() => {
+      view.cancelAnimationFrame(frame);
+      const start = view.performance.now();
+      let painted = start;
+      const advance = (now: number) => {
+        if (now - painted < 15) {
+          frame = view.requestAnimationFrame(advance);
+          return;
+        }
+        painted = now;
+        const progress = Math.max(0, Math.min(1, (now - start) / 50));
+        draw(progress);
+        if (progress < 1) frame = view.requestAnimationFrame(advance);
+      };
+      frame = view.requestAnimationFrame(advance);
+    });
+    return () => {
+      view.cancelAnimationFrame(frame);
+      unsubscribe();
+    };
   }, [prefersReducedMotion, history, subscribe, fadeEdges, timeline]);
 
   return <canvas ref={canvasRef} aria-hidden className={cn("block min-w-0", props.className)} />;

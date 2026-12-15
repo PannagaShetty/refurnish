@@ -46,7 +46,12 @@ export function PreviewFileNotShown({
             <T>Open in browser</T>
           </Button>
           {downloadUrl ? (
-            <Button type="button" size="sm" render={<a href={downloadUrl} download={fileName} />}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              render={<a href={downloadUrl} download={fileName} />}
+            >
               <T context="verb">Download</T>
             </Button>
           ) : null}
@@ -123,7 +128,7 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
               {move.label}
             </Button>
           ) : null}
-          <Button type="button" size="sm" onClick={onReload}>
+          <Button type="button" variant="outline" size="sm" onClick={onReload}>
             <T>Reload</T>
           </Button>
         </div>

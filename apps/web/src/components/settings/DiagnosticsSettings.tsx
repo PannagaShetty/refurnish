@@ -14,7 +14,7 @@ import {
   InfoIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

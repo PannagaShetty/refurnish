@@ -1703,6 +1703,33 @@ function withoutSubagentDelegationRows(entries: ReadonlyArray<TimelineEntry>) {
   });
 }
 
+const ROUTINE_SUBAGENT_TOOL_ACTIONS: ReadonlySet<string> = new Set([
+  "delegate",
+  "task-status",
+  "thread-wait",
+]);
+
+/** Delegation plumbing and completed child wakes that the composer agents pill already reports. */
+function timelineEntryIsRoutineSubagentWork(entry: TimelineEntry): boolean {
+  if (entry.kind !== "work" || workEntryDisplayIndicatesToolFailure(entry.entry)) return false;
+  const notice = entry.entry.projectedItem?.item;
+  if (notice?.type === "notification") {
+    return (
+      notice.outcome === "completed" &&
+      (notice.source.kind === "delegated_task" || notice.source.kind === "subagent")
+    );
+  }
+  const item = notice ?? entry.entry.structuredPayload;
+  if (item?.type !== "dynamic_tool" || (item.status !== "running" && item.status !== "completed"))
+    return false;
+  const action = resolveT3McpToolDefinition(item.toolName)?.summaryAction;
+  return (
+    action !== undefined &&
+    ROUTINE_SUBAGENT_TOOL_ACTIONS.has(action) &&
+    compactDynamicToolOutput(item.output)?.isError !== true
+  );
+}
+
 const supersededReasoningEntries = new WeakMap<TimelineEntry, TimelineEntry>();
 
 function settleSupersededReasoning(entries: ReadonlyArray<TimelineEntry>) {
@@ -2042,6 +2069,19 @@ export function deriveMessagesTimelineRows(
     input.isWorking &&
     entry.toolLifecycleStatus === "inProgress" &&
     (entry.runId == null ? runlessWorkActive : entry.runId === unsettledRunId);
+  // While the composer owns agents, the active turn's delegation calls and child wakes stay out
+  // of the timeline. The settled turn's fold keeps them for activity expansion.
+  if (input.composerAgents && input.isWorking) {
+    for (const entry of timelineEntries) {
+      if (
+        entry.kind === "work" &&
+        runIdIsActiveResponse(entry.entry.runId) &&
+        timelineEntryIsRoutineSubagentWork(entry)
+      ) {
+        collapsedEntryIds.add(entry.id);
+      }
+    }
+  }
 
   const activeTurnHeaderIndex = input.isWorking
     ? lastResponseBoundaryIndex(timelineEntries) + 1
@@ -2142,9 +2182,9 @@ export function deriveMessagesTimelineRows(
       }
       if (
         input.composerAgents &&
-        entry.kind === "event" &&
-        entry.projectedItem.item.type === "subagent" &&
-        collapsedEntryIds.has(entry.id)
+        collapsedEntryIds.has(entry.id) &&
+        ((entry.kind === "event" && entry.projectedItem.item.type === "subagent") ||
+          timelineEntryIsRoutineSubagentWork(entry))
       )
         continue;
       if (

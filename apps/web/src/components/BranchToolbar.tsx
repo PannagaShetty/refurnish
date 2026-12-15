@@ -21,7 +21,7 @@ import {
   MessageSquareDashedIcon,
   PlusIcon,
   ScaleIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import {
   Fragment,
   type Ref,

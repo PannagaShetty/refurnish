@@ -6,7 +6,7 @@ import {
   linkPairingNotice,
 } from "@t3tools/client-runtime/link-request";
 import { T, useGT, useMessages } from "gt-react";
-import { CloudOffIcon } from "lucide-react";
+import { CloudOffIcon } from "~/classicIcons";
 import { useId } from "react";
 
 import { environmentCatalog } from "~/connection/catalog";

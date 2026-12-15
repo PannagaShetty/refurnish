@@ -12,7 +12,13 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
-import { AlertTriangleIcon, CheckIcon, KeyRoundIcon, RefreshCwIcon, TypeIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  KeyRoundIcon,
+  RefreshCwIcon,
+  TypeIcon,
+} from "~/classicIcons";
 import { useId, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";

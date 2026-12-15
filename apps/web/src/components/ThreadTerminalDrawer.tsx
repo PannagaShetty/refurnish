@@ -22,7 +22,7 @@ import {
   SquareSplitVertical,
   TerminalSquare,
   Trash2,
-} from "lucide-react";
+} from "~/classicIcons";
 import {
   AuthPreviewOperateScope,
   AuthFilesystemReadScope,

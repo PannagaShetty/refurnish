@@ -1,6 +1,6 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { foldSearchText } from "@t3tools/shared/path";
-import { ArrowDownUpIcon, LanguagesIcon, SearchIcon } from "lucide-react";
+import { ArrowDownUpIcon, LanguagesIcon, SearchIcon } from "~/classicIcons";
 import { T, useGT, useLocale } from "gt-react";
 import { useState } from "react";
 import { Button } from "../ui/button";

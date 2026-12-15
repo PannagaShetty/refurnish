@@ -20,6 +20,7 @@ import {
   workflowMemberModelSelection,
   type RuntimeSubagent,
 } from "@t3tools/client-runtime/state/subagentRuntime";
+import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
 import {
   deriveThreadSubagentsOverview,
   type ThreadSubagentOverviewRow,
@@ -35,7 +36,6 @@ import {
 } from "@t3tools/contracts";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { useNavigate } from "@tanstack/react-router";
-import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowUpRightIcon,
@@ -44,10 +44,9 @@ import {
   GitBranchIcon,
   GitForkIcon,
   SquareIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { createContext, Fragment, use, useState, type ReactNode } from "react";
 
-import { RelativeTime } from "~/components/RelativeTime";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { openSideThread } from "~/lib/sideChatPane";
 import { cn } from "~/lib/utils";
@@ -93,12 +92,19 @@ import {
   type PanelSubagentStopTarget,
 } from "./threadSubagentsPanel.logic";
 
+// Flat two-line rows, matching the relationships list: name and live state, then model, effort and time.
+// A row already open in a side pane keeps a faint fill instead of a colored dot.
+const ROW_OPEN_CLASS = "bg-black/[0.035] dark:bg-white/[0.05]";
 const ROW_CLASS =
-  "group/subagent-row relative flex w-full items-center gap-2.5 rounded-md py-1.5 pr-1.5 text-left transition-colors hover:bg-accent/60";
+  "group/subagent-row relative flex min-h-10 w-full items-center gap-2.5 rounded-lg py-1.5 pr-1.5 text-left transition-colors hover:bg-black/[0.055] dark:hover:bg-white/[0.075]";
 const HOVER_HIDE_CLASS =
   "transition-opacity group-hover/subagent-row:opacity-0 group-has-[[data-subagent-action]:focus-visible]/subagent-row:opacity-0 pointer-coarse:opacity-0";
 const TRIGGER_CLASS =
-  "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
+  "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
+const META_END_CLASS =
+  "ms-auto flex shrink-0 items-center gap-1.5 text-2xs font-normal tabular-nums text-muted-foreground";
+const RAIL_CLASS = "bg-border/50";
+const ELBOW_CLASS = "border-border/50";
 
 interface PanelCtxValue {
   readonly threadRef: ScopedThreadRef;
@@ -184,55 +190,57 @@ function RowActionButton(props: {
   );
 }
 
-function SubagentRowTrailing(props: {
+/** First line, end: only states worth a glance. A spinner while it works, words when it needs you or failed. */
+function SubagentRowState(props: {
+  readonly status: ThreadSubagentOverviewRow["status"];
+  readonly active: boolean;
+  readonly attention?: string | null;
+}) {
+  const m = useMessages();
+  if (props.attention) {
+    return <span className="font-medium text-foreground">{props.attention}</span>;
+  }
+  if (props.status === "failed") {
+    return <span className="text-destructive">{threadRelationshipStatusLabel("failed", m)}</span>;
+  }
+  if (props.active) {
+    return (
+      <Spinner size="xs" tone="muted" aria-label={threadRelationshipStatusLabel(props.status, m)} />
+    );
+  }
+  return null;
+}
+
+/** Second line, end: how long it ran, or the settled state when there is no time to show. */
+function SubagentRowTime(props: {
   readonly status: ThreadSubagentOverviewRow["status"];
   readonly active: boolean;
   readonly attention?: string | null;
   readonly timing: ReturnType<typeof toSubagentElapsedInput>;
 }) {
   const m = useMessages();
-  const failed = props.status === "failed";
-  const hasElapsed = deriveSubagentElapsedMs(props.timing, 0) !== null;
-  const showLabel =
-    props.active || failed || props.status === "waiting" || Boolean(props.attention) || !hasElapsed;
-  return (
-    <span
-      className={cn(
-        "flex items-center gap-1",
-        props.attention || props.active
-          ? "text-info"
-          : failed
-            ? "text-destructive"
-            : "text-muted-foreground",
-      )}
-    >
-      {showLabel ? (
-        <span className={props.attention ? "font-medium" : undefined}>
-          {props.attention ?? threadRelationshipStatusLabel(props.status, m)}
-        </span>
-      ) : null}
-      {hasElapsed ? (
-        <>
-          {props.active || failed || props.attention ? <span aria-hidden>·</span> : null}
-          <span className="text-muted-foreground">
-            <AgentElapsed agent={props.timing} compact />
-          </span>
-        </>
-      ) : null}
-    </span>
-  );
+  if (props.status === "waiting" && !props.attention) {
+    return <>{threadRelationshipStatusLabel("waiting", m)}</>;
+  }
+  if (deriveSubagentElapsedMs(props.timing, 0) !== null) {
+    return <AgentElapsed agent={props.timing} compact />;
+  }
+  // The first line already says running, failed or needs-you.
+  if (props.active || props.status === "failed" || props.attention) return null;
+  return <>{threadRelationshipStatusLabel(props.status, m)}</>;
 }
 
 function SubagentRowLayout(props: {
   readonly rowId?: string;
   readonly depth: number;
   readonly rail?: boolean;
+  readonly open?: boolean;
   readonly avatar: ReactNode;
   readonly title: string;
   readonly titleBadge?: ReactNode;
-  readonly trailing?: ReactNode;
+  readonly state?: ReactNode;
   readonly meta?: ReactNode;
-  readonly updatedAt?: string | null;
+  readonly metaEnd?: ReactNode;
   readonly tooltip?: ReactNode;
   readonly triggerProps?: Record<string, unknown> | null;
   readonly endAccessory?: ReactNode;
@@ -243,37 +251,32 @@ function SubagentRowLayout(props: {
   const body = (
     <>
       {props.avatar}
-      <span className="min-w-0 flex-1">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
           <span
-            className="min-w-0 truncate text-sm font-medium text-foreground"
+            className="min-w-0 truncate text-sm font-medium leading-4 text-foreground/85"
             dir={textDirection(props.title)}
           >
             {props.title}
           </span>
           {props.titleBadge}
-          {props.trailing ? (
-            <span
-              className={cn(
-                "ml-auto flex shrink-0 items-center gap-1 text-2xs tabular-nums",
-                hasActions && HOVER_HIDE_CLASS,
-              )}
-            >
-              {props.trailing}
+          {props.open ? (
+            <span className="sr-only">
+              <T>Open</T>
+            </span>
+          ) : null}
+          {props.state ? (
+            <span className={cn(META_END_CLASS, hasActions && HOVER_HIDE_CLASS)}>
+              {props.state}
             </span>
           ) : null}
         </span>
-        {props.meta || props.updatedAt ? (
-          <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
+        {props.meta || props.metaEnd ? (
+          <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-2xs font-normal leading-4 text-muted-foreground">
             {props.meta}
-            {props.updatedAt ? (
-              <span
-                className={cn(
-                  "ml-auto shrink-0 whitespace-nowrap tabular-nums",
-                  hasActions && HOVER_HIDE_CLASS,
-                )}
-              >
-                <RelativeTime timestamp={props.updatedAt} />
+            {props.metaEnd ? (
+              <span className={cn(META_END_CLASS, hasActions && HOVER_HIDE_CLASS)}>
+                {props.metaEnd}
               </span>
             ) : null}
           </span>
@@ -284,15 +287,19 @@ function SubagentRowLayout(props: {
   return (
     <div
       data-subagent-panel-row={props.rowId}
-      className={ROW_CLASS}
+      data-open={props.open ? "" : undefined}
+      className={cn(ROW_CLASS, props.open && ROW_OPEN_CLASS)}
       style={{ paddingLeft: `${0.5 + clampedDepth * 1.25}rem` }}
     >
       {props.rail ? (
-        <span aria-hidden className="-ml-2 h-7 w-px shrink-0 bg-border/70" />
+        <span aria-hidden className={cn("-ml-2 h-7 w-px shrink-0", RAIL_CLASS)} />
       ) : clampedDepth > 0 ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0 h-1/2 w-2 rounded-bl-sm border-b border-l border-border/70"
+          className={cn(
+            "pointer-events-none absolute top-0 h-1/2 w-2 rounded-bl-sm border-b border-l",
+            ELBOW_CLASS,
+          )}
           style={{ left: `${1.25 + (clampedDepth - 1) * 1.25}rem` }}
         />
       ) : null}
@@ -323,7 +330,7 @@ function SubagentRowLayout(props: {
       {props.actions ? (
         <span
           className={cn(
-            "absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-r-md bg-background py-0.5 pr-0.5 pl-4",
+            "absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-r-lg bg-background py-0.5 pr-0.5 pl-4",
             props.endAccessory ? "right-9" : "right-1",
             "[mask-image:linear-gradient(to_right,transparent,black_1rem)]",
             "pointer-events-none opacity-0 group-hover/subagent-row:pointer-events-auto group-hover/subagent-row:opacity-100",
@@ -331,7 +338,7 @@ function SubagentRowLayout(props: {
             "pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
           )}
         >
-          <span aria-hidden className="absolute inset-0 bg-accent/60" />
+          <span aria-hidden className="absolute inset-0 bg-black/[0.055] dark:bg-white/[0.075]" />
           {props.actions}
         </span>
       ) : null}
@@ -384,37 +391,37 @@ function RemoteSubagentRow(props: {
             providerInstanceId={subagent.providerInstanceId}
             driver={provider?.driver}
             remote={remoteChild}
-            status={row.status}
+            plain
           />
         }
         title={title}
-        titleBadge={
-          <span className="shrink-0 text-2xs text-muted-foreground">
-            <T>
-              on <Var>{remoteChild.label}</Var>
-            </T>
-          </span>
+        state={<SubagentRowState status={row.status} active={row.active} />}
+        meta={
+          <>
+            <span className="shrink-0">
+              <T>
+                on <Var>{remoteChild.label}</Var>
+              </T>
+            </span>
+            {preview ? (
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate",
+                  row.status === "failed" ? "text-destructive/90" : undefined,
+                )}
+              >
+                {preview}
+              </span>
+            ) : null}
+          </>
         }
-        trailing={
-          <SubagentRowTrailing
+        metaEnd={
+          <SubagentRowTime
             status={row.status}
             active={row.active}
             timing={toSubagentElapsedInput(row)}
           />
         }
-        meta={
-          preview ? (
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate",
-                row.status === "failed" ? "text-destructive/90" : "text-muted-foreground/85",
-              )}
-            >
-              {preview}
-            </span>
-          ) : null
-        }
-        updatedAt={!row.active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
         triggerProps={opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : null}
         tooltip={
           <TooltipPopup side="left">
@@ -480,6 +487,11 @@ function SubagentRowItem(props: {
     m,
   );
   const modelLabel = metadata.modelSlug !== null ? metadata.modelLabel : null;
+  const effort = formatSubagentEffort({
+    modelSlug: metadata.modelSlug,
+    modelSelection: childSelection ?? childShell?.modelSelection,
+    provider,
+  });
   const branchLabel =
     childShell?.branch && childShell.branch !== ctx.currentThread?.branch
       ? childShell.branch
@@ -516,16 +528,18 @@ function SubagentRowItem(props: {
       : (childThreadId ?? subagent?.id ?? row.key);
   const openTrigger = (id: ThreadId | null) =>
     id !== null ? trigger((intent) => ctx.openSideThread(id, intent)) : null;
-  const openDot = (id: ThreadId | null) =>
-    id !== null && ctx.openSurfaceIds.has(`thread:${id}`) ? (
-      <span className="size-1.5 shrink-0 rounded-full bg-primary/70" />
-    ) : null;
+  const isOpen = (id: ThreadId | null) => id !== null && ctx.openSurfaceIds.has(`thread:${id}`);
+  const hasHoverCard = Boolean(subagent && providerInstanceId);
+  // The hover card carries progress and results; the row keeps only a failure reason.
+  const shownPreview = preview && (failed || !hasHoverCard) ? preview : null;
 
   const renderWorkflowMembers = (members: ReadonlyArray<RuntimeSubagent>) => (
     <ul className="m-0 list-none p-0">
       {members.map((member) => {
         const memberThreadId = member.childThreadId as ThreadId | null;
         const memberFailed = member.status === "failed";
+        const memberRunning =
+          !isTerminalSubagentStatus(member.status) && Boolean(member.startedAt) && !member.cached;
         const detail = subagentCardDetail(
           isTerminalSubagentStatus(member.status)
             ? (member.error ?? member.result ?? member.progress)
@@ -545,37 +559,43 @@ function SubagentRowItem(props: {
                       environmentId={ctx.threadRef.environmentId}
                       providerInstanceId={providerInstanceId}
                       driver={driver}
-                      status={member.status}
+                      plain
                     />
                   ) : null
                 }
                 title={member.title}
-                titleBadge={openDot(memberThreadId)}
-                trailing={
-                  <span className={memberFailed ? "text-destructive" : "text-muted-foreground"}>
-                    {member.cached ? (
-                      <span className="sr-only">
-                        {threadRelationshipStatusLabel(member.status, m)}
-                      </span>
-                    ) : null}
-                    {member.cached || member.startedAt ? (
-                      <WorkflowMemberElapsed member={member} compact />
-                    ) : (
-                      threadRelationshipStatusLabel(member.status, m)
-                    )}
-                  </span>
+                open={isOpen(memberThreadId)}
+                state={
+                  memberFailed ? (
+                    <span className="text-destructive">
+                      {threadRelationshipStatusLabel(member.status, m)}
+                    </span>
+                  ) : memberRunning ? (
+                    <Spinner
+                      size="xs"
+                      tone="muted"
+                      aria-label={threadRelationshipStatusLabel(member.status, m)}
+                    />
+                  ) : null
                 }
                 meta={
-                  detail ? (
-                    <span
-                      className={cn(
-                        "min-w-0 flex-1 truncate",
-                        memberFailed ? "text-destructive/90" : "text-muted-foreground/85",
-                      )}
-                    >
-                      {detail}
-                    </span>
+                  memberFailed && detail ? (
+                    <span className="min-w-0 flex-1 truncate text-destructive/90">{detail}</span>
                   ) : null
+                }
+                metaEnd={
+                  member.cached || member.startedAt ? (
+                    <>
+                      {member.cached ? (
+                        <span className="sr-only">
+                          {threadRelationshipStatusLabel(member.status, m)}
+                        </span>
+                      ) : null}
+                      <WorkflowMemberElapsed member={member} compact />
+                    </>
+                  ) : (
+                    threadRelationshipStatusLabel(member.status, m)
+                  )
                 }
                 triggerProps={openTrigger(memberThreadId)}
                 tooltip={
@@ -626,63 +646,52 @@ function SubagentRowItem(props: {
               environmentId={ctx.threadRef.environmentId}
               providerInstanceId={providerInstanceId}
               driver={driver}
-              status={status}
+              plain
             />
           ) : (
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted">
-              <ThreadRelationshipIcon
-                driver={driver}
-                provider={provider}
-                fallbackIcon={BotIcon}
-                status={status}
-              />
+            <span className="flex size-6 shrink-0 items-center justify-center">
+              <ThreadRelationshipIcon driver={driver} provider={provider} fallbackIcon={BotIcon} />
             </span>
           )
         }
         title={title}
+        open={isOpen(childThreadId)}
         titleBadge={
-          <>
-            {openDot(childThreadId)}
-            {row.childCount > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground">
-                <GitForkIcon aria-hidden className="size-3" />
-                <span className="tabular-nums">{row.childCount}</span>
-              </span>
-            ) : null}
-          </>
+          row.childCount > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground/70">
+              <GitForkIcon aria-hidden className="size-3" />
+              <span className="tabular-nums">{row.childCount}</span>
+            </span>
+          ) : null
         }
-        trailing={
-          <SubagentRowTrailing
-            status={shownStatus}
-            active={active}
-            attention={attention}
-            timing={timing}
-          />
-        }
+        state={<SubagentRowState status={shownStatus} active={active} attention={attention} />}
         meta={
-          modelLabel || branchLabel || preview ? (
+          modelLabel || effort || branchLabel || shownPreview ? (
             <>
-              {modelLabel ? <span className="shrink-0">{modelLabel}</span> : null}
+              {modelLabel ? <span className="min-w-0 truncate">{modelLabel}</span> : null}
+              {effort ? <span className="shrink-0">{effort}</span> : null}
               {branchLabel ? (
                 <span className="inline-flex min-w-0 max-w-28 shrink-0 items-center gap-0.5 font-mono">
                   <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />
                   <MiddleTruncate value={branchLabel} showTitle={false} />
                 </span>
               ) : null}
-              {preview ? (
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate",
-                    failed ? "text-destructive/90" : "text-muted-foreground/85",
-                  )}
-                >
-                  {modelLabel || branchLabel ? `· ${preview}` : preview}
+              {shownPreview ? (
+                <span className={cn("min-w-0 flex-1 truncate", failed && "text-destructive/90")}>
+                  {shownPreview}
                 </span>
               ) : null}
             </>
           ) : null
         }
-        updatedAt={!active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
+        metaEnd={
+          <SubagentRowTime
+            status={shownStatus}
+            active={active}
+            attention={attention}
+            timing={timing}
+          />
+        }
         triggerProps={openTrigger(childThreadId)}
         tooltip={
           subagent && providerInstanceId ? (
@@ -759,7 +768,7 @@ function SubagentRowItem(props: {
                   {ctx.stoppingId === stopKey ? (
                     <Spinner size="xs" />
                   ) : (
-                    <SquareIcon aria-hidden className="size-3 fill-current text-destructive" />
+                    <SquareIcon aria-hidden className="size-2.5 fill-current" />
                   )}
                 </RowActionButton>
               ) : null}
@@ -789,18 +798,18 @@ function SubagentRowItem(props: {
                     setPhaseOpen((current) => new Map(current).set(phase.index, !isOpen))
                   }
                   style={{ paddingLeft: `${0.5 + Math.min(depth + 1, 3) * 1.25}rem` }}
-                  className="flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 text-left text-2xs font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                  className="flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-lg pr-2 text-left text-2xs font-medium text-muted-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
                 >
-                  <span aria-hidden className="-ml-2 h-5 w-px shrink-0 bg-border/70" />
+                  <span aria-hidden className={cn("-ml-2 h-full w-px shrink-0", RAIL_CLASS)} />
                   <ChevronDownIcon
                     aria-hidden
                     className={cn("size-3 shrink-0 transition-transform", !isOpen && "-rotate-90")}
                   />
                   <span className="min-w-0 flex-1 truncate">{phase.title}</span>
-                  <span className="shrink-0 tabular-nums">
+                  <span className="shrink-0 font-normal tabular-nums">
                     {phase.settledCount}/{phase.members.length}
                   </span>
-                  <span className="shrink-0 tabular-nums empty:hidden">
+                  <span className="shrink-0 font-normal tabular-nums empty:hidden">
                     <AgentElapsed agent={phaseElapsed(phase)} compact />
                   </span>
                 </button>
@@ -904,8 +913,8 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           </>
         ) : (
           <>
-            <BotIcon aria-hidden className="size-6 text-muted-foreground/60" />
-            <p className="text-sm font-medium">
+            <BotIcon aria-hidden className="size-5 text-muted-foreground/50" />
+            <p className="text-xs text-muted-foreground">
               {familyReadState === "failed" ? (
                 <T>Could not load subagents</T>
               ) : (
@@ -968,13 +977,13 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
                 ))}
               </ul>
               {familyReadState === "failed" ? (
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 px-2 pt-2 text-xs text-muted-foreground">
+                <div className="mt-1 flex items-center justify-between gap-2 px-2 py-1 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">
                     <T>Could not load subagents</T>
                   </span>
                   <Button
                     size="xs"
-                    variant="outline"
+                    variant="ghost"
                     onClick={() => threadFamilies.refresh(appAtomRegistry, environmentId, threadId)}
                   >
                     <T>Retry</T>
@@ -984,7 +993,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
             </div>
           </ScrollArea>
 
-          <footer className="flex items-center justify-between border-t border-border/60 px-2.5 py-1.5 text-2xs text-muted-foreground">
+          <footer className="flex items-center justify-between border-t border-border/40 px-3 py-1.5 text-2xs text-muted-foreground/80">
             <span className="min-w-0 truncate tabular-nums">
               {summarizeSubagentStatuses(overview.statuses, m)}
               {" · "}

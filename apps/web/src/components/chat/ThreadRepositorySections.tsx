@@ -27,7 +27,7 @@ import {
   FolderGitIcon,
   PinOffIcon,
   PlusIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { useMessages, msg, T, useGT } from "gt-react";
 import { memo, useState } from "react";
 

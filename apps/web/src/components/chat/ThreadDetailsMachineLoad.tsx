@@ -9,6 +9,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
 import { use, useState, useSyncExternalStore } from "react";
 
+import { CpuIcon, HardDriveIcon, MemoryStickIcon } from "~/classicIcons";
 import { formatBytes } from "../../lib/formatBytes";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
@@ -191,10 +192,12 @@ export function ThreadDetailsMachineLoad({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-xs">
+      <div className="flex min-w-0 flex-col">
         <UsageRow
+          icon={CpuIcon}
           label={gt({ context: "machine load row label" })`CPU`}
           fill={snapshot.cpuUtilization === null ? null : percentOf(snapshot.cpuUtilization)}
+          showBar={false}
           tone={cpuTone}
           muted
           value={
@@ -217,10 +220,12 @@ export function ThreadDetailsMachineLoad({
           }
         />
         <UsageRow
+          icon={MemoryStickIcon}
           label={gt({ context: "machine load row label" })`Memory`}
           fill={
             snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null
           }
+          showBar={false}
           tone={toneOf(pressure?.memory)}
           muted
           value={`${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`}
@@ -234,6 +239,7 @@ export function ThreadDetailsMachineLoad({
         />
         {storage !== null ? (
           <UsageRow
+            icon={HardDriveIcon}
             label={gt({ context: "machine load row label" })`Disk`}
             fill={storage.primary.usedPercent}
             tone={toneOf(pressure?.disk)}

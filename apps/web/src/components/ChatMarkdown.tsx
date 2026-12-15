@@ -46,7 +46,7 @@ import {
   StarIcon,
   TriangleAlertIcon,
   type LucideIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import {
   AssetWorkspaceAssetNotFoundError,
   AuthPreviewOperateScope,

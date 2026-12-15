@@ -17,7 +17,7 @@ import {
   PlusIcon,
   PlayIcon,
   XIcon,
-} from "lucide-react";
+} from "~/classicIcons";
 import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
 
 import {

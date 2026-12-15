@@ -13,7 +13,7 @@ import {
   type SecretReference,
 } from "@t3tools/contracts";
 import { mSource, msg, T, useGT, useMessages, type Msg } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "~/classicIcons";
 
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";

@@ -141,6 +141,10 @@
   gap: 4px;
   padding-block: 3px;
 }
+[data-activity="question"] [data-v2-item-type="approval_request"] [data-activity="choices"] {
+  display: flex;
+  align-items: stretch;
+}
 [data-activity="choices"] button {
   align-items: center;
   justify-content: center;
@@ -209,6 +213,24 @@
 }
 [data-activity="details"] [data-thread-now-line] {
   padding: 5px 4px;
+}
+[data-activity="dictation"] {
+  width: 196px;
+}
+[data-activity="dictation"] [data-activity="spark"] {
+  opacity: 0.65;
+  margin-inline: 8px 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-activity="dictation"] canvas {
+    animation: activity-wave-in 240ms ease-out;
+  }
+}
+@keyframes activity-wave-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
 }
 [data-chat-composer-dictation-pill] canvas {
   margin-inline: 2px;
