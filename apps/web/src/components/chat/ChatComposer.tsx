@@ -1,10 +1,7 @@
 import { copySnapshot } from "./copySnapshot";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
-import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
-import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
@@ -217,10 +214,8 @@ import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import {
   collectInlineContextIds,
   type ComposerContextReference,
-  ensureInlineContextReferences,
   formatInlineContextReference,
   insertInlineContextReference,
-  inlineContextReferenceReplacement,
   leadingBoundary,
 } from "~/lib/composerContextReferences";
 import {
@@ -841,12 +836,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const queuedEditOwnsComposer =
     questionAttachmentTarget === null && pendingUserInputs.length === 0;
   const activeEditingQueuedAttachments = queuedEditOwnsComposer ? editingQueuedAttachments : null;
-  const queuedTiles = activeEditingQueuedAttachments?.filter(
-    ({ attachment, contextIds }) =>
-      !contextIds?.length ||
-      !isQueuedFileAttachment(attachment) ||
-      voiceMessageDuration(attachment) === null,
-  );
+  const queuedTiles = activeEditingQueuedAttachments;
   const activeRemovedEditingQueuedAttachments = queuedEditOwnsComposer
     ? removedEditingQueuedAttachments
     : undefined;
@@ -1584,11 +1574,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const addComposerFilesToDraft = (
     files: ComposerFileAttachment[],
     options?: { readonly allowDuplicates?: boolean },
-  ) =>
-    addComposerDraftFiles(attachmentDraftTarget, files, {
-      ...options,
-      appendReference: questionAttachmentTarget === null,
-    });
+  ) => addComposerDraftFiles(attachmentDraftTarget, files, options);
 
   const removeComposerImageFromDraft = (imageId: string) => {
     if (questionAttachmentTarget && activePendingIsResponding) return;
@@ -2075,7 +2061,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
     const attachmentChanges = reconcileAttachmentContextReferences({
       referencedContextIds: referenced,
-      files: composerFiles,
+      // Only legacy inline references participate in editor undo. Tray files
+      // belong to the draft until the user explicitly removes them.
+      files: composerFiles.filter((file) => inlineFileIdSet.has(file.id)),
       queuedAttachments: (activeEditingQueuedAttachments ?? []).map(
         ({ attachment, contextIds }) => ({
           attachment,
@@ -3409,41 +3397,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const insertComposerTextStable = useStableCallback(insertComposerText);
 
-  const insertAttachmentReferences = (
-    references: ReadonlyArray<ComposerContextReference>,
-    selection?: { start: number; end: number },
-    pendingInsertion?: ComposerAttachmentInsertion,
-    focus = true,
-  ): boolean => {
-    if (references.length === 0) return false;
-    // Question answers carry attachments beside the answer, never as chips. Falling back to
-    // the thread prompt here would hide the file behind a reference the question never shows.
-    if (questionAttachmentTarget) return false;
-    return insertAttachmentReferencesForDraft({
-      target: composerDraftTarget,
-      liveAttachmentTargetKey: attachmentTargetKeyRef.current,
-      references,
-      insertReferences: () => {
-        if (pendingInsertion?.insert(references)) return true;
-        if (selection) {
-          const edit = inlineContextReferenceReplacement(promptRef.current, selection, references);
-          return applyPromptReplacementStable(edit.start, edit.end, edit.text, {
-            focusEditorAfterReplace: focus,
-          });
-        }
-        const text = references.map(formatInlineContextReference).join(" ");
-        const inserted = insertComposerTextStable(`${text} `, "cursor", {
-          ensureLeadingBoundary: true,
-          focus,
-        });
-        if (!inserted) {
-          setPrompt(ensureInlineContextReferences(promptRef.current, references));
-        }
-        return true;
-      },
-    });
-  };
-
   const resolveFolderTarget = (trustSavedLoopback = true) =>
     folderDropTarget({
       trustSavedLoopback,
@@ -3628,18 +3581,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       addComposerImagesToDraft,
       addComposerFilesToDraft,
       removeComposerImageFromDraft,
-      insertAttachmentReferences,
       createLocalFileFallbackPathResolver,
       insertLocalFileFallbackPaths: insertLocalFileFallbackPathsStable,
     });
 
   const addComposerAttachmentsAndFocus = (files: File[]) => {
     const draftKey = attachmentTargetKeyRef.current;
-    // Inserting a chip refocuses the editor after the draft renders. Intake can finish after a
-    // switch to another chat; leave that chat's focus alone.
-    // The image row already names picker and drop attachments. A paste at the caret
-    // can still insert a reference in the middle of a sentence.
-    void addComposerAttachments(files, { skipImageInlineChip: true }).then((inserted) => {
+    // A file may finish preparing after the user has moved to another draft.
+    void addComposerAttachments(files).then((inserted) => {
       const sameDraft = composerMountedRef.current && attachmentTargetKeyRef.current === draftKey;
       if (!inserted && sameDraft) focusComposer();
     });
@@ -4760,18 +4709,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 />
               </DeferredComposerCommandMenuLayer>
 
-              {!isComposerCollapsedMobile && queuedTiles && queuedTiles.length > 0 && (
-                <ComposerQueuedAttachmentRow
-                  attachments={queuedTiles}
-                  environmentId={environmentId}
-                  onOpen={onFileOpen}
-                  onRemove={onRemoveEditingQueuedAttachment}
-                />
+              {(composerAttachmentMediaRow ||
+                composerAttachmentFileList ||
+                (!isComposerCollapsedMobile && !!queuedTiles?.length)) && (
+                <div data-composer-attachments="" className="contents">
+                  {!isComposerCollapsedMobile && queuedTiles && queuedTiles.length > 0 && (
+                    <ComposerQueuedAttachmentRow
+                      attachments={queuedTiles}
+                      environmentId={environmentId}
+                      onOpen={onFileOpen}
+                      onRemove={onRemoveEditingQueuedAttachment}
+                    />
+                  )}
+
+                  {composerAttachmentMediaRow}
+
+                  {composerAttachmentFileList}
+                </div>
               )}
-
-              {composerAttachmentMediaRow}
-
-              {composerAttachmentFileList}
 
               <div
                 data-composer-prompt=""

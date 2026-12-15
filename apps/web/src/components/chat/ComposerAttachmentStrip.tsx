@@ -502,6 +502,31 @@ export function ComposerAttachmentFileList({
           fileFitsUploadLimit(file, maxFileAttachmentBytes, environmentId);
         const upload = fileCanUpload ? uploadsByImageId[file.id] : undefined;
         const needsReattach = composerFileNeedsReattach(file);
+        const duration = voiceMessageDuration(file);
+        if (duration !== null && !needsReattach && upload?.status !== "failed") {
+          return (
+            <InlineAudioPreview
+              key={file.id}
+              name={file.name}
+              voiceDuration={duration}
+              file={file.file}
+              environmentId={file.uploadEnvironmentId ?? environmentId}
+              resource={
+                !file.file && file.uploadedAttachmentId
+                  ? {
+                      _tag: "attachment",
+                      attachmentId: file.uploadedAttachmentId,
+                      fileName: file.name,
+                      mimeType: file.mimeType,
+                      disposition: "inline",
+                    }
+                  : undefined
+              }
+              onOpen={() => onPreviewFile(file.id)}
+              onRemove={() => onRemoveFile(file.id)}
+            />
+          );
+        }
         const canReattachFile = fileStagingLimit !== null && file.sizeBytes <= fileStagingLimit;
         return (
           <div
@@ -513,6 +538,7 @@ export function ComposerAttachmentFileList({
               type="button"
               disabled={needsReattach}
               className="min-w-0 flex-1 truncate text-left hover:underline focus-visible:outline-2"
+              title={file.name}
               onClick={() => onPreviewFile(file.id)}
             >
               {file.name}
@@ -733,7 +759,7 @@ export function ComposerQueuedAttachmentRow({
 }) {
   const gt = useGT();
   return (
-    <div className="mb-3 flex flex-wrap gap-2">
+    <div data-composer-queued-row="" className="mb-3 flex flex-wrap gap-2">
       {attachments.map(({ attachment, url }) => {
         if (isQueuedFileAttachment(attachment)) {
           const duration = voiceMessageDuration(attachment);

@@ -106,7 +106,8 @@ export function useComposerAttachmentIntake(input: {
     readonly committedIds: ReadonlyArray<string>;
   };
   readonly removeComposerImageFromDraft: (imageId: string) => void;
-  readonly insertAttachmentReferences: (
+  /** Omit when attachments live in their own tray, independent of editor selection. */
+  readonly insertAttachmentReferences?: (
     references: ReadonlyArray<ComposerContextReference>,
     selection?: { start: number; end: number },
     pendingInsertion?: ComposerAttachmentInsertion,
@@ -189,6 +190,7 @@ export function useComposerAttachmentIntake(input: {
     // to the thread the paste happened in.
     const threadId = activeThreadId;
     const imageAttachmentsGetChips =
+      insertAttachmentReferences !== undefined &&
       !options?.skipImageInlineChip &&
       (options?.selection !== undefined ||
         pendingUserInputs.length > 0 ||
@@ -333,7 +335,7 @@ export function useComposerAttachmentIntake(input: {
       const storedIds = new Set(addedIds);
       const storedFiles = files.filter((file) => storedIds.has(file.id));
       stagedCount += committedIds.length;
-      if (storedFiles.length > 0) {
+      if (insertAttachmentReferences && storedFiles.length > 0) {
         insertedAny =
           insertAttachmentReferences(
             storedFiles.map(fileContextReference),

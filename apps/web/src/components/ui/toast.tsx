@@ -695,6 +695,13 @@ function Toasts({ position }: { position: ToastPosition }) {
                 "data-expanded:data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-100%-var(--toast-inset)))]",
                 "data-expanded:data-ending-style:data-[swipe-direction=down]:transform-[translateY(calc(var(--toast-swipe-movement-y)+100%+var(--toast-inset)))]",
               )}
+              data-compact-confirmation={
+                (toast.type === "success" &&
+                  !toast.description &&
+                  !toast.data?.expandableContent &&
+                  !bodyDescriptor.hasTrailingControls) ||
+                undefined
+              }
               data-position={position}
               key={toast.id}
               onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}

@@ -226,6 +226,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       ])
       .join(" "),
   );
+  // Keep long or formatted questions in the scrollable markdown renderer.
+  // In particular, links must never be nested in the collapse button.
+  const inlineQuestion =
+    activeQuestion.question.length <= 180 &&
+    !/[\n\r`*_~<>[\]#]|https?:|www\./i.test(activeQuestion.question);
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
 
   return (
@@ -247,26 +252,29 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
         className="px-4 py-1.5"
       >
-        <ComposerBanner.Content>
+        <ComposerBanner.Content className="items-baseline gap-2">
           <span
             className={cn(
               "min-w-0 text-muted-foreground",
-              isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
+              isCollapsed ? "max-w-1/2 truncate" : "max-w-[35%] shrink-0 wrap-anywhere",
             )}
             dir={textDirection(activeQuestion.header)}
           >
             {activeQuestion.header}
           </span>
-          {isCollapsed ? (
-            <>
-              <ComposerBanner.Separator />
-              <span
-                className={cn("min-w-0 flex-1 truncate text-secondary-label", questionTextAlign)}
-                dir={markdownProseDirection(activeQuestion.question)}
-              >
-                {activeQuestion.question}
-              </span>
-            </>
+          {isCollapsed || inlineQuestion ? (
+            <span
+              className={cn(
+                "min-w-0 flex-1",
+                isCollapsed
+                  ? "truncate text-secondary-label"
+                  : "text-sm text-foreground/90 wrap-anywhere",
+                questionTextAlign,
+              )}
+              dir={markdownProseDirection(activeQuestion.question)}
+            >
+              {activeQuestion.question}
+            </span>
           ) : null}
         </ComposerBanner.Content>
         <ComposerBanner.Actions className="gap-0">
@@ -301,15 +309,17 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       <CollapsiblePanel>
         <ComposerBanner.Scroll>
           <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5">
-            <ChatMarkdown
-              text={activeQuestion.question}
-              cwd={cwd}
-              threadRef={threadRef}
-              lineBreaks
-              className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
-            />
+            {!inlineQuestion && (
+              <ChatMarkdown
+                text={activeQuestion.question}
+                cwd={cwd}
+                threadRef={threadRef}
+                lineBreaks
+                className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
+              />
+            )}
             {/* Rows span the header row's width so the radios align with the question text and the shortcut column sits under the dismiss button. */}
-            <div className="-ms-2 mt-1.5 sm:-ms-1.5">
+            <div className={cn("-ms-2 sm:-ms-1.5", !inlineQuestion && "mt-1.5")}>
               {activeQuestion.options.map((option, index) => {
                 const optionValue = option.value ?? option.label;
                 const isOptimisticallySelected =
