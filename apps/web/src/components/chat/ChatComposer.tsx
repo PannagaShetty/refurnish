@@ -4656,6 +4656,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 };
               }}
               data-chat-composer-body="true"
+              data-composer-multiline={hasMultilinePrompt || undefined}
               className={cn(
                 "relative px-4 pb-2",
                 "pt-3.5 sm:pt-4",

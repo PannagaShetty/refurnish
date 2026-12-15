@@ -12,6 +12,17 @@ function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
     Number.parseFloat(bodyStyle.paddingRight);
   const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight);
   const range = document.createRange();
+  // A full-width paragraph includes empty space. Measure its inline content when
+  // the theme moves the actions below a wrapped prompt.
+  const inlineGutter = Number.parseFloat(bodyStyle.getPropertyValue("--composer-inline-gutter"));
+  const paragraph = editor.childElementCount === 1 ? editor.firstElementChild : null;
+  if (Number.isFinite(inlineGutter) && paragraph?.tagName === "P") {
+    range.selectNodeContents(paragraph);
+    const bounds = range.getBoundingClientRect();
+    const actions = body.parentElement?.querySelector<HTMLElement>("[data-chat-composer-actions]");
+    const compactWidth = body.clientWidth - inlineGutter - (actions?.offsetWidth ?? 0);
+    return bounds.height > lineHeight + 1 || bounds.width > compactWidth;
+  }
   range.selectNodeContents(editor);
   const bounds = range.getBoundingClientRect();
 
