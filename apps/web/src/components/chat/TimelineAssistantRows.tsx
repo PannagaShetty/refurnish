@@ -25,7 +25,7 @@ import { MessageCopyButton } from "./MessageCopyButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
-import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
+import { formatChatTimestampTooltip } from "../../timestampFormat";
 import { readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -268,12 +268,9 @@ function AssistantMessageMeta({
         <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
       )}
       {!message.streaming && (
-        <SharedTooltipTrigger
-          render={<p className="text-muted-foreground text-xs tabular-nums" />}
-          label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
-        >
-          {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
-        </SharedTooltipTrigger>
+        <time className="sr-only" dateTime={message.updatedAt}>
+          {formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
+        </time>
       )}
     </div>
   );

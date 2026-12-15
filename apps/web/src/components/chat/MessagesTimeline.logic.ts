@@ -605,6 +605,7 @@ type MessagesTimelineRowContent =
       expanded: boolean;
       active: boolean;
       thought?: WorkLogEntry;
+      composerStatus?: boolean;
     }
   | {
       kind: "working";
@@ -671,6 +672,7 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       label: string;
+      duration?: string;
       tokenCounts: ReturnType<typeof contextCompactionTokenCounts>;
       active: boolean;
       /** Replaces "Context compacted" when T3 Code compacted without being asked. */
@@ -1897,6 +1899,8 @@ export function deriveMessagesTimelineRows(
     expandedAttemptIds?: ReadonlySet<RunAttemptId>;
     expandedWorkGroupIds?: ReadonlySet<string>;
     isWorking: boolean;
+    composerStatus?: boolean;
+    composerAgents?: boolean;
     /** Native subagent work has no app run; runless entries form the live response. */
     runlessWorkActive?: boolean;
     activeTurnStartedAt?: string | null;
@@ -2059,11 +2063,17 @@ export function deriveMessagesTimelineRows(
         collapsedSupersededEntryIds.delete(entry.id);
         continue;
       }
+      // Keep failures and actionable requests inline. Normal calls live in the composer
+      // while this run is active and remain in the completed turn's history.
+      if (input.composerAgents && (active || isLive || liveSubagentEntryIds.has(entry.id))) {
+        collapsedEntryIds.add(entry.id);
+        continue;
+      }
       if (!collapsedEntryIds.has(entry.id) && !collapsedSupersededEntryIds.has(entry.id)) {
         (isLive ? running : settled).push(entry.id);
       }
     }
-    if (agentIds.length === 0) continue;
+    if (agentIds.length === 0 || (active && input.composerAgents)) continue;
     const groupId = `collapsed-work:${runId}`;
     const collapsed = active && input.expandedWorkGroupIds?.has(groupId);
     const agents = { running: live };
@@ -2162,7 +2172,7 @@ export function deriveMessagesTimelineRows(
   );
   const activeWorkPlacementEntryId = latestVisibleToolEntry?.id;
   const activeWorkRow =
-    activeWorkAnchor && latestVisibleToolEntry && !latestToolFailed
+    activeWorkAnchor && latestVisibleToolEntry && (!latestToolFailed || input.composerStatus)
       ? (() => {
           const groupId = workGroupId(activeWorkAnchor.id);
           return {
@@ -2176,6 +2186,7 @@ export function deriveMessagesTimelineRows(
             groupId,
             expanded: input.expandedWorkGroupIds?.has(groupId) ?? false,
             active: latestToolKeepsActivityLive,
+            ...(input.composerStatus ? { composerStatus: true } : {}),
             ...(latestThoughtEntry ? { thought: latestThoughtEntry.entry } : {}),
           };
         })()
@@ -2266,7 +2277,7 @@ export function deriveMessagesTimelineRows(
     zenAnswerLanded ||
     (runningCompactionRunId !== null && activeCompactionRunId === null);
   const appendWorkingRow = () => {
-    if (workingRowSuppressed) return;
+    if (workingRowSuppressed || (input.composerStatus && !workingAgents)) return;
     nextRows.push({
       kind: "working",
       id: "working-indicator-row",
@@ -2417,8 +2428,14 @@ export function deriveMessagesTimelineRows(
         compaction.status !== "cancelled" &&
         compaction.status !== "interrupted" &&
         !isOrchestrationV2WorkActive(compaction.status);
+      const durationMs =
+        compacted && compaction.startedAt && compaction.completedAt
+          ? DateTime.toEpochMillis(compaction.completedAt) -
+            DateTime.toEpochMillis(compaction.startedAt)
+          : 0;
       nextRows.push({
         kind: "context-compaction",
+        ...(durationMs > 0 ? { duration: formatDuration(durationMs, resolve) } : {}),
         id: timelineEntry.id,
         historyEndOrdinal: timelineEntryHistoryOrdinal(timelineEntry),
         ...(title ? { title } : {}),
@@ -2824,6 +2841,7 @@ export function deriveMessagesTimelineRows(
     !setupOwnsWorkingSlot &&
     !hasActiveCompaction &&
     !compactionOnlyRunFinished &&
+    !input.composerStatus &&
     (latestToolFailed || (!hasActivityRow && !input.pendingApprovalRequestIds?.size))
   ) {
     const failedGroupAnchor = latestToolFailed ? activeWorkAnchor : undefined;
@@ -3269,6 +3287,10 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.active === bc.active &&
         a.title === bc.title &&
         a.failed === bc.failed &&
+        a.duration === bc.duration &&
+        a.compacted === bc.compacted &&
+        a.tokenCounts?.before === bc.tokenCounts?.before &&
+        a.tokenCounts?.after === bc.tokenCounts?.after &&
         a.failure === bc.failure
       );
     }
@@ -3332,6 +3354,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.groupId === bw.groupId &&
         a.expanded === bw.expanded &&
         a.active === bw.active &&
+        a.composerStatus === bw.composerStatus &&
         Equal.equals(a.entry, bw.entry) &&
         Equal.equals(a.groupedEntries, bw.groupedEntries)
       );

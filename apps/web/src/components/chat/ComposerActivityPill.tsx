@@ -2,7 +2,10 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
-import { promptTitle } from "@t3tools/client-runtime/state/subagentRuntime";
+import {
+  promptTitle,
+  waitingOnSubagentsLabel,
+} from "@t3tools/client-runtime/state/subagentRuntime";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
@@ -27,6 +30,7 @@ import { cn } from "~/lib/utils";
 import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
 import { Spinner } from "../ui/spinner";
+import { ThreadNow, type ThreadNowItem } from "./ThreadNow";
 import { AgentElapsed } from "./AgentElapsed";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { ComposerDictationLevel } from "./ComposerSpeechButton";
@@ -39,6 +43,9 @@ export interface ComposerActivity {
   environmentId: EnvironmentId;
   agents: Parameters<typeof deriveThreadSubagentsOverview>[0] | null;
   runId: RunId | null;
+  work: ThreadNowItem | null;
+  attention: ThreadNowItem | null;
+  startup: string | null;
   working: boolean;
   compacting: boolean;
   startedAt: string | null;
@@ -51,9 +58,23 @@ export interface ComposerActivity {
   scroll: { summary: string | null; onClick: () => void } | null;
 }
 
+const minutes = new Intl.NumberFormat(undefined, {
+  style: "unit",
+  unit: "minute",
+  unitDisplay: "long",
+});
+const seconds = new Intl.NumberFormat(undefined, {
+  style: "unit",
+  unit: "second",
+  unitDisplay: "long",
+});
+const durationParts = new Intl.ListFormat(undefined, { type: "conjunction", style: "long" });
+
 function elapsed(start: number, now: number) {
-  const seconds = Math.max(0, Math.floor((now - start) / 1000));
-  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  const time = Math.max(0, Math.floor((now - start) / 1000));
+  if (time < 60) return seconds.format(time);
+  const mins = minutes.format(Math.floor(time / 60));
+  return time % 60 ? durationParts.format([mins, seconds.format(time % 60)]) : mins;
 }
 
 function Diff({ totals }: { totals: ReturnType<typeof turnChanges>["totals"] }) {
@@ -105,7 +126,11 @@ export function ComposerActivityPill({
             row.subagent.runId === runId),
       )
     : [];
-  const working = activity?.working || agents.some((row) => row.active);
+  const attention = activity?.attention ?? null;
+  const work = activity?.work ?? null;
+  const status = attention ?? work;
+  const runningAgents = agents.filter((row) => row.active).length;
+  const working = activity?.working || activity?.compacting || runningAgents > 0 || !!status;
   const scroll = activity?.scroll;
   const checkpoint = activity?.checkpoints.findLast(
     (entry) => entry.runId === runId && entry.status !== "stale",
@@ -114,11 +139,11 @@ export function ComposerActivityPill({
   const totals = changes?.totals.count ? changes.totals : null;
   const request = question?.pendingUserInputs[0];
   const questionId = request && question ? request.requestId + "-" + question.questionIndex : null;
-  const key = questionId ?? runId ?? "active";
+  const key = questionId ?? attention?.id ?? runId ?? "active";
   const [toggle, setToggle] = useState<{ key: string; open: boolean } | null>(null);
-  const expanded = toggle?.key === key ? toggle.open : !!questionId;
-  const detail = !!question || agents.length > 0 || !!totals;
-  const open = !voice && expanded && detail;
+  const expanded = toggle?.key === key ? toggle.open : !!questionId || !!attention;
+  const detail = !!question || !!status || agents.length > 0 || !!totals;
+  const open = expanded && detail && (!voice || (!!attention && !question));
   // Only celebrate a turn observed live. Opening old threads must not resurface old results.
   const liveRun = useRef<RunId | null>(null);
   const [recent, setRecent] = useState<RunId | null>(null);
@@ -144,18 +169,20 @@ export function ComposerActivityPill({
       : null;
   const task = activity?.compacting
     ? gt`Compacting context`
-    : current?.item.type === "reasoning"
-      ? gt`Thinking`
-      : current?.item.type === "assistant_message"
-        ? gt`Writing`
-        : current && isCompleteTurnItemRow(current)
-          ? stepLabel(
-              projectedWorkEntry(current, m),
-              activity?.workspaceRoot,
-              !!activity?.workspaceRoot?.includes("\\"),
-              m,
-            )
-          : null;
+    : current?.item.type === "subagent"
+      ? null
+      : current?.item.type === "reasoning"
+        ? gt`Thinking`
+        : current?.item.type === "assistant_message"
+          ? gt`Writing`
+          : current && isCompleteTurnItemRow(current)
+            ? stepLabel(
+                projectedWorkEntry(current, m),
+                activity?.workspaceRoot,
+                !!activity?.workspaceRoot?.includes("\\"),
+                m,
+              )
+            : null;
   const started = activity?.startedAt ? Date.parse(activity.startedAt) : NaN;
   const fileLabel =
     totals?.count === 1 ? gt`1 file changed` : gt`${{ count: totals?.count ?? 0 }} files changed`;
@@ -165,7 +192,17 @@ export function ComposerActivityPill({
       ? totals
         ? fileLabel
         : gt`Done`
-      : task || gt`Working`;
+      : (attention?.title ??
+        (work?.id.startsWith("run-stop:") ? work.title : null) ??
+        (activity?.working && current?.item.type !== "reasoning" ? task || null : null) ??
+        work?.title ??
+        activity?.startup ??
+        (task ||
+          (runningAgents > 0
+            ? waitingOnSubagentsLabel(runningAgents, m)
+            : runId
+              ? gt`Thinking`
+              : gt`Working`)));
   const summary = !!question || working || done;
   const prompt = question && request?.questions[question.questionIndex];
   const compactQuestion =
@@ -174,14 +211,18 @@ export function ComposerActivityPill({
     prompt.options.every((o) => o.label.length <= 22 && !o.preview && !o.description);
   const scrollTitle = [gt`Scroll to end`, scroll?.summary].filter(Boolean).join(" · ");
   return (
-    <div data-activity="anchor" data-chat-composer-dictation-pill={voice ? "true" : undefined}>
+    <div
+      data-activity="anchor"
+      data-reserve-space={summary || !!voice || undefined}
+      data-chat-composer-dictation-pill={voice ? "true" : undefined}
+    >
       <div data-activity="frame" data-expanded={open}>
         <div
           ref={measurePill}
           data-activity="inner"
           style={{
             width: open
-              ? question && !compactQuestion
+              ? status || (question && !compactQuestion)
                 ? "min(460px,100cqi)"
                 : "min(308px,100cqi)"
               : "max-content",
@@ -193,6 +234,7 @@ export function ComposerActivityPill({
             </div>
           ) : open ? (
             <div data-activity="details">
+              <ThreadNow attention={attention} work={work} goal={null} />
               {totals && (
                 <button
                   type="button"
@@ -261,7 +303,7 @@ export function ComposerActivityPill({
           ) : null}
           <div data-activity="summary">
             {voice ? (
-              <span className="flex min-w-0 items-center gap-2 px-2">
+              <span className={cn("flex min-w-0 items-center gap-2", !voice.live && "px-2")}>
                 {voice.live ? (
                   <ComposerDictationLevel size="activity" {...voice} />
                 ) : (
@@ -286,16 +328,28 @@ export function ComposerActivityPill({
                   <MessageCircleQuestionMarkIcon className="text-warning" />
                 ) : done ? (
                   <CheckIcon className="text-success" />
+                ) : attention ? (
+                  attention.icon
                 ) : (
-                  <LoaderIcon aria-hidden className="motion-safe:animate-spin" />
+                  <span aria-hidden data-activity="spark">
+                    {Array.from({ length: 10 }, (_, i) => (
+                      <i
+                        key={i}
+                        style={{ transform: `rotate(${i * 36}deg)`, opacity: 0.22 + i * 0.086 }}
+                      />
+                    ))}
+                  </span>
                 )}
-                <span className="max-w-56 truncate">{label}</span>
+                <span aria-live={attention ? "polite" : undefined} className="max-w-72 truncate">
+                  {label}
+                </span>
                 {!question &&
                   (done && totals ? (
                     <Diff totals={totals} />
                   ) : working && activity && Number.isFinite(started) ? (
                     <span
-                      className="shrink-0 text-muted-foreground tabular-nums"
+                      data-activity="elapsed"
+                      className="truncate text-muted-foreground tabular-nums"
                       ref={tickTextContent(
                         (now) => elapsed(started, toServerClock(activity.environmentId, now)),
                         true,
@@ -311,7 +365,6 @@ export function ComposerActivityPill({
               <button
                 type="button"
                 aria-label={scrollTitle}
-
                 data-scroll-to-end="true"
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={scroll.onClick}

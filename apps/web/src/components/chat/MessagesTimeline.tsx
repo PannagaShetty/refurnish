@@ -277,6 +277,8 @@ interface MessagesTimelineProps {
   getShortcutContext?: (target?: EventTarget | null) => ShortcutMatchContext;
   onAskAssistantTextInSideChat?: (citation: AssistantCitation) => boolean;
   onReplyToResponse?: TimelineRowSharedState["onReplyToResponse"];
+  composerStatus?: boolean;
+  composerAgents?: boolean;
   isWorking: boolean;
   /** The thread is catching up from a cached copy, whose working state may be stale. */
   syncing?: boolean;
@@ -418,6 +420,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onAskAssistantTextInSideChat,
   onReplyToResponse,
   isWorking,
+  composerStatus = false,
+  composerAgents = false,
   syncing = false,
   runlessWorkActive = false,
   activeTurnStartedAt = null,
@@ -767,6 +771,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     latestRun,
     runningRunId,
     expandedRunIds: visibleExpandedRunIds,
+    composerStatus: composerStatus && !isPreparingWorktree && worktreeSetup?.phase !== "running",
+    composerAgents: composerAgents && !findActive && !revealedMessageId,
     subagentRequests,
     expandedAttemptIds: visibleExpandedAttemptIds,
     expandedWorkGroupIds: paintedExpandedWorkGroupIds,
@@ -2279,6 +2285,7 @@ function ContextCompactionTimelineRow({
       ) : (
         label
       )}
+      {row.duration && <span className="ms-2 text-muted-foreground">{row.duration}</span>}
       {row.failure ? (
         <span className="opacity-80">
           {" · "}
@@ -2318,7 +2325,7 @@ function ContextCompactionTimelineRow({
           "relative w-fit max-w-full overflow-hidden",
           row.compacted &&
             !row.failed &&
-            "rounded-xl bg-foreground/[0.035] px-2 py-0.5 text-xs tabular-nums [&_svg]:size-3",
+            "mx-auto py-0.5 text-xs tabular-nums opacity-80 [&_svg]:size-3 [&_span]:text-xs",
         )}
       >
         {renderRow(false)}

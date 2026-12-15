@@ -1,3 +1,10 @@
+/* Leave the last message clear of the collapsed pill. Scroll-only never moves the scroll target. */
+[data-chat-composer-overlay]:not(.inset-0):has([data-activity="anchor"][data-reserve-space]) {
+  padding-top: 40px;
+}
+[data-chat-composer-dictation-pill] [data-activity="arrow"] {
+  margin-inline-start: 4px;
+}
 [data-activity="anchor"] {
   position: absolute;
   inset-inline: 0;
@@ -148,4 +155,54 @@
   [data-activity="main"] svg:last-child {
     transition: none;
   }
+}
+/* working spinner, literal port of .spark from working-pill.html */
+[data-activity="spark"] {
+  display: inline-block;
+  flex: none;
+  position: relative;
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  color: color-mix(in srgb, var(--foreground) 80%, var(--background));
+  animation: activity-spark-spin 1.45s steps(10) infinite;
+}
+[data-activity="spark"] > i {
+  position: absolute;
+  left: 6.6px;
+  top: 0;
+  width: 1.65px;
+  height: 3.7px;
+  background: currentColor;
+  border-radius: 3px;
+  transform-origin: 50% 7.5px;
+}
+@keyframes activity-spark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-activity="spark"] {
+    animation: none;
+  }
+}
+[data-activity="main"]:has([data-activity="spark"]) {
+  padding-inline-start: 12px;
+}
+[data-activity="elapsed"] {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+  max-width: 52cqi;
+}
+[data-activity="main"] > span {
+  line-height: 16px;
+}
+[data-activity="details"] [data-thread-now-line] {
+  padding: 5px 4px;
+}
+[data-chat-composer-dictation-pill] canvas {
+  margin-inline: 2px;
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
 }

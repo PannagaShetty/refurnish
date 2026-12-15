@@ -277,7 +277,7 @@ export function ComposerDictationLevel(props: {
       className={cn(
         "text-foreground",
         props.size === "activity"
-          ? "h-5.5 w-48"
+          ? "h-[22px] w-[192px]"
           : props.size === "pill"
             ? "h-5 w-40 shrink-0"
             : props.size === "compact"

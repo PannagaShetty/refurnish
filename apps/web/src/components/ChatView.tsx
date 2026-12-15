@@ -3780,7 +3780,9 @@ export default function ChatView(props: ChatViewProps) {
   ]);
 
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
-  const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
+  const footerWork = composerMounted ? null : workNow;
+  const footerAttention = composerMounted ? null : attentionNow;
+  const hasThreadNow = footerAttention !== null || footerWork !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
   // The queue control is mounted for every server thread but joins the footer only while it shows
   // something, by its own rule: an optimistic message stops counting once the server has it.
@@ -3826,7 +3828,12 @@ export default function ChatView(props: ChatViewProps) {
             />
           </div>
         )}
-        <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
+        <ThreadNow
+          key={routeThreadKey}
+          attention={footerAttention}
+          work={footerWork}
+          goal={goalNow}
+        />
         {threadStatusLine}
         {pendingGuestMessageCount > 0 && isServerThread && activeThread ? (
           <GuestPendingMessages
@@ -4155,6 +4162,8 @@ export default function ChatView(props: ChatViewProps) {
                   {...(activeProject && !runsOutsideHostCheckout
                     ? { onRunShellCommand: parentPanel?.runShellCommand ?? runShellCommandStable }
                     : {})}
+                  composerStatus={composerMounted}
+                  composerAgents={composerMounted && subagentsSurfaceAvailable}
                   isWorking={isWorking}
                   runlessWorkActive={runlessWorkStartedAt !== null}
                   isCompacting={isCompacting}
@@ -4420,6 +4429,11 @@ export default function ChatView(props: ChatViewProps) {
                                     activeActivityRun?.runId ??
                                     activeLatestRun?.runId ??
                                     null,
+                                  work: workNow,
+                                  attention: attentionNow,
+                                  startup: providerStartingRun?.providerStartingLabelMsg
+                                    ? messages(providerStartingRun.providerStartingLabelMsg)
+                                    : null,
                                   working: isWorking,
                                   compacting: isCompacting,
                                   startedAt: activeWorkStartedAt,
