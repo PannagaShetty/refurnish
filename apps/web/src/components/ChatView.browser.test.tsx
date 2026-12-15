@@ -905,7 +905,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
     ),
   );
 
-  // Mixed ordinary-file + oversized local paste mid-prompt keeps both chips together at the caret.
+  // Keep the ordinary file in the tray. Only the oversized path belongs at the caret.
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   await userEvent.click(editor);
   await insertText("check this please");
@@ -922,9 +922,10 @@ it("pastes oversized local files as path chips in full access and keeps the limi
       dispatchFilePaste([note, archive]);
     });
   }
+  await expect.element(page.getByRole("button", { name: "note.txt", exact: true })).toBeVisible();
   await vi.waitFor(() =>
-    expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(t3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
+    expect(readComposerDraftPrompt(threadRef)).toBe(
+      "check this [Fight Night Round 3 (USA).7z](/tmp/Fight%20Night%20Round%203%20%28USA%29.7z) please",
     ),
   );
   await act(() => {

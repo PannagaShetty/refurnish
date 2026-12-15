@@ -192,7 +192,7 @@ function AudioChip(props: AudioPreviewProps) {
         className={cn(
           "inline-flex max-w-full items-center gap-2.5 rounded-full align-middle font-medium select-none",
           bubble
-            ? "w-60 bg-message-action py-2 pr-4 pl-2 text-message-action-foreground"
+            ? "w-56 gap-2 rounded-xl bg-message py-1 pr-3 pl-1 text-muted-foreground ring-1 ring-inset ring-foreground/5"
             : remove
               ? "mx-1 w-60 bg-info/10 py-1 pr-1.5 pl-1 text-info-foreground"
               : "w-full min-w-48 max-w-72 text-info-foreground",
@@ -206,7 +206,7 @@ function AudioChip(props: AudioPreviewProps) {
           className={cn(
             "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 disabled:cursor-default",
             bubble
-              ? "bg-message-action-foreground text-message-action"
+              ? "bg-transparent text-message-foreground hover:bg-foreground/5"
               : "bg-message-action text-message-action-foreground",
           )}
           aria-label={
@@ -231,9 +231,15 @@ function AudioChip(props: AudioPreviewProps) {
             <span
               key={id}
               aria-hidden
-              className="w-[2%] max-w-[3px] rounded-full bg-current"
+              className={cn(
+                "w-[2%] max-w-[3px] rounded-full bg-current",
+                bubble &&
+                  position > 0 &&
+                  i / waveformBars.length < position / total &&
+                  "text-message-foreground",
+              )}
               style={{
-                height: 3 + (bars?.[i] ?? 0) * 23,
+                height: 3 + (bars?.[i] ?? 0) * (bubble ? 16 : 23),
                 opacity: position === 0 || i / waveformBars.length < position / total ? 1 : 0.36,
               }}
             />

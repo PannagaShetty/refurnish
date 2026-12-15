@@ -722,12 +722,14 @@ function UserTimelineRow({
         ? ""
         : reference.label,
     ).trim() === "";
+  // Media and file cards can precede a recording even when there is no text bubble.
   const audioOnly =
     !folded &&
     userMessage.attribution !== "guest" &&
     userAudio.length > 0 &&
-    regularImages.length + userVideos.length + otherUserFiles.length + unknownAttachments.length ===
-      0 &&
+    unknownAttachments.length === 0 &&
+    (regularImages.length + userVideos.length + otherUserFiles.length === 0 ||
+      userAudio.some((file) => voiceMessageDuration(file) !== null)) &&
     replaceComposerContextReferences(resolvedContext.text, (reference) =>
       attachmentReferences.some(
         (attached) =>
@@ -739,11 +741,7 @@ function UserTimelineRow({
     ).trim() === "";
   // Files sent with words sit above the bubble as cards, as media does; the words keep their names.
   const filesAboveText =
-    !folded &&
-    userMessage.attribution !== "guest" &&
-    !fileCardsOnly &&
-    !audioOnly &&
-    otherUserFiles.length > 0;
+    !folded && userMessage.attribution !== "guest" && !fileCardsOnly && otherUserFiles.length > 0;
   const fileCopyMarkdown = (file: ChatFileAttachment) =>
     attachmentReferences.find((reference) => reference.attachmentId === file.id)?.source;
   const plainText = replaceComposerContextReferences(
@@ -996,6 +994,37 @@ function UserTimelineRow({
       </div>
     ) : null;
 
+  const recordings: ReactNode[] = [];
+  const inlineAudio: ReactNode[] = [];
+  for (const file of userAudio) {
+    const duration = voiceMessageDuration(file);
+    const aboveText =
+      duration !== null && !audioOnly && !folded && userMessage.attribution !== "guest";
+    const previews = aboveText ? recordings : inlineAudio;
+    previews.push(
+      <InlineAudioPreview
+        key={file.id}
+        name={file.name}
+        voiceDuration={duration}
+        variant={aboveText || audioOnly ? "bubble" : "chip"}
+        environmentId={ctx.activeThreadEnvironmentId}
+        resource={
+          file.downloadable === false
+            ? undefined
+            : {
+                _tag: "attachment",
+                attachmentId: file.id,
+                fileName: file.name,
+                mimeType: file.mimeType,
+                disposition: "inline",
+              }
+        }
+        onOpen={file.downloadable === false ? undefined : () => ctx.onFileOpen(file)}
+      />,
+    );
+  }
+  const attachmentsAboveText = filesAboveText || recordings.length > 0;
+
   // Touch shows actions all the time, and narrow lanes have no room beside the
   // bubble, so both keep the actions on their own line.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
@@ -1103,7 +1132,7 @@ function UserTimelineRow({
           {mediaBlock}
         </div>
       ) : null}
-      {filesAboveText ? (
+      {attachmentsAboveText ? (
         <div
           className="flex max-w-[80%] flex-col items-end gap-1"
           onCopyCapture={onBodyCopyCapture}
@@ -1113,17 +1142,20 @@ function UserTimelineRow({
               {gt({ context: "author of the user's own message" })`You`}
             </MessageAuthorHeading>
           )}
-          <UserFileCards
-            files={otherUserFiles}
-            copyMarkdownFor={fileCopyMarkdown}
-            lastCardClassName="rounded-br-md"
-          />
+          {filesAboveText ? (
+            <UserFileCards
+              files={otherUserFiles}
+              copyMarkdownFor={fileCopyMarkdown}
+              lastCardClassName="rounded-br-md"
+            />
+          ) : null}
+          {recordings}
         </div>
       ) : null}
       <div
         className={cn(
           "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground",
-          (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
+          (mediaAboveText || attachmentsAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
           userMessage.attribution === "guest"
@@ -1135,7 +1167,7 @@ function UserTimelineRow({
         data-user-message-bubble=""
       >
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
-        {mediaAboveText || filesAboveText ? null : (
+        {mediaAboveText || attachmentsAboveText ? null : (
           <MessageAuthorHeading>
             {folded
               ? senderLabel
@@ -1167,29 +1199,9 @@ function UserTimelineRow({
               )}
             >
               {!mediaAboveText && mediaBlock}
-              {userAudio.length > 0 ? (
+              {inlineAudio.length > 0 ? (
                 <div className={cn("flex max-w-full flex-col gap-1", !audioOnly && "mb-2")}>
-                  {userAudio.map((file) => (
-                    <InlineAudioPreview
-                      key={file.id}
-                      name={file.name}
-                      voiceDuration={voiceMessageDuration(file)}
-                      variant={audioOnly ? "bubble" : "chip"}
-                      environmentId={ctx.activeThreadEnvironmentId}
-                      resource={
-                        file.downloadable === false
-                          ? undefined
-                          : {
-                              _tag: "attachment",
-                              attachmentId: file.id,
-                              fileName: file.name,
-                              mimeType: file.mimeType,
-                              disposition: "inline",
-                            }
-                      }
-                      onOpen={file.downloadable === false ? undefined : () => ctx.onFileOpen(file)}
-                    />
-                  ))}
+                  {inlineAudio}
                 </div>
               ) : null}
               {fileCardsOnly ? (

@@ -46,11 +46,11 @@ export function ThreadDetailsSection({
       >
         <h3
           id={headingId}
-          className="flex min-w-0 flex-1 text-[13px] font-medium text-muted-foreground select-none"
+          className="flex min-w-0 flex-1 text-sm font-medium text-muted-foreground select-none"
         >
           <button
             type="button"
-            className="h-7 w-full cursor-pointer truncate rounded-md text-start hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-7 w-full cursor-pointer truncate rounded-md text-start hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             aria-controls={bodyId}
             aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}

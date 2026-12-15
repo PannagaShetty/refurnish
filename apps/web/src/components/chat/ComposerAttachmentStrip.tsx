@@ -280,11 +280,8 @@ export function ComposerAttachmentMediaRow({
                       )
                     }
                   />
-                  {ready &&
-                  source?.kind !== "snap-shot" &&
-                  upload?.status !== "uploading" &&
-                  upload?.status !== "failed" ? (
-                    <span data-composer-image-name="" className="hidden" title={image.name}>
+                  {source?.kind !== "snap-shot" && upload?.status !== "failed" ? (
+                    <span data-composer-image-name="" className="hidden">
                       {image.name}
                     </span>
                   ) : null}
@@ -540,7 +537,6 @@ export function ComposerAttachmentFileList({
               disabled={needsReattach}
               dir={textDirection(file.name)}
               className="min-w-0 flex-1 truncate text-left hover:underline focus-visible:outline-2"
-              title={file.name}
               onClick={() => onPreviewFile(file.id)}
             >
               {file.name}

@@ -1027,7 +1027,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               data-composer-no-project
               className="inline-flex h-6 min-w-0 items-center gap-1.5 px-1.75"
               onContextMenu={(event) =>
-                showWorkspaceContextMenu(event, activeProject.workspaceRoot)
+                showWorkspaceContextMenu(event, activeProject.workspaceRoot, m)
               }
             />
           }

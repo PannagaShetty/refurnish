@@ -210,7 +210,7 @@ export function ThreadDetailsBlocks(props: {
                 key={`tray-${trays.length}`}
                 aria-label={gt`Workspace`}
                 data-workspace-tray
-                className="rounded-[14px] bg-card p-1 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
+                className="p-1 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
               >
                 {parts.map((part, partIndex) =>
                   BLOCK_SURFACES[part[0]!.id] === "row" ? (
@@ -218,7 +218,7 @@ export function ThreadDetailsBlocks(props: {
                       data-workspace-rows
                       key={`rows-${parts.slice(0, partIndex).filter((other) => BLOCK_SURFACES[other[0]!.id] === "row").length}`}
                       className={cn(
-                        "rounded-[10px] bg-popover p-0.5",
+                        "p-0.5",
                         "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
                       )}
                     >
