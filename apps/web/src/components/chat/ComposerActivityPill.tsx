@@ -10,6 +10,7 @@ import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thre
 import { turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
+import { turnItemIsWorkspacePreparation } from "@t3tools/client-runtime/state/turn-item-presentation";
 import type { EnvironmentId, RunId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -175,7 +176,9 @@ export function ComposerActivityPill({
         ? gt`Thinking`
         : current?.item.type === "assistant_message"
           ? gt`Writing`
-          : current && isCompleteTurnItemRow(current)
+          : current &&
+              isCompleteTurnItemRow(current) &&
+              !turnItemIsWorkspacePreparation(current.item)
             ? stepLabel(
                 projectedWorkEntry(current, m),
                 activity?.workspaceRoot,

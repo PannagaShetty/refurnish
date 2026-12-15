@@ -1823,21 +1823,26 @@ export default function ChatView(props: ChatViewProps) {
     dispatchedProviderEntry === undefined
       ? null
       : pendingProviderStartup(serverProjection, dispatchedProviderEntry.instanceId);
+  const dispatchStartupLabel =
+    (isSendBusy || activeActivityRun?.status === "preparing") &&
+    dispatchedProviderEntry &&
+    dispatchedProviderStartup
+      ? presentProviderStarting({
+          instanceId: dispatchedProviderEntry.instanceId,
+          driver: dispatchedProviderEntry.driverKind,
+          displayName: dispatchedProviderEntry.snapshot.displayName,
+          phase: dispatchedProviderStartup.phase,
+        })
+      : null;
   const providerStartingRun =
     activeActivityRun?.providerStartingLabelMsg !== undefined
       ? activeActivityRun
       : isSendBusy &&
-          dispatchedProviderEntry !== undefined &&
-          dispatchedProviderStartup !== null &&
           (activeActivityRun === null || !ACTIVE_RUN_STATUSES.has(activeActivityRun.status))
-        ? presentProviderStarting({
-            instanceId: dispatchedProviderEntry.instanceId,
-            driver: dispatchedProviderEntry.driverKind,
-            displayName: dispatchedProviderEntry.snapshot.displayName,
-            phase: dispatchedProviderStartup.phase,
-          })
+        ? dispatchStartupLabel
         : null;
   const activeRunPreparing = activeActivityRun?.status === "preparing";
+  const composerStartup = providerStartingRun ?? (activeRunPreparing ? dispatchStartupLabel : null);
   const sendQueuesBehindSetup =
     isServerThread && (activeRunPreparing || activeActivityRun?.status === "starting");
   const [setupQueueSendThreadKey, setSetupQueueSendThreadKey] = useState<string | null>(null);
@@ -4431,8 +4436,8 @@ export default function ChatView(props: ChatViewProps) {
                                     null,
                                   work: workNow,
                                   attention: attentionNow,
-                                  startup: providerStartingRun?.providerStartingLabelMsg
-                                    ? messages(providerStartingRun.providerStartingLabelMsg)
+                                  startup: composerStartup?.providerStartingLabelMsg
+                                    ? messages(composerStartup.providerStartingLabelMsg)
                                     : null,
                                   working: isWorking,
                                   compacting: isCompacting,
