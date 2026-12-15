@@ -26,6 +26,12 @@ const APPROVAL_PRESENTATION = {
   "mcp-elicitation": { label: msg("App access approval"), detailLabel: msg("App access request") },
 } satisfies Record<PendingApproval["requestKind"], { label: string; detailLabel: string | Msg }>;
 
+export function approvalTitle(approval: PendingApproval) {
+  return approval.pushHooks
+    ? PUSH_HOOKS_APPROVAL_LABEL
+    : APPROVAL_PRESENTATION[approval.requestKind].label;
+}
+
 /** A pending approval as one card: what is asked, the request itself, then the answers. */
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
   approval,
@@ -38,7 +44,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
-  const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
+  const label = approvalTitle(approval);
   const canRespond = approval.responseCapability === "live";
   return (
     <div

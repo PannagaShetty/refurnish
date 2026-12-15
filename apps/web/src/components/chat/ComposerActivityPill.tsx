@@ -24,14 +24,17 @@ import {
   FileDiffIcon,
   MessageCircleQuestionMarkIcon,
   TerminalIcon,
+  ShieldIcon,
+  ActivityIcon,
 } from "lucide-react";
-import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
-import { projectedWorkEntry } from "~/session-logic";
+import { projectedWorkEntry, type PendingApproval } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
+import { approvalTitle } from "./TimelinePendingApprovalRow";
 import { ThreadNow, type ThreadNowItem } from "./ThreadNow";
 import { AgentElapsed } from "./AgentElapsed";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -68,6 +71,17 @@ function ActivitySpinner() {
       ))}
     </span>
   );
+}
+
+// Keyed by turn and label so a new tool burst always starts quietly.
+function SustainedStep({ step, fallback }: { step: string; fallback: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish only steps that outlast the dwell time
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return ready ? step : fallback;
 }
 
 function ActivityTime({ start, environmentId }: { start: number; environmentId: EnvironmentId }) {
@@ -110,10 +124,12 @@ function measurePill(content: HTMLDivElement | null) {
 
 export function ComposerActivityPill({
   activity,
+  approval,
   question,
   voice,
 }: {
   activity: ComposerActivity | undefined;
+  approval?: PendingApproval | null;
   question: ComponentProps<typeof ComposerPendingUserInputPanel> | null;
   voice: { ownerKey: string; live: boolean } | null;
 }) {
@@ -140,7 +156,8 @@ export function ComposerActivityPill({
   const work = activity?.work ?? null;
   const status = attention ?? work;
   const runningAgents = agents.filter((row) => row.active).length;
-  const working = activity?.working || activity?.compacting || runningAgents > 0 || !!status;
+  const working =
+    !!approval || activity?.working || activity?.compacting || runningAgents > 0 || !!status;
   const scroll = activity?.scroll;
   const checkpoint = activity?.checkpoints.findLast(
     (entry) => entry.runId === runId && entry.status !== "stale",
@@ -163,27 +180,6 @@ export function ComposerActivityPill({
     !activity?.compacting
       ? commandDisplayText(current.item.input)
       : null;
-  const detail = !!question || !!status || !!command || agents.length > 0 || !!totals;
-  const open = expanded && detail && (!voice || (!!attention && !question));
-  // Only celebrate a turn observed live. Opening old threads must not resurface old results.
-  const liveRun = useRef<RunId | null>(null);
-  const [recent, setRecent] = useState<RunId | null>(null);
-  const completed = activity?.completedAt;
-  const dictating = voice !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer retires a finished turn after its last live event
-  useLayoutEffect(() => {
-    if (working && runId) liveRun.current = runId;
-    if (working || !runId || !completed || liveRun.current !== runId) return;
-    setRecent(runId);
-    if (open || questionId || dictating) return;
-    const timer = window.setTimeout(() => {
-      liveRun.current = null;
-      setRecent(null);
-    }, 12000);
-    return () => window.clearTimeout(timer);
-  }, [working, runId, completed, open, questionId, dictating]);
-  const done = !!runId && recent === runId && !working && !!completed;
-  if (!voice && !question && !working && !done && !scroll) return null;
   const task = activity?.compacting
     ? gt`Compacting context`
     : command
@@ -204,6 +200,32 @@ export function ComposerActivityPill({
                   m,
                 )
               : null;
+  // Keep short tool bursts in details. Only promote a step that has stayed put.
+  const step =
+    activity?.working && !command && !activity.compacting && !approval && !attention && !question
+      ? (task ?? (current ? null : activity.startup))
+      : null;
+  const detail = !!step || !!question || !!status || !!command || agents.length > 0 || !!totals;
+  const open = expanded && detail && (!voice || (!!attention && !question));
+  // Only celebrate a turn observed live. Opening old threads must not resurface old results.
+  const liveRun = useRef<RunId | null>(null);
+  const [recent, setRecent] = useState<RunId | null>(null);
+  const completed = activity?.completedAt;
+  const dictating = voice !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer retires a finished turn after its last live event
+  useLayoutEffect(() => {
+    if (working && runId) liveRun.current = runId;
+    if (working || !runId || !completed || liveRun.current !== runId) return;
+    setRecent(runId);
+    if (open || questionId || dictating) return;
+    const timer = window.setTimeout(() => {
+      liveRun.current = null;
+      setRecent(null);
+    }, 12000);
+    return () => window.clearTimeout(timer);
+  }, [working, runId, completed, open, questionId, dictating]);
+  const done = !!runId && recent === runId && !working && !!completed;
+  if (!voice && !question && !working && !done && !scroll) return null;
   // An older shell can outlive its turn. Its age must never label a new turn.
   const foreground = activity?.working || activity?.compacting;
   const backgroundOnly = !foreground && !attention && !!background;
@@ -213,11 +235,7 @@ export function ComposerActivityPill({
       ? Date.parse(activity.startedAt)
       : null;
   const fallback =
-    runningAgents > 0
-      ? waitingOnSubagentsLabel(runningAgents, m)
-      : runId
-        ? gt`Thinking`
-        : gt`Working`;
+    runningAgents > 0 && !current ? waitingOnSubagentsLabel(runningAgents, m) : gt`Working`;
   const fileLabel =
     totals?.count === 1 ? gt`1 file changed` : gt`${{ count: totals?.count ?? 0 }} files changed`;
   const label = question
@@ -227,9 +245,9 @@ export function ComposerActivityPill({
         ? fileLabel
         : gt`Done`
       : (attention?.title ??
+        (approval ? m(approvalTitle(approval)) : null) ??
         (background ? null : work?.title) ??
-        task ??
-        activity?.startup ??
+        (activity?.compacting ? task : null) ??
         (backgroundOnly ? background.summary : fallback));
   const summary = !!question || working || done;
   const prompt = question && request?.questions[question.questionIndex];
@@ -265,6 +283,12 @@ export function ComposerActivityPill({
           ) : open ? (
             <div data-activity="details">
               <ThreadNow attention={attention} work={background ? null : work} goal={null} />
+              {step && (
+                <div data-activity="command">
+                  <ActivityIcon aria-hidden />
+                  <span className="truncate">{step}</span>
+                </div>
+              )}
               {command && command !== background?.preview && (
                 <div data-activity="command">
                   <TerminalIcon aria-hidden />
@@ -401,16 +425,29 @@ export function ComposerActivityPill({
                   <CheckIcon className="text-success" />
                 ) : attention ? (
                   attention.icon
+                ) : approval ? (
+                  <ShieldIcon className="text-warning" />
                 ) : (
                   <ActivitySpinner />
                 )}
-                <span aria-live={attention ? "polite" : undefined} className="max-w-72 truncate">
-                  {label}
+                <span
+                  aria-live={attention || approval ? "polite" : undefined}
+                  className="max-w-72 truncate"
+                >
+                  {step && !open && label === fallback ? (
+                    <SustainedStep key={runId + ":" + step} step={step} fallback={fallback} />
+                  ) : (
+                    label
+                  )}
                 </span>
                 {!question &&
                   (done && totals ? (
                     <Diff totals={totals} />
-                  ) : working && activity && started !== null && Number.isFinite(started) ? (
+                  ) : working &&
+                    !approval &&
+                    activity &&
+                    started !== null &&
+                    Number.isFinite(started) ? (
                     <ActivityTime start={started} environmentId={activity.environmentId} />
                   ) : null)}
               </button>

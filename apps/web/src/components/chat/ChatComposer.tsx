@@ -2396,6 +2396,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const activityPill = (
     <ComposerActivityPill
       activity={props.activity}
+      approval={activePendingApproval}
       voice={voice}
       question={
         showComposerTopDrawer
