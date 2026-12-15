@@ -77,8 +77,6 @@ import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplat
 import { type ChatFileAttachment, type TurnDiffSummary } from "../../types";
 import {
   ArrowRightIcon,
-  EyeIcon,
-  HistoryIcon,
   BotIcon,
   CircleAlertIcon,
   MessageSquareIcon,
@@ -2400,7 +2398,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
     ctx.onToggleTurnFold(row.runId),
   );
 
-  const Icon = row.wakeSummary ? EyeIcon : HistoryIcon;
+  const gt = useGT();
   return (
     <div className="pb-1">
       <WorkDisclosure
@@ -2411,16 +2409,10 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
         agents={row.agents}
         label={
           <>
-            <Icon className="size-3.5 shrink-0" aria-hidden />
-            {row.wakeSummary && !row.expanded && (
-              <span className="truncate">{row.wakeSummary}</span>
-            )}
-            {row.duration ? (
+            {!row.expanded && (row.wakeSummary || row.duration) ? (
               <>
-                <span className="sr-only">{row.label}</span>
-                <span aria-hidden className="shrink-0">
-                  {row.duration}
-                </span>
+                <span className="sr-only">{row.label} </span>
+                <span className="truncate">{row.wakeSummary || gt`Activity`}</span>
               </>
             ) : (
               row.label

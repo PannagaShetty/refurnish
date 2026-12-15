@@ -22,14 +22,12 @@ import {
   ChevronDownIcon,
   CircleAlertIcon,
   FileDiffIcon,
-  LoaderIcon,
   MessageCircleQuestionMarkIcon,
   TerminalIcon,
 } from "lucide-react";
 import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
-import { cn } from "~/lib/utils";
 import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -60,6 +58,16 @@ export interface ComposerActivity {
   onAgents: () => void;
   onChanges: (() => void) | undefined;
   scroll: { summary: string | null; onClick: () => void } | null;
+}
+
+function ActivitySpinner() {
+  return (
+    <span aria-hidden data-activity="spark">
+      {Array.from({ length: 10 }, (_, i) => (
+        <i key={i} style={{ transform: `rotate(${i * 36}deg)`, opacity: 0.22 + i * 0.086 }} />
+      ))}
+    </span>
+  );
 }
 
 function ActivityTime({ start, environmentId }: { start: number; environmentId: EnvironmentId }) {
@@ -366,16 +374,16 @@ export function ComposerActivityPill({
           ) : null}
           <div data-activity="summary">
             {voice ? (
-              <span className={cn("flex min-w-0 items-center gap-2", !voice.live && "px-2")}>
-                {voice.live ? (
+              voice.live ? (
+                <span className="flex min-w-0 items-center">
                   <ComposerDictationLevel size="activity" {...voice} />
-                ) : (
-                  <>
-                    <LoaderIcon aria-hidden className="motion-safe:animate-spin" />
-                    {gt`Transcribing…`}
-                  </>
-                )}
-              </span>
+                </span>
+              ) : (
+                <span data-activity="main">
+                  <ActivitySpinner />
+                  <span className="truncate">{gt`Transcribing…`}</span>
+                </span>
+              )
             ) : summary ? (
               <button
                 type="button"
@@ -394,14 +402,7 @@ export function ComposerActivityPill({
                 ) : attention ? (
                   attention.icon
                 ) : (
-                  <span aria-hidden data-activity="spark">
-                    {Array.from({ length: 10 }, (_, i) => (
-                      <i
-                        key={i}
-                        style={{ transform: `rotate(${i * 36}deg)`, opacity: 0.22 + i * 0.086 }}
-                      />
-                    ))}
-                  </span>
+                  <ActivitySpinner />
                 )}
                 <span aria-live={attention ? "polite" : undefined} className="max-w-72 truncate">
                   {label}

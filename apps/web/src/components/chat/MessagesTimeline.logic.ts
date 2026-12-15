@@ -1575,16 +1575,17 @@ function deriveTurnFolds(input: {
             index === group.steerSegments.length - 1 ? stoppedAt : null,
           ) ?? steer.createdAt,
       );
+      const segmentDuration = segmentMs !== null ? formatDuration(segmentMs, resolve) : null;
       foldsByAnchorEntryId.set(anchorEntry.id, {
         runId: RunId.make(`${runId}:steer:${steer.id}`),
         anchorEntryId: anchorEntry.id,
         createdAt: steer.createdAt,
         hiddenEntryIds: segmentHiddenIds(entries),
         entryIds: new Set(entries.map((entry) => entry.id)),
-        label:
-          segmentMs !== null
-            ? resolve(msg`Continued for ${{ duration: formatDuration(segmentMs, resolve) }}`)
-            : resolve(msg("Continued")),
+        ...(segmentDuration ? { duration: segmentDuration } : {}),
+        label: segmentDuration
+          ? resolve(msg`Continued for ${{ duration: segmentDuration }}`)
+          : resolve(msg("Continued")),
       });
     }
   }

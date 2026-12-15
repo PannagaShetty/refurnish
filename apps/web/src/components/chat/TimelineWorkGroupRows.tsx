@@ -20,13 +20,7 @@ import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  Minimize2Icon,
-  TerminalIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, Minimize2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import {
@@ -716,12 +710,7 @@ export function LiveWorkEntryTimelineRow({
         expanded={row.expanded}
         agents={undefined}
         onToggle={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
-        label={
-          <>
-            <TerminalIcon aria-hidden className="size-3.5 shrink-0" />
-            {gt`Tool calls`}
-          </>
-        }
+        label={gt`Activity`}
       />
     );
   }

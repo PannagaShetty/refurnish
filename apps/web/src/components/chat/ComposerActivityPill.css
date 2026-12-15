@@ -79,7 +79,7 @@
 [data-activity="frame"][data-expanded="true"] [data-activity="main"] {
   border-radius: 0;
 }
-[data-activity="main"]:not(:disabled),
+[data-activity="main"]:enabled,
 [data-activity="arrow"],
 [data-activity="row"]:not(:disabled) {
   cursor: pointer;
