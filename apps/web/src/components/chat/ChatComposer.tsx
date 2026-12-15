@@ -3637,7 +3637,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const draftKey = attachmentTargetKeyRef.current;
     // Inserting a chip refocuses the editor after the draft renders. Intake can finish after a
     // switch to another chat; leave that chat's focus alone.
-    void addComposerAttachments(files).then((inserted) => {
+    // The image row already names picker and drop attachments. A paste at the caret
+    // can still insert a reference in the middle of a sentence.
+    void addComposerAttachments(files, { skipImageInlineChip: true }).then((inserted) => {
       const sameDraft = composerMountedRef.current && attachmentTargetKeyRef.current === draftKey;
       if (!inserted && sameDraft) focusComposer();
     });
@@ -4772,6 +4774,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               {composerAttachmentFileList}
 
               <div
+                data-composer-prompt=""
                 className={cn(
                   "relative transition-opacity duration-150",
                   composerSendHeld && "opacity-65",

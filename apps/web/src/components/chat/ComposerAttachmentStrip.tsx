@@ -203,6 +203,7 @@ export function ComposerAttachmentMediaRow({
   const nonPersistedImageIdSet = new Set(nonPersistedImageIds);
   return (
     <div
+      data-composer-media-row=""
       className={cn(
         "mb-3 flex max-w-full gap-2",
         pendingSnapShotIds.length > 0 ||
@@ -278,6 +279,14 @@ export function ComposerAttachmentMediaRow({
                       )
                     }
                   />
+                  {ready &&
+                  source?.kind !== "snap-shot" &&
+                  upload?.status !== "uploading" &&
+                  upload?.status !== "failed" ? (
+                    <span data-composer-image-name="" className="hidden" title={image.name}>
+                      {image.name}
+                    </span>
+                  ) : null}
                 </button>
               ) : (
                 <ComposerImageFallback />
@@ -486,7 +495,7 @@ export function ComposerAttachmentFileList({
   const locale = useFormattingLocale();
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   return (
-    <div className="mb-3 flex flex-col gap-1">
+    <div data-composer-file-list="" className="mb-3 flex flex-col gap-1">
       {files.map((file) => {
         const fileCanUpload =
           supportsAttachmentUploads &&

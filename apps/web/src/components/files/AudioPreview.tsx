@@ -187,6 +187,7 @@ function AudioChip(props: AudioPreviewProps) {
     return (
       <span
         dir="ltr"
+        data-composer-recording={remove ? "" : undefined}
         onMouseDown={remove ? (event) => event.stopPropagation() : undefined}
         className={cn(
           "inline-flex max-w-full items-center gap-2.5 rounded-full align-middle font-medium select-none",
