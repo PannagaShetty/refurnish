@@ -17,7 +17,8 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
-import { GitBranchIcon } from "lucide-react";
+import { Popover, PopoverPopup, PopoverTrigger } from "./ui/popover";
+import { FolderGit2Icon, GitBranchIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -28,6 +29,7 @@ import {
   useTransition,
   type MouseEvent as ReactMouseEvent,
   type Ref,
+  type ReactNode,
 } from "react";
 
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
@@ -92,6 +94,7 @@ interface BranchToolbarBranchSelectorProps {
   ref?: Ref<BranchToolbarBranchSelectorHandle>;
   className?: string;
   displayMode?: "toolbar" | "panel";
+  workspaceDetails?: ReactNode;
   environmentId: EnvironmentId;
   threadId: ThreadId;
   draftId?: DraftId;
@@ -121,6 +124,7 @@ export function BranchToolbarBranchSelector({
   ref,
   className,
   displayMode = "toolbar",
+  workspaceDetails,
   environmentId,
   threadId,
   draftId,
@@ -896,6 +900,35 @@ export function BranchToolbarBranchSelector({
     );
   }
 
+  const badges = (
+    <>
+      {displayMode !== "panel" ? (
+        <ThreadPullRequestBadgeControl
+          render={<ComposerControl size="xs" />}
+          badge={prBadge}
+          environmentId={environmentId}
+          projectId={serverThread?.projectId ?? null}
+          pullRequests={serverThread?.pullRequests ?? []}
+          number={prNumber}
+          url={prUrl}
+          status={prStatus}
+          onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
+          onOpenPullRequest={(event, targetUrl = prUrl) => {
+            if (targetUrl) openPrLink(event, targetUrl);
+          }}
+        />
+      ) : null}
+      {displayMode !== "panel" && linkedIssues.length > 0 ? (
+        <ThreadLinkedIssueBadgeControl
+          render={<ComposerControl size="xs" className="min-w-0 max-w-28 shrink" />}
+          environmentId={environmentId}
+          threadRef={threadRef}
+          issues={linkedIssues}
+          onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
+        />
+      ) : null}
+    </>
+  );
   return (
     <BranchPicker
       items={branchPickerItems}
@@ -943,31 +976,31 @@ export function BranchToolbarBranchSelector({
           className,
         )}
       >
-        {displayMode !== "panel" ? (
-          <ThreadPullRequestBadgeControl
-            render={<ComposerControl size="xs" />}
-            badge={prBadge}
-            environmentId={environmentId}
-            projectId={serverThread?.projectId ?? null}
-            pullRequests={serverThread?.pullRequests ?? []}
-            number={prNumber}
-            url={prUrl}
-            status={prStatus}
-            onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
-            onOpenPullRequest={(event, targetUrl = prUrl) => {
-              if (targetUrl) openPrLink(event, targetUrl);
-            }}
-          />
-        ) : null}
-        {displayMode !== "panel" && linkedIssues.length > 0 ? (
-          <ThreadLinkedIssueBadgeControl
-            render={<ComposerControl size="xs" className="min-w-0 max-w-28 shrink" />}
-            environmentId={environmentId}
-            threadRef={threadRef}
-            issues={linkedIssues}
-            onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
-          />
-        ) : null}
+        {workspaceDetails ? (
+          <Popover>
+            <PopoverTrigger
+              render={<ComposerControl size="xs" />}
+              aria-label={gt`Workspace`}
+              data-composer-context-control
+            >
+              <FolderGit2Icon className="size-3" />
+            </PopoverTrigger>
+            <PopoverPopup
+              side="top"
+              align="start"
+              width="md"
+              padding="compact"
+              {...composerFloatingLayerProps}
+            >
+              <div className="flex flex-col">
+                {workspaceDetails}
+                <div className="flex items-center gap-1 empty:hidden">{badges}</div>
+              </div>
+            </PopoverPopup>
+          </Popover>
+        ) : (
+          badges
+        )}
         <span
           className="flex min-w-0"
           onMouseDownCapture={(event) => {
