@@ -4251,7 +4251,7 @@ export default function ChatView(props: ChatViewProps) {
                 />
               </WorkspaceMutationIdContext>
 
-              {showScrollToBottom && !isThreadFindActive && (
+              {showProviderSubagentBar && showScrollToBottom && !isThreadFindActive && (
                 <ScrollToEndButton
                   bottom={scrollToEndClearance + 4}
                   summary={scrollToEndSummary}
@@ -4405,7 +4405,43 @@ export default function ChatView(props: ChatViewProps) {
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
-                                scrollToEndShown={showScrollToBottom && !isThreadFindActive}
+                                activity={{
+                                  environmentId: activeThread.environmentId,
+                                  agents: subagentsSurfaceAvailable
+                                    ? {
+                                        currentThreadId: activeThread.id,
+                                        projection: serverProjection,
+                                        shells: childSubagentShells,
+                                        reopenedRemoteTaskIds: reopenedRemoteTasks,
+                                      }
+                                    : null,
+                                  runId:
+                                    activeRunningTurnId ??
+                                    activeActivityRun?.runId ??
+                                    activeLatestRun?.runId ??
+                                    null,
+                                  working: isWorking,
+                                  compacting: isCompacting,
+                                  startedAt: activeWorkStartedAt,
+                                  completedAt:
+                                    activeLatestRun?.status === "completed"
+                                      ? activeLatestRun.completedAt
+                                      : null,
+                                  items: serverVisibleTurnItems,
+                                  workspaceRoot: activeWorkspaceRoot,
+                                  checkpoints: turnDiffSummaries,
+                                  onAgents: addSubagentsSurfaceStable,
+                                  onChanges: diffAvailable
+                                    ? openChangesFromThreadPanelStable
+                                    : undefined,
+                                  scroll:
+                                    showScrollToBottom && !isThreadFindActive
+                                      ? {
+                                          summary: scrollToEndSummary,
+                                          onClick: () => scrollToEnd(true),
+                                        }
+                                      : null,
+                                }}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS

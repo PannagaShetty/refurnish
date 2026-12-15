@@ -26,6 +26,7 @@ import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
 
 interface PendingUserInputPanelProps {
+  pillCollapsed?: boolean;
   pendingUserInputs: PendingUserInput[];
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
@@ -50,6 +51,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onToggleOption,
   onAdvance,
   onDismiss,
+  pillCollapsed,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
@@ -59,6 +61,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
     <ComposerPendingUserInputCard
       key={activePrompt.requestId}
       prompt={activePrompt}
+      pillCollapsed={pillCollapsed}
       cwd={cwd}
       threadRef={threadRef}
       disabled={disabled}
@@ -83,8 +86,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onToggleOption,
   onAdvance,
   onDismiss,
+  pillCollapsed,
 }: {
   prompt: PendingUserInput;
+  pillCollapsed?: boolean | undefined;
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
   disabled: boolean;
@@ -115,7 +120,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     (option) =>
       !customAnswerActive && progress.selectedOptionValues.includes(option.value ?? option.label),
   );
-  const isCollapsed = collapsedQuestionId !== null && collapsedQuestionId === activeQuestion?.id;
+  const isCollapsed =
+    pillCollapsed ?? (collapsedQuestionId !== null && collapsedQuestionId === activeQuestion?.id);
 
   if (
     optimisticSingleSelect &&
@@ -231,6 +237,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const inlineQuestion =
     activeQuestion.question.length <= 360 &&
     !/[\n\r`*_~<>[\]#]|https?:|www\./i.test(activeQuestion.question);
+  const compactOptions =
+    pillCollapsed !== undefined &&
+    !activeQuestion.multiSelect &&
+    activeQuestion.options.length <= 3 &&
+    activeQuestion.options.every(
+      (option) =>
+        option.label.length <= (activeQuestion.options.length === 2 ? 30 : 15) &&
+        !option.preview &&
+        (!option.description || option.description === option.label),
+    );
   const showMarkdown = !isCollapsed && !inlineQuestion;
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
   const promptClass = cn(
@@ -259,47 +275,66 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 className={cn(promptClass, "pe-2 pt-0.5 max-sm:pt-1")}
               />
             )}
-            <CollapsibleTrigger
-              render={
-                <ComposerBanner.Row
-                  render={<button type="button" />}
-                  className={cn(
-                    "flex items-start gap-2",
-                    showMarkdown ? "w-auto shrink-0" : "flex-1",
-                  )}
-                />
-              }
-              title={
-                isCollapsed
-                  ? gt`Show the question and its options`
-                  : gt`Hide the question and its options`
-              }
-              data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
-            >
-              <span className="sr-only" dir={textDirection(activeQuestion.header)}>
-                {activeQuestion.header}
-              </span>
-              {!showMarkdown && (
-                <span
-                  className={cn(
-                    promptClass,
-                    "pt-0.5 max-sm:pt-1",
-                    isCollapsed && "truncate font-normal text-secondary-label",
-                  )}
-                  dir={markdownProseDirection(activeQuestion.question)}
-                >
-                  {activeQuestion.question}
-                </span>
-              )}
-              <ComposerBanner.Actions className="flex-none flex-nowrap gap-1">
+            {pillCollapsed !== undefined ? (
+              <>
+                <span className="sr-only">{activeQuestion.header}</span>
+                {!showMarkdown && (
+                  <span
+                    className={promptClass}
+                    dir={markdownProseDirection(activeQuestion.question)}
+                  >
+                    {activeQuestion.question}
+                  </span>
+                )}
                 {prompt.questions.length > 1 && (
                   <ComposerBanner.Count dir="ltr">
                     {questionIndex + 1}/{prompt.questions.length}
                   </ComposerBanner.Count>
                 )}
-                <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
-              </ComposerBanner.Actions>
-            </CollapsibleTrigger>
+              </>
+            ) : (
+              <CollapsibleTrigger
+                render={
+                  <ComposerBanner.Row
+                    render={<button type="button" />}
+                    className={cn(
+                      "flex items-start gap-2",
+                      showMarkdown ? "w-auto shrink-0" : "flex-1",
+                    )}
+                  />
+                }
+                title={
+                  isCollapsed
+                    ? gt`Show the question and its options`
+                    : gt`Hide the question and its options`
+                }
+                data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
+              >
+                <span className="sr-only" dir={textDirection(activeQuestion.header)}>
+                  {activeQuestion.header}
+                </span>
+                {!showMarkdown && (
+                  <span
+                    className={cn(
+                      promptClass,
+                      "pt-0.5 max-sm:pt-1",
+                      isCollapsed && "truncate font-normal text-secondary-label",
+                    )}
+                    dir={markdownProseDirection(activeQuestion.question)}
+                  >
+                    {activeQuestion.question}
+                  </span>
+                )}
+                <ComposerBanner.Actions className="flex-none flex-nowrap gap-1">
+                  {prompt.questions.length > 1 && (
+                    <ComposerBanner.Count dir="ltr">
+                      {questionIndex + 1}/{prompt.questions.length}
+                    </ComposerBanner.Count>
+                  )}
+                  <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
+                </ComposerBanner.Actions>
+              </CollapsibleTrigger>
+            )}
             {prompt.dismissible && (
               <ComposerBanner.Dismiss
                 type="button"
@@ -311,8 +346,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               />
             )}
           </div>
-          <CollapsiblePanel>
-            <div className="grid grid-cols-1 gap-0.5 pb-1 empty:hidden">
+          <CollapsiblePanel animate={pillCollapsed === undefined}>
+            <div
+              data-activity={compactOptions ? "choices" : undefined}
+              className={compactOptions ? undefined : "grid grid-cols-1 gap-0.5 pb-1 empty:hidden"}
+            >
               {activeQuestion.options.map((option, index) => {
                 const optionValue = option.value ?? option.label;
                 const isOptimisticallySelected =
@@ -328,7 +366,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                     : "text-foreground/75 enabled:hover:bg-foreground/[0.04] enabled:hover:text-foreground",
                 );
                 // The h-5 slots match the label's line box, so the indicator and shortcut stay on its first line.
-                const content = (
+                const content = compactOptions ? (
+                  <span dir={textDirection(option.label)}>{option.label}</span>
+                ) : (
                   <>
                     <span className="pointer-events-none flex h-5 shrink-0 items-center">
                       {activeQuestion.multiSelect ? (

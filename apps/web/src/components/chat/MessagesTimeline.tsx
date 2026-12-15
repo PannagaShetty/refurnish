@@ -2314,7 +2314,12 @@ function ContextCompactionTimelineRow({
     >
       <div
         ref={row.active ? observeVisibleAnimation : undefined}
-        className="relative w-fit max-w-full overflow-hidden"
+        className={cn(
+          "relative w-fit max-w-full overflow-hidden",
+          row.compacted &&
+            !row.failed &&
+            "rounded-xl bg-foreground/[0.035] px-2 py-0.5 text-xs tabular-nums [&_svg]:size-3",
+        )}
       >
         {renderRow(false)}
         {row.active ? <ActivityShimmerOverlay>{renderRow(true)}</ActivityShimmerOverlay> : null}

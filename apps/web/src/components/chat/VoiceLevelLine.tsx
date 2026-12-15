@@ -23,10 +23,11 @@ export function VoiceLevelLine(props: {
   subscribe?: ((listener: () => void) => () => void) | undefined;
   history: Float32Array;
   /** Bars dissolve toward both ends, the older end more slowly, so a full-width row has no hard edge. */
-  fadeEdges?: boolean;
+  fadeEdges?: boolean | "symmetric";
   className?: string;
 }) {
   const { subscribe, history, fadeEdges = false } = props;
+  const pitch = fadeEdges === "symmetric" ? 4 : BAR_PITCH;
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -51,7 +52,7 @@ export function VoiceLevelLine(props: {
       context.setTransform(scale, 0, 0, scale, 0, 0);
       context.clearRect(0, 0, width, height);
       context.fillStyle = view.getComputedStyle(canvas).color;
-      const bars = Math.max(1, Math.floor((width + BAR_PITCH - BAR_WIDTH) / BAR_PITCH));
+      const bars = Math.max(1, Math.floor((width + pitch - BAR_WIDTH) / pitch));
       // Ordinary speech sits low on the meter's scale, so the gain and curve lift it to fill the row.
       const lift = (level: number) => Math.min(1, Math.max(0, level) * LEVEL_GAIN) ** LEVEL_CURVE;
       const current = lift(history[history.length - 1] ?? 0);
@@ -60,19 +61,22 @@ export function VoiceLevelLine(props: {
         const level = prefersReducedMotion ? 0.4 : lift(history[history.length - bars + bar] ?? 0);
         const barHeight = Math.max(MIN_BAR_HEIGHT, level * height);
         const position = bars > 1 ? bar / (bars - 1) : 1;
-        const edge = fadeEdges
-          ? Math.min(1, position / OLD_EDGE_FADE, (1 - position) / NEW_EDGE_FADE)
-          : 1;
+        const edge =
+          fadeEdges === "symmetric"
+            ? Math.min(1, position / 0.15, (1 - position) / 0.15)
+            : fadeEdges
+              ? Math.min(1, position / OLD_EDGE_FADE, (1 - position) / NEW_EDGE_FADE)
+              : 1;
         const voice = prefersReducedMotion ? 0.3 + current * 0.6 : 0.4 + level * 0.6;
         context.globalAlpha = voice * edge;
         context.beginPath();
-        context.roundRect(bar * BAR_PITCH, (height - barHeight) / 2, BAR_WIDTH, barHeight, 1);
+        context.roundRect(bar * pitch, (height - barHeight) / 2, BAR_WIDTH, barHeight, 1);
         context.fill();
       }
     };
     draw();
     return subscribe?.(draw);
-  }, [prefersReducedMotion, history, subscribe, fadeEdges]);
+  }, [prefersReducedMotion, history, subscribe, fadeEdges, pitch]);
 
   return <canvas ref={canvasRef} aria-hidden className={cn("block min-w-0", props.className)} />;
 }

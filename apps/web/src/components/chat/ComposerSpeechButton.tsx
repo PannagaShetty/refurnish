@@ -263,7 +263,7 @@ export function ComposerDictationLevel(props: {
   ownerKey: string;
   live: boolean;
   /** `row` fills an empty draft; `pill` is the short meter that floats above the editor. `compact` shares the controls row. */
-  size?: "row" | "pill" | "compact";
+  size?: "row" | "pill" | "compact" | "activity";
 }) {
   const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
   const { target } = useVoiceInputSessionSnapshot(session);
@@ -273,14 +273,16 @@ export function ComposerDictationLevel(props: {
     <VoiceLevelLine
       subscribe={owns ? session.subscribeLevel : undefined}
       history={session?.getLevelHistory() ?? SILENT_LEVEL_HISTORY}
-      fadeEdges
+      fadeEdges={props.size === "activity" ? "symmetric" : true}
       className={cn(
         "text-foreground",
-        props.size === "pill"
-          ? "h-5 w-40 shrink-0"
-          : props.size === "compact"
-            ? "h-5 min-w-6 flex-1"
-            : "h-8 w-full",
+        props.size === "activity"
+          ? "h-5.5 w-48"
+          : props.size === "pill"
+            ? "h-5 w-40 shrink-0"
+            : props.size === "compact"
+              ? "h-5 min-w-6 flex-1"
+              : "h-8 w-full",
         !props.live && "opacity-50",
       )}
     />
