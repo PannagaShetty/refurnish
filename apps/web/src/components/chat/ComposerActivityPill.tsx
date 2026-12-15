@@ -20,7 +20,6 @@ import {
   BotIcon,
   CheckIcon,
   ChevronDownIcon,
-  ChevronUpIcon,
   CircleAlertIcon,
   FileDiffIcon,
   LoaderIcon,
@@ -413,9 +412,6 @@ export function ComposerActivityPill({
                   ) : working && activity && started !== null && Number.isFinite(started) ? (
                     <ActivityTime start={started} environmentId={activity.environmentId} />
                   ) : null)}
-                {detail && (
-                  <ChevronUpIcon className={cn("text-muted-foreground", open && "rotate-180")} />
-                )}
               </button>
             ) : null}
             {scroll && (
