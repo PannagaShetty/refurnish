@@ -52,8 +52,6 @@ import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
 import {
   asKnownContextRecord,
-  fileContextReference,
-  imageContextReference,
   reviewCommentContextId,
   reviewCommentContextReference,
   reviewCommentFromRecord,
@@ -268,7 +266,6 @@ export async function rewindToMessage(input: {
     }
     const images: ComposerImageAttachment[] = [];
     const restoredFiles: ComposerFileAttachment[] = [];
-    const chipsByAttachmentId = new Map<string, string>();
     files.forEach((file, index) => {
       const attachment = {
         id: randomUUID(),
@@ -278,7 +275,6 @@ export async function rewindToMessage(input: {
         file,
       };
       const original = message.attachments?.[index];
-      let reference;
       if (original?.type === "image") {
         const image = {
           ...attachment,
@@ -286,24 +282,13 @@ export async function rewindToMessage(input: {
           previewUrl: URL.createObjectURL(file),
         };
         images.push(image);
-        reference = imageContextReference(image);
       } else {
         const restoredFile = { ...attachment, type: "file" as const };
         restoredFiles.push(restoredFile);
-        reference = fileContextReference(restoredFile);
       }
-      if (original) chipsByAttachmentId.set(original.id, formatInlineContextReference(reference));
     });
-    // The sent text names attachments by their old chip ids; point those chips at the copies.
-    const attachmentChips = new Map(
-      (message.context?.records ?? []).flatMap((record) => {
-        const chip =
-          (record.kind === "image" || record.kind === "file") && "attachmentId" in record
-            ? chipsByAttachmentId.get(record.attachmentId)
-            : undefined;
-        return chip === undefined ? [] : [[record.contextId, chip] as const];
-      }),
-    );
+    // Files return in the tray. Recall only the references owned by the editor.
+    const attachmentChips = new Map<string, string>();
     // Terminal excerpts go back as drafts; one the draft already holds keeps its chip.
     const heldTerminalContexts = store.getComposerDraft(draftTarget)?.terminalContexts ?? [];
     const terminalContexts: TerminalContextDraft[] = [];

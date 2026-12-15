@@ -229,7 +229,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   // Keep long or formatted questions in the scrollable markdown renderer.
   // In particular, links must never be nested in the collapse button.
   const inlineQuestion =
-    activeQuestion.question.length <= 180 &&
+    activeQuestion.question.length <= 360 &&
     !/[\n\r`*_~<>[\]#]|https?:|www\./i.test(activeQuestion.question);
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
 
