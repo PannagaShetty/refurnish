@@ -20,7 +20,13 @@ import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, RotateCcwIcon, TrendingUpIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  GaugeIcon,
+  Minimize2Icon,
+  RotateCcwIcon,
+  TrendingUpIcon,
+} from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -39,7 +45,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
-import { formatContextWindowCompactionMessage } from "./compaction.logic";
+import { contextWindowSegments, formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
@@ -343,23 +349,80 @@ function UsageAccessRow({
   );
 }
 
-/** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+/** Context fills as tokens are used. Compact follows the composer's real provider command. */
+export function ThreadDetailsContext({
+  usage,
+  onCompact,
+  compactUnavailableReason,
+}: {
+  readonly usage: ContextWindowSnapshot | null;
+  readonly onCompact?: (() => void) | undefined;
+  /** Why compacting cannot start now; the button stays hoverable to say so. */
+  readonly compactUnavailableReason?: string | null | undefined;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const [collapsed, setCollapsed] = useLocalStorage(
+    "thread-details:collapsed:Context breakdown",
+    true,
+    Schema.Boolean,
+  );
+  const locale = useFormattingLocale();
+  if (!usage) {
+    return (
+      <ThreadDetailsSection
+        headingId="thread-details-context-heading"
+        title={gt`Context window`}
+        showHeading={false}
+        data-thread-details-compact-rows
+      >
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <ThreadDetailsControl
+                part="row"
+                className="cursor-default"
+                render={<span tabIndex={0} />}
+              />
+            }
+          >
+            <GaugeIcon className="size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate">{gt({
+              context: "context window row label",
+            })`Context`}</span>
+            <span className="ms-auto shrink-0 text-muted-foreground">{gt({
+              context: "context usage not reported",
+            })`N/A`}</span>
+          </TooltipTrigger>
+          <TooltipPopup
+            side="left"
+            sideOffset={16}
+          >{gt`The provider has not reported context usage.`}</TooltipPopup>
+        </Tooltip>
+      </ThreadDetailsSection>
+    );
+  }
+  const { inputTokens = null, cachedInputTokens = null, outputTokens = null } = usage;
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
-      ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
+      ? Math.max(0, Math.min(100, usage.usedPercentage))
       : null;
   const threshold = usage.autoCompactThreshold ?? null;
-  const { inputTokens = null, cachedInputTokens = null, outputTokens = null } = usage;
   const tick =
     maxTokens !== null && threshold !== null && threshold > 0 && threshold < maxTokens
       ? (threshold / maxTokens) * 100
       : null;
-  const gt = useGT();
-  const m = useMessages();
-  const locale = useFormattingLocale();
+  const segments = contextWindowSegments(usage, m);
   const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
+  const maxTokensFormatted =
+    maxTokens !== null ? formatContextWindowTokens(maxTokens, locale) : null;
+  const contextLabel =
+    maxTokensFormatted !== null
+      ? used !== null
+        ? gt`Context: ${{ used: usedTokens }} / ${{ max: maxTokensFormatted }} tokens, ${{ percent: Math.round(used) }}% used`
+        : gt`Context: ${{ used: usedTokens }} / ${{ max: maxTokensFormatted }} tokens used`
+      : gt`Context: ${{ usedTokens }} tokens used`;
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -367,53 +430,184 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        <UsageRow
-          label={gt({ context: "context window row label" })`Context`}
-          fill={used}
-          tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
-          tick={tick}
-          muted
-          value={
-            maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
-              : usedTokens
-          }
-          ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
-          tooltip={
-            <>
-              <span className="text-foreground">
-                {used !== null
-                  ? gt`Context: ${{ used }}% used`
-                  : gt`Context: ${{ usedTokens }} tokens used`}
+      <Collapsible
+        className="flex min-w-0 flex-col"
+        open={!collapsed}
+        onOpenChange={(open) => setCollapsed(!open)}
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          <Tooltip>
+            <CollapsibleTrigger
+              aria-label={contextLabel}
+              render={
+                <TooltipTrigger
+                  render={<ThreadDetailsControl part="row" className="min-w-0 flex-1" />}
+                />
+              }
+            >
+              <GaugeIcon className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 truncate">
+                {gt({ context: "context window row label" })`Context`}
               </span>
-              {maxTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                {used !== null ? (
+                  <span className="relative min-w-6 flex-1">
+                    <ContextWindowSegments
+                      used={used}
+                      usedTokens={usage.usedTokens}
+                      segments={segments}
+                    />
+                    {tick !== null ? (
+                      <span
+                        aria-hidden
+                        className="absolute top-1/2 h-[9px] w-px -translate-x-1/2 -translate-y-1/2 bg-foreground/75"
+                        style={{ left: `clamp(0.5px, ${tick}%, calc(100% - 0.5px))` }}
+                      />
+                    ) : null}
+                  </span>
+                ) : null}
+                <span
+                  className={cn(
+                    "shrink-0 text-end tabular-nums text-muted-foreground",
+                    used !== null &&
+                      used >= 80 &&
+                      (used >= 90 ? "text-error-foreground" : "text-warning-foreground"),
+                    used === null && "ms-auto",
+                  )}
+                >
+                  {used !== null ? `${Math.round(used)}%` : usedTokens}
                 </span>
-              ) : null}
-              {inputTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {cachedInputTokens !== null && cachedInputTokens > 0
-                    ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
-                    : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
-                </span>
-              ) : null}
-              {outputTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}
-                </span>
-              ) : null}
-              {threshold !== null && threshold > 0 ? (
-                <span className="text-muted-foreground">
-                  {formatContextWindowCompactionMessage(threshold, m, locale)}
-                </span>
-              ) : null}
-            </>
-          }
-        />
-      </div>
+              </span>
+            </CollapsibleTrigger>
+            <TooltipPopup side="left" sideOffset={12}>
+              <div className="flex flex-col gap-0.5 text-muted-foreground">
+                <span className="text-foreground">{contextLabel}</span>
+                {maxTokens !== null ? (
+                  <span>{gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}</span>
+                ) : null}
+                {threshold !== null && threshold > 0 ? (
+                  <span>{formatContextWindowCompactionMessage(threshold, m, locale)}</span>
+                ) : null}
+                {inputTokens !== null ? (
+                  <span>
+                    {cachedInputTokens !== null && cachedInputTokens > 0
+                      ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
+                      : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
+                  </span>
+                ) : null}
+                {outputTokens !== null ? (
+                  <span>{gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}</span>
+                ) : null}
+              </div>
+            </TooltipPopup>
+          </Tooltip>
+          {onCompact ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="icon-xs"
+                    variant="secondary"
+                    aria-label={gt`Compact context`}
+                    aria-disabled={compactUnavailableReason ? true : undefined}
+                    onClick={compactUnavailableReason ? undefined : onCompact}
+                  />
+                }
+              >
+                <Minimize2Icon className="size-[13px]" />
+              </TooltipTrigger>
+              <TooltipPopup side="top">
+                {compactUnavailableReason ?? gt`Compact context`}
+              </TooltipPopup>
+            </Tooltip>
+          ) : null}
+        </div>
+        <CollapsiblePanel>
+          <div className="ps-2.5 pe-1">
+            <dl className="text-xs">
+              {(inputTokens !== null ||
+                outputTokens !== null ||
+                cachedInputTokens !== null ||
+                usage.reasoningOutputTokens != null) &&
+                segments.map((segment) => (
+                  <div key={segment.label} className="flex h-8 items-center justify-between gap-2">
+                    <dt className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-4 shrink-0 items-center justify-center">
+                        <span aria-hidden className={cn("size-2 rounded-xs", segment.color)} />
+                      </span>
+                      <span className="truncate">{segment.label}</span>
+                    </dt>
+                    <dd className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                      {segment.tokens.toLocaleString(locale)}
+                    </dd>
+                  </div>
+                ))}
+              <div className="flex min-h-8 items-center justify-between gap-2">
+                <dt className="flex min-w-0 items-center gap-2.5">
+                  <span aria-hidden className="size-4 shrink-0" />
+                  <span className="truncate">
+                    {maxTokens !== null
+                      ? gt({ context: "context window tokens" })`Used / max`
+                      : gt({ context: "context window tokens" })`Used`}
+                  </span>
+                </dt>
+                <dd className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {maxTokens !== null
+                    ? gt`${{ used: usage.usedTokens.toLocaleString(locale) }} / ${{ max: maxTokens.toLocaleString(locale) }}`
+                    : usage.usedTokens.toLocaleString(locale)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
     </ThreadDetailsSection>
+  );
+}
+
+function ContextWindowSegments({
+  used,
+  usedTokens,
+  segments,
+}: {
+  readonly used: number;
+  readonly usedTokens: number;
+  readonly segments: ReturnType<typeof contextWindowSegments>;
+}) {
+  const gt = useGT();
+  const largest = segments.reduce((max, segment) => Math.max(max, segment.tokens), 0);
+  const largestIndex = segments.findIndex((segment) => segment.tokens === largest);
+  const minSegmentWidth = 2;
+  // When the entire used fill is tiny, scale gaps and minimums down together.
+  const gap = `min(1px, calc(100% / ${segments.length * 2 - 1}))`;
+  const available = `(100% - ${segments.length - 1} * ${gap})`;
+  const minimum = `min(${minSegmentWidth}px, calc(${available} / ${segments.length}))`;
+  return (
+    <span
+      className="block h-1 min-w-0 overflow-hidden rounded-full bg-black/10 dark:bg-white/[0.063] forced-colors:outline"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(used)}
+      aria-label={gt`Context window usage`}
+    >
+      <span className="flex h-full overflow-hidden" style={{ width: `${used}%`, gap }}>
+        {segments.map((segment, index) => (
+          <span
+            key={segment.label}
+            className={cn("h-full min-w-0 basis-0 forced-colors:bg-[Highlight]", segment.color)}
+            style={{
+              minWidth: minimum,
+              flexGrow: index === largestIndex ? 1 : 0,
+              flexBasis:
+                index === largestIndex
+                  ? 0
+                  : `max(${minimum}, calc(${available} * ${segment.tokens / Math.max(1, usedTokens)}))`,
+            }}
+          />
+        ))}
+      </span>
+    </span>
   );
 }
 

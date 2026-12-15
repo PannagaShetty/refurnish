@@ -4183,7 +4183,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           (element) =>
             !element.closest("[inert]") && element.checkVisibility({ visibilityProperty: true }),
         );
-        if (!trigger) return;
+        if (!trigger) {
+          if (command === "composer.effort") openModelPickerStable();
+          return;
+        }
         if (trigger.getAttribute("aria-expanded") !== "true") closeOpenPopups();
         trigger.focus({ preventScroll: true });
         if (command === "composer.mode") markOpenToPermissions(trigger);

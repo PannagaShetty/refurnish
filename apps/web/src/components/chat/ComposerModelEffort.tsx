@@ -143,15 +143,16 @@ export function describeComposerEffort(
               traits.reportedModelSelection,
             ) ?? (reasoning.id === "thinking" ? reasoning.label : null));
   const fast = display.speedLabel === "Fast" || display.speedLabel === "Ultrafast";
+  const detail = display.label || resolve(msg({ context: "model speed tier" })`Normal`);
   return {
-    detail: display.label || resolve(msg("Fast mode")),
+    detail,
     suffix: (
       <>
         {word || !glyph ? (
           <>
             <GaugeIcon aria-hidden="true" className="size-3" />
             <span data-composer-control-label className="max-w-24 truncate">
-              {word ?? (fast ? display.speedLabel : resolve(msg("Fast mode")))}
+              {word ?? detail}
             </span>
           </>
         ) : glyph ? (

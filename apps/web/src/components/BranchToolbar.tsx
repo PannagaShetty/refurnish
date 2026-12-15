@@ -140,6 +140,7 @@ export interface BranchToolbarHandle {
 interface BranchToolbarProps {
   layout?: "composer" | "panel";
   panelSection?: "all" | "machine" | "workspace" | "branch";
+  panelEnvironmentActions?: ReactNode;
   /** Marks the machine row's icon with local checkout or worktree, for when no workspace row shows. */
   badgeWorkspaceMode?: boolean;
   /** The machine row is hidden, so the workspace row shows even for a folder with no worktrees. */
@@ -210,6 +211,7 @@ function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string,
 
 interface RunContextSelectorProps {
   mode?: "toolbar" | "machine" | "workspace";
+  panelEnvironmentActions?: ReactNode;
   badgeWorkspaceMode?: boolean;
   workspaceRoot?: string;
   forceNewWorktree: boolean;
@@ -236,6 +238,7 @@ interface RunContextSelectorProps {
 
 const RunContextSelector = memo(function RunContextSelector({
   mode = "toolbar",
+  panelEnvironmentActions,
   badgeWorkspaceMode = false,
   workspaceRoot,
   forceNewWorktree: requestedForceNewWorktree,
@@ -289,11 +292,10 @@ const RunContextSelector = memo(function RunContextSelector({
         ? resolveEnvModeLabel("worktree", m)
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = mode !== "toolbar";
-  const showMachineMenu = mode !== "workspace" && (showEnvironmentPicker || addTargets.length > 0);
+  const showMachineMenu =
+    mode !== "workspace" && !envLocked && (showEnvironmentPicker || addTargets.length > 0);
   const showWorkspaceMenu =
     mode !== "machine" && offersWorkspaceModes && (mode === "toolbar" || !forceNewWorktree);
-  const isLocked =
-    envLocked || (mode === "machine" ? !showMachineMenu : envModeLocked || !showWorkspaceMenu);
   const showEnvironmentIndicator = mode === "machine" || (mode === "toolbar" && showToolbarMachine);
   const machineLabel = autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`;
   const context = showEnvironmentIndicator ? machineLabel : workspaceLabel;
@@ -302,6 +304,12 @@ const RunContextSelector = memo(function RunContextSelector({
     forceNewWorktree || (effectiveEnvMode === "worktree" && !activeWorktreePath)
       ? null
       : (activeWorktreePath ?? workspaceRoot);
+  // A bound thread still has a path and editor actions, even when it cannot switch machines.
+  const showPath = mode === "machine" && !!workspacePath;
+  const isLocked =
+    mode === "machine"
+      ? !showMachineMenu && !showPath && !panelEnvironmentActions
+      : envLocked || envModeLocked || !showWorkspaceMenu;
   const handleContextMenu = (event: ReactMouseEvent) => {
     if (isPanel && workspacePath) {
       showWorkspaceContextMenu(event, workspacePath, m);
@@ -362,7 +370,6 @@ const RunContextSelector = memo(function RunContextSelector({
           workspaceLabel
         )}
       </ComposerContextLabel>
-      {mode === "machine" && !offersWorkspaceModes ? workspaceIcon : null}
     </>
   );
 
@@ -386,7 +393,13 @@ const RunContextSelector = memo(function RunContextSelector({
   return (
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
       <MenuTrigger
-        render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
+        render={
+          isPanel ? (
+            <ThreadDetailsControl part={panelEnvironmentActions ? "row" : "select"} />
+          ) : (
+            <ComposerControl size="xs" />
+          )
+        }
         className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
         onContextMenu={handleContextMenu}
         onMouseDownCapture={
@@ -407,15 +420,21 @@ const RunContextSelector = memo(function RunContextSelector({
       </MenuTrigger>
       <MenuPopup
         align="start"
-        side={isPanel ? "bottom" : "top"}
+        side={mode === "machine" ? "right" : isPanel ? "bottom" : "top"}
+        collisionAvoidance={
+          mode === "machine" ? { side: "flip", align: "shift", fallbackAxisSide: "end" } : undefined
+        }
         className={
-          isPanel
-            ? "w-(--anchor-width)"
-            : previousWorktreeLabel
-              ? "w-[min(21rem,calc(100vw-2rem))]"
-              : undefined
+          mode === "machine"
+            ? "w-[max(15rem,var(--anchor-width))]"
+            : isPanel
+              ? "w-(--anchor-width)"
+              : previousWorktreeLabel
+                ? "w-[min(21rem,calc(100vw-2rem))]"
+                : undefined
         }
         onKeyDown={(event) =>
+          showMachineMenu &&
           handleHighlightedPinKeyDown(
             event,
             keybindings,
@@ -426,6 +445,14 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         {...(!isPanel ? composerFloatingLayerProps : {})}
       >
+        {showPath ? (
+          <MenuGroup>
+            <MenuGroupLabel>{activeEnvironment?.label ?? gt`Environment`}</MenuGroupLabel>
+            <div dir="auto" className="px-2 py-1 text-xs text-muted-foreground break-all">
+              {workspacePath}
+            </div>
+          </MenuGroup>
+        ) : null}
         {showMachineMenu ? (
           <>
             <MenuGroup>
@@ -564,6 +591,12 @@ const RunContextSelector = memo(function RunContextSelector({
               ) : null}
             </MenuRadioGroup>
           </MenuGroup>
+        ) : null}
+        {panelEnvironmentActions ? (
+          <>
+            {showPath || showMachineMenu ? <MenuSeparator /> : null}
+            {panelEnvironmentActions}
+          </>
         ) : null}
       </MenuPopup>
     </Menu>
@@ -734,6 +767,7 @@ function useLabelsOverflow(): readonly [
 export const BranchToolbar = memo(function BranchToolbar({
   layout = "composer",
   panelSection = "all",
+  panelEnvironmentActions,
   badgeWorkspaceMode = false,
   machineRowHidden = false,
   forceNewWorktree = false,
@@ -884,6 +918,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               <RunContextSelector
                 {...runContextProps}
                 mode="machine"
+                panelEnvironmentActions={panelEnvironmentActions}
                 badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
               />
             </div>

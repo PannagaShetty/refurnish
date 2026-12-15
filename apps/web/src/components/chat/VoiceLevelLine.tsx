@@ -38,7 +38,13 @@ export function VoiceLevelLine(props: {
     // A pop-out window has its own pixel ratio and styles.
     const view = canvas?.ownerDocument.defaultView;
     if (!canvas || !context || !view) return;
+    let lastDraw = -Infinity;
     const draw = () => {
+      if (timeline && prefersReducedMotion) {
+        const now = view.performance.now();
+        if (now - lastDraw < 180) return;
+        lastDraw = now;
+      }
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       const scale = view.devicePixelRatio || 1;
@@ -71,7 +77,9 @@ export function VoiceLevelLine(props: {
             : 2 + (height - 3) * level * (0.33 + 0.67 * Math.sqrt(edge));
           context.globalAlpha = 0.28 + 0.72 * (prefersReducedMotion ? current : level);
           context.beginPath();
-          context.roundRect(position * (width - 2.15), (height - h) / 2, 2.15, h, 1.08);
+          const barWidth = scale < 2 ? BAR_WIDTH : 2.15;
+          const x = Math.round(position * (width - barWidth) * scale) / scale;
+          context.roundRect(x, (height - h) / 2, barWidth, h, barWidth / 2);
           context.fill();
           continue;
         }

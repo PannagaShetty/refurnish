@@ -2,6 +2,34 @@
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 
+/* In the Classic tray, let the model and effort take their intrinsic width.
+   Anchor the remaining workspace strip to that width, including long model names. */
+@supports (width: anchor-size(--composer-models inline)) {
+  [data-slot="composer-shell"] {
+    anchor-scope: --composer-models;
+  }
+  @container composer-surface (min-width: 421px) and style(--tray-space) {
+    [data-slot="composer-shell"]:has(
+      [data-slot="composer-context-strip"] [data-composer-shortcut="composer.mode"]
+    ) {
+      [data-chat-composer-controls="footer"] {
+        anchor-name: --composer-models;
+        width: max-content !important;
+        max-width: min(55cqi, 100cqi - var(--access-space) - 140px);
+      }
+      [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
+        width: calc(
+          100% - anchor-size(--composer-models inline, var(--model-space)) - 10px -
+            var(--access-space)
+        ) !important;
+      }
+      [data-slot="composer-context-strip"] [data-composer-shortcut="composer.mode"] {
+        inset-inline-end: calc(100% - 100cqi + 6px) !important;
+      }
+    }
+  }
+}
+
 /* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
 @property --resizable-width {
   syntax: "<length>";

@@ -2990,6 +2990,17 @@ export default function ChatView(props: ChatViewProps) {
     pendingUserInputs.length > 0;
   // A typed /compact queues behind a running turn, so only the immediate compaction waits for idle.
   const compactDisabled = compactThreadUnavailable || isWorking || missingWorkspace !== null;
+  const compactUnavailableReason = !compactDisabled
+    ? null
+    : isWorking
+      ? gt`Compact when the agent finishes`
+      : pendingApprovals.length > 0 || pendingUserInputs.length > 0
+        ? gt`Answer the pending request first`
+        : !manualCompactionProviderAvailable
+          ? gt`This provider cannot compact on request`
+          : !activeThreadHasCompactableConversation
+            ? gt`Nothing to compact yet`
+            : gt`Compacting is unavailable right now`;
   // The context window is the current conversation's, so neither a handoff destination nor
   // the fresh session armed by /clear inherits it.
   const resumeCompactionTokens =
@@ -4742,6 +4753,8 @@ export default function ChatView(props: ChatViewProps) {
                   onAddProjectScript={saveProjectScriptStable}
                   onUpdateProjectScript={updateProjectScriptStable}
                   onDeleteProjectScript={deleteProjectScriptStable}
+                  onCompactContext={onComposerCompactContextStable}
+                  compactUnavailableReason={compactUnavailableReason}
                   usage={{
                     providerInstanceId: activeProviderInstanceId,
                     model: activeUsageModel,

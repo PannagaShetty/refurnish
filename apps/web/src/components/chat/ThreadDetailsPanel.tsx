@@ -98,6 +98,8 @@ interface ThreadDetailsPanelProps extends Pick<
   onAddProjectScript: ComponentProps<typeof ProjectScriptsControl>["onAddScript"];
   onUpdateProjectScript: ComponentProps<typeof ProjectScriptsControl>["onUpdateScript"];
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
+  onCompactContext?: () => void;
+  compactUnavailableReason?: string | null;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
 }
@@ -206,11 +208,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       }}
     >
       {(density) => {
+        // Keep every enabled section reachable through the card when space is tight.
         // Section flags follow the rows that will render, so no empty section steals the divider rule.
         const show = {
-          environment: density === "full" && visible.environment,
-          workspace: density === "full" && visible.workspace,
-          openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
+          environment: visible.environment,
+          workspace: visible.workspace,
+          openIn: visible.openIn && props.showOpenInPicker,
           scripts: visible.scripts && props.activeProjectScripts !== undefined,
           branch: offersGit && folderIsRepo && visible.branch,
           // Without a branch selector, linked pull requests and issues still need somewhere to show.
@@ -222,7 +225,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
             (visible.gitActions || (visible.changes && folderIsRepo)),
           // Also for a project that tracks nothing: a thread can change a submodule.
-          repositories: offersGit && density !== "essential" && visible.repositories,
+          repositories: offersGit && visible.repositories,
         };
         const runContextProps = {
           layout: "panel",
@@ -238,16 +241,15 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           order[order.indexOf(first) + 1] === second;
         const shareMachine = show.environment && show.openIn && follows("environment", "openIn");
         const shareBranch = show.branch && show.git && follows("branch", "git");
+        const editorProps = {
+          keybindings: props.keybindings,
+          environmentId: props.environmentId,
+          availableEditors: props.availableEditors,
+          openInCwd: props.gitCwd,
+          enableShortcut: props.openInShortcutEnabled,
+        };
         const editor = show.openIn ? (
-          <OpenInPicker
-            keybindings={props.keybindings}
-            environmentId={props.environmentId}
-            availableEditors={props.availableEditors}
-            openInCwd={props.gitCwd}
-            enableShortcut={props.openInShortcutEnabled}
-            displayMode="panel"
-            inlineActions={shareMachine}
-          />
+          <OpenInPicker {...editorProps} displayMode="panel" inlineActions={shareMachine} />
         ) : null;
         const gitActions =
           show.git && props.gitCwd ? (
@@ -269,6 +271,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             <BranchToolbar
               {...runContextProps}
               panelSection="machine"
+              panelEnvironmentActions={
+                shareMachine ? <OpenInPicker {...editorProps} presentation="menu" /> : null
+              }
               trailing={shareMachine ? editor : null}
               badgeWorkspaceMode={!show.workspace}
             />
@@ -335,18 +340,18 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             />
           ) : null,
           servers:
-            density === "full" && !props.draftId && visible.servers ? (
+            !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
             ) : null,
           automations:
-            density === "full" && !props.draftId && visible.automations ? (
+            !props.draftId && visible.automations ? (
               <ThreadAutomationsPanel
                 environmentId={props.environmentId}
                 threadId={props.threadId}
               />
             ) : null,
           relationships:
-            density === "full" && !props.draftId && (visible.lineage || visible.sideChats) ? (
+            !props.draftId && (visible.lineage || visible.sideChats) ? (
               <ThreadRelationshipsPanel
                 environmentId={props.environmentId}
                 threadId={props.threadId}
@@ -356,15 +361,18 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           tasks:
             visible.tasks && props.taskList ? (
-              <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
+              <ThreadDetailsTasks plan={props.taskList} compact={false} />
             ) : null,
           usage: visible.usage ? (
             <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />
           ) : null,
-          context:
-            visible.context && props.usage.contextWindow ? (
-              <ThreadDetailsContext usage={props.usage.contextWindow} />
-            ) : null,
+          context: visible.context ? (
+            <ThreadDetailsContext
+              usage={props.usage.contextWindow}
+              onCompact={props.onCompactContext}
+              compactUnavailableReason={props.compactUnavailableReason}
+            />
+          ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
