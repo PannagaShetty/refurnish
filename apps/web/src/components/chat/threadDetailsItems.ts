@@ -143,8 +143,15 @@ export function moveThreadDetailsBlock(
   order: ReadonlyArray<ThreadDetailsBlockId>,
   id: ThreadDetailsBlockId,
   target: ThreadDetailsBlockId,
+  inlineActions: Partial<Record<ThreadDetailsBlockId, ThreadDetailsBlockId>> = {},
 ): ClientSettings["threadDetailsOrder"] {
-  const next = arrayMove([...order], order.indexOf(id), order.indexOf(target));
+  // Move the row and its inline actions together, even when dropping after another pair.
+  const actions = Object.values(inlineActions);
+  const rows = order.filter((row) => !actions.includes(row));
+  const next = arrayMove(rows, rows.indexOf(id), rows.indexOf(target)).flatMap((row) => {
+    const action = inlineActions[row];
+    return action ? [row, action] : [row];
+  });
   return isDefaultThreadDetailsOrder(next) ? [] : next;
 }
 

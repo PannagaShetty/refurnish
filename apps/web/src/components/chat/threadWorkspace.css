@@ -1,0 +1,100 @@
+[data-thread-details-panel="inline"]
+  [data-thread-details-card]:has([data-details-stack] [data-thread-details-block]:not(:empty)) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+[data-details-stack] {
+  --tray-surface: color-mix(in srgb, var(--background) 97%, var(--foreground));
+  --tray-inset: color-mix(in srgb, var(--background) 93%, var(--foreground));
+}
+
+[data-workspace-tray],
+[data-details-stack] > [data-thread-details-block-id] > [data-thread-details-block] > section {
+  background: var(--tray-surface);
+  border: 1px solid color-mix(in srgb, var(--foreground) 5%, transparent);
+  border-radius: 14px;
+  padding: 4px;
+}
+
+[data-details-stack] [data-details-heading] > div:first-child {
+  min-height: 28px;
+  margin-bottom: 0;
+  padding-inline: 12px 4px;
+}
+
+[data-workspace-rows],
+[data-details-stack] > [data-thread-details-block-id] [data-details-body] {
+  background: var(--tray-inset);
+  border-radius: 10px;
+  padding: 2px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.09);
+}
+
+[data-workspace-rows] [data-composer-context-control],
+[data-workspace-rows] [data-branch-actions] [data-slot="select-label"],
+[data-workspace-rows] [data-thread-details-block-id="scripts"] [role="group"] > button:first-child {
+  color: var(--foreground);
+}
+[data-workspace-rows] [data-panel-inline-actions] > button:first-child > svg {
+  color: var(--muted-foreground);
+}
+[data-workspace-rows] [data-panel-inline-actions] > button:hover > svg {
+  color: var(--foreground);
+}
+[data-workspace-meters] section {
+  padding: 0;
+}
+[data-branch-actions] [data-slot="select-icon"] {
+  display: none;
+}
+
+[data-panel-inline-actions] {
+  width: auto;
+  flex: none;
+}
+[data-panel-inline-actions] > button {
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+  flex: none;
+}
+[data-panel-inline-actions] > button:first-child > span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+[data-details-stack] [data-thread-details-block-id] > button[aria-roledescription] {
+  inset-inline-start: 3px;
+  top: 5px;
+  height: 28px;
+}
+[data-workspace-tray] [data-thread-details-block-id] > button[aria-roledescription] {
+  inset-inline-start: -4px;
+  top: 0;
+}
+@media (pointer: fine) {
+  [data-workspace-rows]
+    :is(
+      [data-composer-context-control],
+      [data-toolbar-control],
+      [role="group"] > button,
+      button:has(> [data-slot="select-label"])
+    ) {
+    min-height: 28px;
+    height: auto;
+    padding-block: 0;
+  }
+  [data-workspace-rows] [data-branch-actions] > button:not([aria-haspopup]) {
+    height: 28px;
+  }
+  [data-workspace-rows] [data-slot="select-icon"] {
+    width: 28px;
+  }
+}

@@ -34,6 +34,7 @@ import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
+  isDefaultThreadDetailsOrder,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   THREAD_DETAILS_ITEMS,
@@ -103,7 +104,25 @@ interface ThreadDetailsPanelProps extends Pick<
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
-  const order = useClientSettings(resolveThreadDetailsOrder);
+  const savedOrder = useClientSettings(resolveThreadDetailsOrder);
+  const order: ReadonlyArray<ThreadDetailsBlockId> = isDefaultThreadDetailsOrder(savedOrder)
+    ? [
+        "environment",
+        "openIn",
+        "workspace",
+        "branch",
+        "git",
+        "repositories",
+        "scripts",
+        "usage",
+        "context",
+        "machineLoad",
+        "servers",
+        "automations",
+        "relationships",
+        "tasks",
+      ]
+    : savedOrder;
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const t3File = useT3ProjectFileState(
     props.environmentId,
@@ -215,11 +234,42 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           // Workspace modes follow the composer's rule, not this folder's own status.
           showGitControls: props.offersWorkspaceModes,
         } satisfies ComponentProps<typeof BranchToolbar>;
+        const follows = (first: ThreadDetailsBlockId, second: ThreadDetailsBlockId) =>
+          order[order.indexOf(first) + 1] === second;
+        const shareMachine = show.environment && show.openIn && follows("environment", "openIn");
+        const shareBranch = show.branch && show.git && follows("branch", "git");
+        const editor = show.openIn ? (
+          <OpenInPicker
+            keybindings={props.keybindings}
+            environmentId={props.environmentId}
+            availableEditors={props.availableEditors}
+            openInCwd={props.gitCwd}
+            enableShortcut={props.openInShortcutEnabled}
+            displayMode="panel"
+            inlineActions={shareMachine}
+          />
+        ) : null;
+        const gitActions =
+          show.git && props.gitCwd ? (
+            <GitActionsControl
+              besideBranch={shareBranch}
+              compact={!shareBranch && density !== "full"}
+              showActions={visible.gitActions}
+              showChanges={visible.changes}
+              gitCwd={props.gitCwd}
+              name={props.activeProjectName ?? ""}
+              workspaceMutationId={props.workspaceMutationId}
+              activeThreadRef={activeThreadRef}
+              {...(props.draftId ? { draftId: props.draftId } : {})}
+              {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
+            />
+          ) : null;
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
           environment: show.environment ? (
             <BranchToolbar
               {...runContextProps}
               panelSection="machine"
+              trailing={shareMachine ? editor : null}
               badgeWorkspaceMode={!show.workspace}
             />
           ) : null,
@@ -230,16 +280,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               machineRowHidden={!show.environment}
             />
           ) : null,
-          openIn: show.openIn ? (
-            <OpenInPicker
-              keybindings={props.keybindings}
-              environmentId={props.environmentId}
-              availableEditors={props.availableEditors}
-              openInCwd={props.gitCwd}
-              enableShortcut={props.openInShortcutEnabled}
-              displayMode="panel"
-            />
-          ) : null,
+          openIn: shareMachine ? null : editor,
           scripts:
             show.scripts && props.activeProjectScripts ? (
               <ProjectScriptsControl
@@ -259,7 +300,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             show.branch || show.pullRequests ? (
               <>
                 {show.branch ? (
-                  <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
+                  <BranchToolbar
+                    layout="panel"
+                    panelSection="branch"
+                    trailing={shareBranch ? gitActions : null}
+                    {...branchToolbarProps}
+                  />
                 ) : null}
                 {show.pullRequests ? (
                   <>
@@ -273,20 +319,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 ) : null}
               </>
             ) : null,
-          git:
-            show.git && props.gitCwd ? (
-              <GitActionsControl
-                compact={density !== "full"}
-                showActions={visible.gitActions}
-                showChanges={visible.changes}
-                gitCwd={props.gitCwd}
-                name={props.activeProjectName ?? ""}
-                workspaceMutationId={props.workspaceMutationId}
-                activeThreadRef={activeThreadRef}
-                {...(props.draftId ? { draftId: props.draftId } : {})}
-                {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
-              />
-            ) : null,
+          git: shareBranch ? null : gitActions,
           repositories: show.repositories ? (
             <ThreadRepositorySections
               environmentId={props.environmentId}
@@ -339,7 +372,14 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         return (
           <>
             <div className="group/details-items">
-              <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
+              <ThreadDetailsBlocks
+                order={order}
+                blocks={blocks}
+                inlineActions={{
+                  ...(shareMachine ? { environment: "openIn" } : {}),
+                  ...(shareBranch ? { branch: "git" } : {}),
+                }}
+              />
 
               {/* Shown only when no section above has content, so an emptied card can be refilled. */}
               <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">

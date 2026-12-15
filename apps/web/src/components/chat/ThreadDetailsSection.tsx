@@ -1,4 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
+import * as Schema from "effect/Schema";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 
 import { cn } from "../../lib/utils";
 
@@ -17,15 +19,22 @@ export function ThreadDetailsSection({
   separated?: boolean;
   showHeading?: boolean;
 }) {
+  const bodyId = useId();
+  const [collapsed, setCollapsed] = useLocalStorage(
+    "thread-details:collapsed:" + headingId,
+    false,
+    Schema.Boolean,
+  );
   return (
     <section
       {...props}
+      data-details-heading={showHeading || undefined}
       aria-labelledby={showHeading ? headingId : undefined}
       aria-label={showHeading ? undefined : title}
-      // A row can still render nothing (a fresh draft quiets Git actions), so an empty section
-      // collapses, and a divider only follows a section that has content.
+      // A section with header actions can still be useful without any rows.
       className={cn(
-        "px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidden",
+        "px-2 pt-2 pb-2.5",
+        !actions && "has-[>div:last-child:empty]:hidden",
         separated && "border-border/65 [section:not(:has(>div:last-child:empty))~&]:border-t",
       )}
     >
@@ -37,13 +46,23 @@ export function ThreadDetailsSection({
       >
         <h3
           id={headingId}
-          className="min-w-0 truncate text-2xs font-medium text-muted-foreground select-none"
+          className="flex min-w-0 flex-1 text-[13px] font-medium text-muted-foreground select-none"
         >
-          {title}
+          <button
+            type="button"
+            className="h-7 w-full cursor-pointer truncate rounded-md text-start hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            aria-controls={bodyId}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            {title}
+          </button>
         </h3>
         {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
       </div>
-      {children}
+      <div id={bodyId} data-details-body hidden={showHeading && collapsed} className="empty:hidden">
+        {children}
+      </div>
     </section>
   );
 }

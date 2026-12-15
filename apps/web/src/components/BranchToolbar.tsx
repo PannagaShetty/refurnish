@@ -139,7 +139,7 @@ interface BranchToolbarProps {
   envLocked: boolean;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
-  /** Shown at the end of the composer strip, such as the new thread's permissions. */
+  /** Actions for this panel row, or the controls at the end of the composer strip. */
   trailing?: ReactNode;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
@@ -848,19 +848,25 @@ export const BranchToolbar = memo(function BranchToolbar({
       (panelSection === "all" || panelSection === "workspace");
     const showBranchRow = panelSection === "all" || panelSection === "branch";
     // Thread details hides a block only when it is `:empty`, so skip the wrapper too.
-    if (!showMachineRow && !showWorkspaceRow && !showBranchRow) return null;
+    if (!showMachineRow && !showWorkspaceRow && !showBranchRow) return trailing ?? null;
     return (
       <div className="flex w-full flex-col" data-thread-panel-run-context>
         {showMachineRow ? (
-          <RunContextSelector
-            {...runContextProps}
-            mode="machine"
-            badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
-          />
+          <div className="flex min-w-0 items-center">
+            <div className="min-w-0 flex-1">
+              <RunContextSelector
+                {...runContextProps}
+                mode="machine"
+                badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
+              />
+            </div>
+            {panelSection === "machine" ? trailing : null}
+          </div>
         ) : null}
         {showWorkspaceRow ? <RunContextSelector {...runContextProps} mode="workspace" /> : null}
         {showBranchRow ? (
           <BranchToolbarBranchSelector
+            panelActions={trailing}
             displayMode="panel"
             forceNewWorktree={forceNewWorktree}
             className="w-full"

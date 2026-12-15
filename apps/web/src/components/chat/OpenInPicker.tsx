@@ -79,6 +79,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   openInCwd,
   openInCwdIsFile = false,
   presentation = "toolbar",
+  inlineActions = false,
   compact = false,
   enableShortcut = true,
   displayMode = "toolbar",
@@ -90,6 +91,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   openInCwd: string | null;
   openInCwdIsFile?: boolean;
   presentation?: "toolbar" | "menu";
+  inlineActions?: boolean;
   compact?: boolean;
   enableShortcut?: boolean;
   displayMode?: "toolbar" | "panel";
@@ -307,6 +309,7 @@ export const OpenInPicker = memo(function OpenInPicker({
 
   return (
     <ActionGroup
+      data-panel-inline-actions={inlineActions || undefined}
       aria-label={gt`Open in editor`}
       role="group"
       {...(isPanel
@@ -350,7 +353,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         <MenuPopup
           align="end"
           {...(isPanel ? { anchor: panelAnchorRef } : {})}
-          className={isPanel ? "w-(--anchor-width)" : undefined}
+          className={isPanel && !inlineActions ? "w-(--anchor-width)" : undefined}
         >
           {editorItems}
         </MenuPopup>

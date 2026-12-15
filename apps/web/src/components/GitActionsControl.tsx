@@ -34,6 +34,7 @@ import { flushSync } from "react-dom";
 import {
   CheckIcon,
   ChevronDownIcon,
+  EllipsisIcon,
   CloudDownloadIcon,
   CloudUploadIcon,
   FileDiffIcon,
@@ -157,6 +158,7 @@ export interface GitActionsBranchFollower {
 }
 
 interface GitActionsViewProps {
+  besideBranch?: boolean;
   compact?: boolean;
   showActions?: boolean;
   showChanges?: boolean;
@@ -1007,6 +1009,7 @@ function CheckoutGitActionsControl({
   branchFollower,
   quietUntilWork = false,
   changesBaseRef = null,
+  besideBranch = false,
   compact = false,
   showActions = true,
   showChanges = true,
@@ -1610,7 +1613,8 @@ function CheckoutGitActionsControl({
   );
 
   if (!gitCwd) return null;
-
+  const inline = besideBranch && !gitActionProgress && !visibleInlineSuccess;
+  const ActionsIcon = inline ? EllipsisIcon : ChevronDownIcon;
   return (
     <>
       {!showActions ? null : !isRepo ? (
@@ -1632,10 +1636,12 @@ function CheckoutGitActionsControl({
           role="group"
           aria-label={target ? gt`Git actions for ${{ name: target.name }}` : gt`Git actions`}
           ref={panelAnchorRef}
+          data-panel-inline-actions={inline || undefined}
           onPointerEnter={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           onFocus={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           className={cn(
             "shrink-0",
+            besideBranch && !inline && "col-span-full",
             THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
             gitActionProgress && "bg-black/[0.035] dark:bg-white/[0.055]",
           )}
@@ -1750,12 +1756,15 @@ function CheckoutGitActionsControl({
                     </>
                   }
                 >
-                  <ChevronDownIcon
-                    aria-hidden="true"
-                    className={THREAD_DETAILS_PANEL_CHEVRON_CLASS}
-                  />
+                  <ActionsIcon aria-hidden="true" className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
                 </SharedTooltipTrigger>
-                <MenuPopup align="end" anchor={panelAnchorRef} className="w-(--anchor-width)">
+                <MenuPopup
+                  align="end"
+                  anchor={panelAnchorRef}
+                  className={
+                    inline ? "w-[min(17rem,var(--available-width))]" : "w-(--anchor-width)"
+                  }
+                >
                   {gitItems}
                 </MenuPopup>
               </Menu>
@@ -1773,6 +1782,7 @@ function CheckoutGitActionsControl({
                 variant="ghost"
                 size="sm"
                 part="row"
+                className={besideBranch ? "col-span-full" : undefined}
                 disabled={!onOpenChanges}
                 onClick={onOpenChanges}
               />
