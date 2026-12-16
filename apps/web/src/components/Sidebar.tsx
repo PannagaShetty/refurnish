@@ -312,6 +312,7 @@ import {
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
 import { SidebarUsageLimitWarning } from "./sidebar/SidebarUsageLimitWarning";
+import { trackUnreadExpiryActivity, useUnreadExpiredBefore } from "./sidebar/unreadExpiry";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -578,26 +579,58 @@ function useSidebarThreads(input: {
     readonly lift: SidebarLift;
     readonly at: number;
   }> = [];
+  const unreadExpiredBefore = useUnreadExpiredBefore();
+  const freshLift = (thread: EnvironmentThreadShell) =>
+    folderGroups !== null
+      ? null
+      : resolveSidebarLift(thread, {
+          lastVisitedAt: resolveThreadLastVisitedAt(
+            thread.lastVisitedAt,
+            localVisits[threadShellKey(thread)],
+          ),
+          now: partition.snoozeNow,
+          childAskedAt:
+            thread.pendingSubagentRequest == null ? undefined : newestChildAskAt(thread),
+          unreadExpiredBefore,
+        });
+  // The open thread keeps the place it had when it was opened, even when answering it, reading
+  // it, settling it elsewhere or a snooze would move it. It takes its new place once left.
+  const routeThread =
+    shelfRouteThreadKey === null
+      ? undefined
+      : threads.find((thread) => threadShellKey(thread) === shelfRouteThreadKey);
+  const [routeHold, setRouteHold] = useState<{
+    readonly key: string;
+    readonly lift: ReturnType<typeof resolveSidebarLift>;
+  } | null>(null);
+  const hold =
+    routeThread === undefined || shelfRouteThreadKey === null
+      ? null
+      : routeHold?.key === shelfRouteThreadKey
+        ? routeHold
+        : { key: shelfRouteThreadKey, lift: freshLift(routeThread) };
+  if (hold !== routeHold && (hold !== null || routeHold !== null)) setRouteHold(hold);
   const liftOf = (thread: EnvironmentThreadShell) => {
-    if (folderGroups !== null) return null;
-    const lift = resolveSidebarLift(thread, {
-      lastVisitedAt: resolveThreadLastVisitedAt(
-        thread.lastVisitedAt,
-        localVisits[threadShellKey(thread)],
-      ),
-      now: partition.snoozeNow,
-      childAskedAt: thread.pendingSubagentRequest == null ? undefined : newestChildAskAt(thread),
-    });
+    const lift = threadShellKey(thread) === hold?.key ? hold.lift : freshLift(thread);
     if (lift === null) return null;
     lifted.push({ thread, ...lift });
     return lift;
   };
+  // A thread parked while open stays in the list at its held place, not under a shelf.
+  const parkedRoute =
+    hold !== null &&
+    routeThread !== undefined &&
+    listsOwnSidebarRow(routeThread) &&
+    (snoozedThreads.includes(routeThread) || settledThreads.includes(routeThread))
+      ? routeThread
+      : null;
   const pinnedThreads = partition.pinnedThreads.filter(
     (thread) => listsOwnSidebarRow(thread) && liftOf(thread) === null,
   );
-  const unlifted = partition.activeThreads.filter(
-    (thread) => listsOwnSidebarRow(thread) && liftOf(thread) === null,
-  );
+  const unlifted = [
+    ...partition.activeThreads,
+    ...(parkedRoute === null ? [] : [parkedRoute]),
+  ].filter((thread) => listsOwnSidebarRow(thread) && liftOf(thread) === null);
   // The rest list newest first by when they were made, so their order never changes on its own.
   const activeThreads = folderGroups === null ? sortSidebarRowsByCreation(unlifted) : unlifted;
   const needsThreads = lifted
@@ -637,10 +670,19 @@ function useSidebarThreads(input: {
   const {
     settledCount,
     hiddenSettledCount,
-    renderedSettledThreads,
-    visibleSnoozedThreads,
+    renderedSettledThreads: shelfSettledThreads,
+    visibleSnoozedThreads: shelfSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
+  // A parked open thread already lists at its held place.
+  const renderedSettledThreads =
+    parkedRoute === null
+      ? shelfSettledThreads
+      : shelfSettledThreads.filter((thread) => thread !== parkedRoute);
+  const visibleSnoozedThreads =
+    parkedRoute === null
+      ? shelfSnoozedThreads
+      : shelfSnoozedThreads.filter((thread) => thread !== parkedRoute);
   const projectFolders =
     folderGroups === null
       ? null
@@ -1057,6 +1099,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectIconFallbacksByKey,
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for use of the app so unread results stop lifting after a six hour gap
+  useEffect(() => trackUnreadExpiryActivity(window), []);
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const composerRef = useComposerHandleContext();
@@ -4012,10 +4056,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               ? `shelf:${section}`
                               : undefined)
                           }
+                          // A parked open thread lists in place but keeps its own action.
                           variantAction={
-                            section === "snoozed"
+                            (sectionByThreadKey.get(threadKey) ?? section) === "snoozed"
                               ? "unsnooze"
-                              : section === "settled"
+                              : (sectionByThreadKey.get(threadKey) ?? section) === "settled"
                                 ? "unsettle"
                                 : "settle"
                           }

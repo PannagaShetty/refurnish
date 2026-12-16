@@ -165,6 +165,7 @@ import {
 } from "./sidebarRowLayout";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { firstTextLine, useThreadAsk } from "./useThreadAsk";
+import { isListedUnread, useUnreadExpiredBefore } from "./unreadExpiry";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -1209,6 +1210,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isSelected,
   });
   const isWokeStatus = topStatus?.icon === "woke";
+  // After a six hour gap a result stops counting as unread in the list; the thread keeps its mark.
+  const unreadExpiredBefore = useUnreadExpiredBefore();
+  const listedUnread =
+    (isUnread || isWoke) &&
+    isListedUnread(
+      isWoke ? props.wokeAt : (thread.latestRun?.completedAt ?? null),
+      unreadExpiredBefore,
+    );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1444,7 +1453,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync
+      ? gt`Pending`
+      : !listedUnread && (topStatus?.icon === "done" || topStatus?.icon === "woke")
+        ? null
+        : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -2044,7 +2057,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? "failed"
         : INBOX_ATTENTION_STATUSES.has(status) || planReady
           ? "needs"
-          : (isUnread && status === "ready") || isWoke
+          : listedUnread && (status === "ready" || isWoke)
             ? "unread"
             : "quiet";
     const inboxTitle = isRenaming ? (

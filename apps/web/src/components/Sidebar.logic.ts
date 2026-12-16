@@ -117,6 +117,8 @@ export function resolveSidebarLift(
     readonly now: string;
     /** When the newest subagent ask under the thread was made, if one waits. */
     readonly childAskedAt?: number | undefined;
+    /** Results from before this epoch ms no longer lift; see unreadExpiry. */
+    readonly unreadExpiredBefore?: number | undefined;
   },
 ): { readonly lift: SidebarLift; readonly at: number } | null {
   const visited = { ...thread, lastVisitedAt: input.lastVisitedAt };
@@ -149,9 +151,14 @@ export function resolveSidebarLift(
     wokeAt !== null &&
     thread.settledOverride !== "settled" &&
     (input.lastVisitedAt === undefined || Date.parse(input.lastVisitedAt) < Date.parse(wokeAt));
-  if (woke) return { lift: "unread", at: Date.parse(wokeAt) };
+  const expiredBefore = input.unreadExpiredBefore ?? Number.NEGATIVE_INFINITY;
+  if (woke) {
+    const at = Date.parse(wokeAt);
+    return Number.isNaN(at) || at > expiredBefore ? { lift: "unread", at: at || 0 } : null;
+  }
   if (status === "ready" && hasUnseenCompletion(visited)) {
-    return { lift: "unread", at: Date.parse(thread.latestRun?.completedAt ?? "") || 0 };
+    const at = Date.parse(thread.latestRun?.completedAt ?? "");
+    return Number.isNaN(at) || at > expiredBefore ? { lift: "unread", at: at || 0 } : null;
   }
   return null;
 }
