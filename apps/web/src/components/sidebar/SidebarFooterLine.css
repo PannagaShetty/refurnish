@@ -30,9 +30,10 @@
 [data-sidebar-footer-words] {
   display: flex;
   align-items: center;
-  gap: 8px;
+  /* Four words share 239px at the default width, so the gaps stay small. */
+  gap: 2px;
   height: 32px;
-  padding-inline-start: 6px;
+  padding-inline-start: 7px;
   overflow: hidden;
   transition: opacity 200ms ease-out;
 }
@@ -42,7 +43,7 @@
   flex: none;
   align-items: center;
   height: 24px;
-  padding-inline: 4px;
+  padding-inline: 3px;
   border-radius: 6px;
   /* Matches CollapsibleSectionHeader's muted tone: text-xs, medium. */
   font-size: 0.75rem;
@@ -70,11 +71,11 @@
   border-radius: 999px;
   background-color: var(--warning);
 }
-/* At the narrowest sidebar the words close up a little so all three still fit beside a
+/* At the narrowest sidebar the words close up a little so they still fit beside a
    warning button. */
 @container (max-width: 14.5rem) {
   [data-sidebar-footer-words] {
-    gap: 4px;
+    gap: 0;
   }
 }
 
@@ -154,5 +155,19 @@
 @media (prefers-reduced-motion: reduce) {
   [data-sidebar-footer-word] {
     transition: none;
+  }
+}
+
+/* Pull requests has a short form for a narrow sidebar, where the long one would push Settings
+   off the line. Screen readers get the full label from the link's aria-label. */
+[data-sidebar-footer-short] {
+  display: none;
+}
+@container (max-width: 15rem) {
+  [data-sidebar-footer-long] {
+    display: none;
+  }
+  [data-sidebar-footer-short] {
+    display: inline;
   }
 }

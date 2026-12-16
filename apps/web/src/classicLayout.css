@@ -870,3 +870,10 @@
 :has(> [data-settings-pane]) [inert] [data-workspace-titlebar-controls] {
   visibility: hidden;
 }
+
+/* Settings and Usage take focus as whole panes so their keys work; a ring around the entire
+   main area says nothing, so the pane itself draws none. Controls inside keep theirs. */
+:is([data-settings-pane], [data-usage-pane]):is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}

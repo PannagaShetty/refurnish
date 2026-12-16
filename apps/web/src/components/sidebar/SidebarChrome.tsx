@@ -169,9 +169,13 @@ const SidebarFooterWords = memo(function SidebarFooterWords() {
           search={readPullRequestListPreferences()}
           data-sidebar-footer-word=""
           aria-current={pathname === "/pull-requests" ? "page" : undefined}
+          aria-label={gt`Pull requests`}
           onClick={closeMobileSidebar}
         >
-          {gt`Pull requests`}
+          <span data-sidebar-footer-long="">{gt`Pull requests`}</span>
+          <span data-sidebar-footer-short="" aria-hidden>
+            {gt({ context: "short sidebar link to the pull requests list" })`PRs`}
+          </span>
         </Link>
       )}
       {!hiddenEntries.includes("issues") && (
