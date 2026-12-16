@@ -45,7 +45,7 @@ export function SnapShotAccessibilityData({
   return (
     <pre
       className={cn(
-        "overflow-auto whitespace-pre-wrap break-words font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        "overflow-auto whitespace-pre-wrap break-words font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/45",
         className,
       )}
       tabIndex={0}
@@ -117,7 +117,7 @@ export function SnapShotCopyButton({
         }
       >
         {copied ? (
-          <CheckIcon className="size-3 text-primary" aria-hidden="true" />
+          <CheckIcon className="size-3 text-foreground" aria-hidden="true" />
         ) : (
           <CopyIcon className="size-3" aria-hidden="true" />
         )}

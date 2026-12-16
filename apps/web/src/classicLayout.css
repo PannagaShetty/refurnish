@@ -9,6 +9,16 @@
     var(--contrast-foreground)
   );
 }
+/* Focus inside the composer is neutral like the activity pill; the accent reads as a primary
+   action. Utilities read --contrast-ring, so it is recomputed from this ring. */
+[data-slot="composer-shell"] {
+  --ring: color-mix(in srgb, var(--foreground) 45%, transparent);
+  --contrast-ring: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--ring) var(--appearance-contrast-base), var(--background)),
+    var(--appearance-contrast-target) var(--appearance-contrast-border-boost)
+  );
+}
 /* Composer tray, based on redesign/all. Keep the native mobile and voice layouts. */
 [data-slot="composer-shell"]:has(
     [data-chat-composer-mobile-collapsed="false"] [data-chat-composer-footer]
@@ -178,6 +188,11 @@
         width: 14px;
         height: 14px;
       }
+    }
+    /* The one main action is a full 32px circle, like the activity pill's submit. */
+    & > span > button[data-composer-send] {
+      border-radius: 999px !important;
+      border-width: 0 !important;
     }
   }
   [data-chat-composer-controls="footer"] {
@@ -450,7 +465,7 @@
       max-height: 17px;
     }
     &:has(audio:not(:paused)) > span {
-      color: var(--message-action);
+      color: var(--foreground);
     }
   }
   @container composer-surface (max-width:550px) {

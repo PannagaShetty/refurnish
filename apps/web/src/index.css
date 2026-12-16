@@ -2843,13 +2843,13 @@ code {
   position: relative;
 }
 
+/* Neutral like the rest of the composer; the system highlight is blue on macOS. */
 .composer-tiptap.ProseMirror-focused .composer-chip-range-selected::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 6px;
-  background: Highlight;
-  opacity: 0.3;
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
   pointer-events: none;
 }
 
