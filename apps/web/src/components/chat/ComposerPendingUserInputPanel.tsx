@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { type PendingUserInput } from "../../session-logic";
@@ -138,6 +139,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const autoAdvanceTimerRef = useRef<number | null>(null);
   const answerFieldRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
   const advance = useStableCallback(onAdvance);
   const [optimisticSingleSelect, setOptimisticSingleSelect] = useState<{
     questionId: string;
@@ -179,6 +181,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     return clearAutoAdvance;
   }, [activeQuestion?.id, disabled]);
 
+  // The panel's own window: a thread pop-out has its own keys and focus.
+  const ownerDocument = useOwnerWindow().document;
+
   const handleOptionSelection = (questionId: string, optionValue: string) => {
     if (responseDisabled) return;
     if (activeQuestion?.multiSelect) {
@@ -192,7 +197,15 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     }
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
-      advance();
+      const hadFocus = optionsRef.current?.contains(ownerDocument.activeElement) ?? false;
+      flushSync(advance);
+      // The next question's options replace the focused one, so focus would fall to <body>.
+      const options = optionsRef.current;
+      if (!hadFocus || !options || options.contains(ownerDocument.activeElement)) return;
+      (
+        options.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+        options.querySelector<HTMLElement>("button")
+      )?.focus();
     }, 200);
   };
 
@@ -202,8 +215,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
-  // The panel's own window: a thread pop-out has its own keys and focus.
-  const ownerDocument = useOwnerWindow().document;
   const answerBoxFocused = useSyncExternalStore(
     (onChange) => subscribeToDocumentFocus(ownerDocument, onChange),
     () => isComposerEditorElement(ownerDocument.activeElement),
@@ -392,6 +403,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           </div>
           <CollapsiblePanel animate={pillCollapsed === undefined}>
             <div
+              ref={optionsRef}
+              role="group"
+              aria-label={activeQuestion.question}
               data-activity={compactOptions ? "choices" : undefined}
               className={compactOptions ? undefined : "grid grid-cols-1 gap-0.5 pb-1 empty:hidden"}
             >
