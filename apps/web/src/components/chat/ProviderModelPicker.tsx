@@ -499,10 +499,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         align={props.popupAlign ?? "start"}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
-        {...(docked
+        {...(docked || props.isComposerOwned
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
           : {})}
-        className="before:hidden"
+        className={cn("before:hidden",props.isComposerOwned && "[&_[data-model-picker-content]]:max-w-70")}
         padding="none"
         touchBackdrop
       >

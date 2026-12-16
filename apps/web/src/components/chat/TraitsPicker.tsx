@@ -403,8 +403,14 @@ export function isReasoningMenuOption(descriptor: ProviderOptionDescriptor) {
   );
 }
 
+/** Never spend space on a fixed provider default, e.g. a single Standard tier. */
+export function isComposerModelOption(descriptor: ProviderOptionDescriptor) {
+  return isReasoningMenuOption(descriptor) || descriptor.type === "boolean" ||
+    (descriptor.type === "select" && selectableProviderOptionChoices(descriptor).length > 1);
+}
+
 export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
-  props: TraitsSelectionInput & { reasoningOnly?: boolean },
+  props: TraitsSelectionInput & { composer?: boolean },
 ) {
   const traits = useTraitsSelection(props);
   const resolve = useMessages();
@@ -418,21 +424,21 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
     modelIsUnavailable,
   } = traits;
 
-  if (!hasAnyControls) {
+  if (!hasAnyControls && !(props.composer && descriptors.some(isComposerModelOption))) {
     return null;
   }
 
-  const selectDescriptors = props.reasoningOnly
-    ? allSelects.filter(isReasoningMenuOption)
+  const selectDescriptors = props.composer
+    ? allSelects.filter(isComposerModelOption)
     : allSelects;
-  const booleanDescriptors = props.reasoningOnly
-    ? allToggles.filter(isReasoningMenuOption)
+  const booleanDescriptors = props.composer
+    ? allToggles.filter(isComposerModelOption)
     : allToggles;
 
   if (modelIsUnavailable) {
     return (
       <>
-        {(props.reasoningOnly ? descriptors.filter(isReasoningMenuOption) : descriptors).map(
+        {descriptors.map(
           (descriptor, index) => {
             const value = traits.currentLabel(descriptor);
             if (!value) return null;
@@ -482,7 +488,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
                     <span className="flex min-w-0 items-center gap-1">
                       <span className="min-w-0 truncate">{option.label}</span>
                       {option.isDefault ? <DefaultBadge /> : null}
-                      {props.reasoningOnly ? <MenuRadioItemIndicator className="ms-auto" /> : null}
+                      {props.composer ? <MenuRadioItemIndicator className="ms-auto" /> : null}
                     </span>
                     {option.description ? (
                       <span className="max-w-56 text-pretty text-muted-foreground/80 text-xs">
@@ -517,7 +523,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
                         <T context="toggle state">Off</T>
                       )}
                     </span>
-                    {props.reasoningOnly ? <MenuRadioItemIndicator /> : null}
+                    {props.composer ? <MenuRadioItemIndicator /> : null}
                   </span>
                 </MenuRadioItem>
               ))}

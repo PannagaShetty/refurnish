@@ -40,6 +40,7 @@ import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
 import {
   getTraitsSectionVisibility,
+  isComposerModelOption,
   isReasoningMenuOption,
   TraitsMenuContent,
   type TraitsSelectionInput,
@@ -110,7 +111,11 @@ export function describeComposerEffort(
     columnControls(visibility.selectDescriptors, visibility.booleanDescriptors).effort
       ?.descriptor ?? null;
   const descriptors = visibility.descriptors.filter(isReasoningMenuOption);
-  if (descriptors.length === 0) return { suffix: null, detail: null };
+  if (descriptors.length === 0) {
+    if (!visibility.modelIsUnavailable && !visibility.descriptors.some(isComposerModelOption)) return { suffix: null, detail: null };
+    const detail = resolve(msg({ context: "heading for model options" })`Options`);
+    return { detail, suffix: <span data-composer-control-label>{detail}</span> };
+  }
   const display = buildTraitsTriggerDisplay(
     {
       descriptors,
@@ -175,16 +180,7 @@ export function describeComposerEffort(
   };
 }
 
-/** Model-specific options stay beside the fixed-width model list. */
-export function hasComposerModelOptions(input: TraitsSelectionInput | null) {
-  if (!input) return false;
-  const visibility = getTraitsSectionVisibility(input);
-  return (
-    columnControls(visibility.selectDescriptors, visibility.booleanDescriptors).others.length > 0
-  );
-}
-
-/** A separate reasoning menu, with Fast mode below the levels. */
+/** Model-specific choices share the reasoning and speed menu. */
 export function ComposerReasoningPicker(props: {
   traits: TraitsSelectionInput;
   effortDisplay: EffortDisplay;
@@ -234,7 +230,7 @@ export function ComposerReasoningPicker(props: {
         {display.suffix}
       </SharedTooltipTrigger>
       <MenuPopup side="top" align="end" className="w-60" {...menuProps}>
-        <TraitsMenuContent {...props.traits} reasoningOnly />
+        <TraitsMenuContent {...props.traits} composer />
       </MenuPopup>
     </Menu>
   );
