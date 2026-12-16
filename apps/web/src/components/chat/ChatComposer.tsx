@@ -263,6 +263,7 @@ import {
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerActivityPill, type ComposerActivity } from "./ComposerActivityPill";
+import type { ComposerLimitNotice } from "./UsageLimitRecoveryBanner";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
 import { getComposerPromptInjectionState, getComposerReasoningStep } from "./composerProviderState";
@@ -501,6 +502,8 @@ export interface ChatComposerProps {
   isPreparingWorktree: boolean;
   canSteer: boolean;
   bannerItems: readonly ComposerBannerStackItem[];
+  /** A run stopped by a usage limit, shown by the activity pill instead of the status line. */
+  limitNotice?: ComposerLimitNotice | null;
   activity?: ComposerActivity;
   resumeCompactionTokens: number | null;
   keepFullHistory: boolean;
@@ -2717,6 +2720,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           : null
       }
       voice={voice}
+      limit={props.limitNotice ?? null}
       card={props.threadRequest ? { environmentId, request: props.threadRequest } : null}
       childQuestion={childPillQuestion}
       parked={composerSuggestionsVisible}
@@ -5343,6 +5347,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </div>
       </div>
       <ComposerStatusLine items={composerStatusItems} />
+      {props.limitNotice ? (
+        // The activity pill shows the limit; this speaks it once, whatever the pill shows then.
+        <div key={props.limitNotice.id} role="alert" className="sr-only">
+          {props.limitNotice.title}. {props.limitNotice.description}
+        </div>
+      ) : null}
     </form>
   );
   // Outside the form: React events bubble through portals into the composer's form handlers.

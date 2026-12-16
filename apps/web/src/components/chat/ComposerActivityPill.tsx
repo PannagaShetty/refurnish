@@ -50,6 +50,7 @@ import {
 } from "./ComposerThreadRequest";
 import { toSubagentElapsedInput } from "./threadSubagentsPanel.logic";
 import { stepLabel } from "./turnDetailAnnouncement";
+import type { ComposerLimitNotice } from "./UsageLimitRecoveryBanner";
 import { ActivitySpinner, measurePill } from "./ComposerActivityPillParts";
 import "./ComposerActivityPill.css";
 
@@ -161,6 +162,7 @@ export function ComposerActivityPill({
   question: ownQuestion,
   childQuestion = null,
   card = null,
+  limit: limitInput = null,
   voice: voiceInput,
   parked = false,
 }: {
@@ -171,6 +173,11 @@ export function ComposerActivityPill({
   childQuestion?: ComposerChildQuestion | null;
   /** A request this viewer can answer here; the timeline leaves it to the pill. */
   card?: ComponentProps<typeof ComposerThreadRequestView> | null;
+  /**
+   * A run stopped by a usage limit. It takes the pill after the thread's own request and a voice
+   * step, ahead of a child's question and the thread's working state.
+   */
+  limit?: ComposerLimitNotice | null;
   /**
    * Dictation into this composer. From Starting until its last note clears it holds the pill's
    * face, then the thread's own state returns. Its steps follow each other within seconds, so
@@ -183,8 +190,10 @@ export function ComposerActivityPill({
   const gt = useGT();
   const m = useMessages();
   const voice = parked ? null : voiceInput;
-  // The thread's own request always wins the pill over a child's.
-  const asker = !ownQuestion && !approvalRequest && !card ? childQuestion : null;
+  // The thread's own request always wins the pill, then a usage limit, then a child's question.
+  const ownRequest = !!ownQuestion || !!approvalRequest || !!card;
+  const limit = ownRequest ? null : limitInput;
+  const asker = !ownRequest && !limit ? childQuestion : null;
   const questionRequest = ownQuestion ?? asker?.panel ?? null;
   // One request shows at a time. A question or approval keeps its place when a card arrives;
   // focusing the card keeps it in front. The other stays one click away.
@@ -222,7 +231,8 @@ export function ComposerActivityPill({
             row.subagent.runId === runId),
       )
     : [];
-  const attention = activity?.attention ?? null;
+  // The limit stands in for the thread's attention, which only returns once the limit clears.
+  const attention = limit ? null : (activity?.attention ?? null);
   const work = activity?.work ?? null;
   const status = attention ?? work;
   const runningAgents = agents.filter((row) => row.active).length;
@@ -240,6 +250,7 @@ export function ComposerActivityPill({
     questionId ??
     cardShown?.request.key ??
     approval?.approval.requestId ??
+    limit?.id ??
     attention?.id ??
     runId ??
     "active";
@@ -292,6 +303,7 @@ export function ComposerActivityPill({
       ? (task ?? (current ? null : activity.startup))
       : null;
   const detail =
+    !!limit ||
     !!approval ||
     !!cardShown ||
     !!step ||
@@ -334,24 +346,26 @@ export function ComposerActivityPill({
     runningAgents > 0 && !current ? waitingOnSubagentsLabel(runningAgents, m) : gt`Working`;
   const fileLabel =
     totals?.count === 1 ? gt`1 file changed` : gt`${{ count: totals?.count ?? 0 }} files changed`;
-  const label = cardShown
-    ? composerThreadRequestLabel(cardShown.request, m)
-    : question
-      ? asker
-        ? gt`Question from ${{ title: asker.title }}`
-        : gt`Question waiting`
-      : done
-        ? totals
-          ? fileLabel
-          : agents.length === 1
-            ? gt`1 agent`
-            : gt`${{ count: agents.length }} agents`
-        : ((approval ? m(approvalTitle(approval.approval)) : null) ??
-          attention?.title ??
-          (background ? null : work?.title) ??
-          (activity?.compacting ? task : null) ??
-          (backgroundOnly ? background.summary : fallback));
-  const summary = !!question || !!cardShown || working || done;
+  const label = limit
+    ? limit.title
+    : cardShown
+      ? composerThreadRequestLabel(cardShown.request, m)
+      : question
+        ? asker
+          ? gt`Question from ${{ title: asker.title }}`
+          : gt`Question waiting`
+        : done
+          ? totals
+            ? fileLabel
+            : agents.length === 1
+              ? gt`1 agent`
+              : gt`${{ count: agents.length }} agents`
+          : ((approval ? m(approvalTitle(approval.approval)) : null) ??
+            attention?.title ??
+            (background ? null : work?.title) ??
+            (activity?.compacting ? task : null) ??
+            (backgroundOnly ? background.summary : fallback));
+  const summary = !!limit || !!question || !!cardShown || working || done;
   const prompt = question && request?.questions[question.questionIndex];
   const compactQuestion =
     prompt &&
@@ -373,7 +387,7 @@ export function ComposerActivityPill({
           data-activity="inner"
           style={{
             width: open
-              ? approval || attention || cardShown || (question && !compactQuestion)
+              ? limit || approval || attention || cardShown || (question && !compactQuestion)
                 ? "min(460px,100cqi)"
                 : background || command
                   ? "min(352px,100cqi)"
@@ -403,6 +417,14 @@ export function ComposerActivityPill({
           ) : approval && open ? (
             <div data-activity="question">
               <PendingApprovalCard {...approval} inPill />
+            </div>
+          ) : limit && open ? (
+            <div data-activity="details">
+              <div data-activity="limit">
+                <span data-activity="limit-title">{limit.title}</span>
+                <span data-activity="limit-description">{limit.description}</span>
+                {limit.more && <span data-activity="limit-more">{limit.more}</span>}
+              </div>
             </div>
           ) : open && !cardShown ? (
             <div data-activity="details">
@@ -549,6 +571,28 @@ export function ComposerActivityPill({
           <div data-activity="summary" data-paired={paired && !!scroll ? "" : undefined}>
             {voice ? (
               <ComposerVoiceStepFace step={voice} working={!!activity?.working} />
+            ) : limit ? (
+              <>
+                <button
+                  type="button"
+                  data-activity="main"
+                  aria-expanded={open}
+                  onClick={() => setToggle({ key, open: !open })}
+                >
+                  <span data-activity="limit-icon" aria-hidden>
+                    {limit.icon}
+                  </span>
+                  <span data-activity="limit-label">
+                    <span className="truncate">{limit.title}</span>
+                    <span className="truncate text-muted-foreground">{limit.description}</span>
+                  </span>
+                </button>
+                {limit.actions && (
+                  <span data-activity="controls" data-limit-actions="">
+                    {limit.actions}
+                  </span>
+                )}
+              </>
             ) : summary ? (
               <button
                 type="button"

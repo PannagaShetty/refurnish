@@ -248,8 +248,10 @@
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
   box-shadow: inset 0 0 0 1px var(--pill-field-ring);
 }
-/* A question's or request's main action, and its quiet way out. */
-[data-activity="question"] :is([data-activity="submit"], [data-activity="decline"]) {
+/* A question's or request's main action, and its quiet way out. A usage limit's resume and
+   snooze use the same pair in the pill's face. */
+:is([data-activity="question"], [data-limit-actions])
+  :is([data-activity="submit"], [data-activity="decline"]) {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -266,7 +268,8 @@
   font-weight: 500;
   white-space: nowrap;
 }
-[data-activity="question"] [data-activity="submit"] {
+[data-activity="question"] [data-activity="submit"],
+[data-limit-actions] [data-activity="submit"] {
   background: var(--foreground);
   color: var(--background);
 }
@@ -277,19 +280,79 @@
 [data-activity="question"] [data-activity="submit"]:focus-visible {
   outline-offset: 2px;
 }
-[data-activity="question"] [data-activity="decline"] {
+[data-activity="question"] [data-activity="decline"],
+[data-limit-actions] [data-activity="decline"] {
   background: transparent;
   color: var(--muted-foreground);
 }
-[data-activity="question"] [data-activity="decline"]:enabled:hover {
+[data-activity="question"] [data-activity="decline"]:enabled:hover,
+[data-limit-actions] [data-activity="decline"]:enabled:hover {
   background: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: var(--foreground);
 }
-[data-activity="question"] :is([data-activity="submit"], [data-activity="decline"]):enabled {
+:is([data-activity="question"], [data-limit-actions])
+  :is([data-activity="submit"], [data-activity="decline"]):enabled {
   cursor: pointer;
 }
-[data-activity="question"] :is([data-activity="submit"], [data-activity="decline"]):disabled {
+:is([data-activity="question"], [data-limit-actions])
+  :is([data-activity="submit"], [data-activity="decline"]):disabled {
   opacity: 0.4;
+}
+
+/* A usage limit in the pill's face: the label gives way before the actions do, the reset time
+   first. The actions sit 3px inside the pill like the scroll arrow. */
+[data-activity="limit-icon"] {
+  display: flex;
+  flex: none;
+  color: var(--warning);
+}
+[data-activity="limit-label"] {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  line-height: 16px;
+}
+[data-activity="limit-label"] > :first-child {
+  min-width: 4em;
+}
+[data-activity="limit-label"] > :last-child {
+  min-width: 0;
+  flex-shrink: 1000;
+  font-weight: 400;
+}
+[data-limit-actions] :is([data-activity="submit"], [data-activity="decline"]) {
+  height: 26px;
+  padding-inline: 10px;
+}
+[data-limit-actions] [data-activity="submit"]:focus-visible {
+  outline-offset: 1px;
+}
+[data-activity="anchor"] [data-activity="summary"]:not([data-paired]) > [data-limit-actions] {
+  padding-inline-end: 3px;
+}
+/* The opened limit: the full notice and any further action, such as ChatGPT's. */
+[data-activity="limit"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  white-space: normal;
+}
+[data-activity="limit-title"] {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--foreground) 95%, transparent);
+}
+[data-activity="limit-description"] {
+  color: var(--muted-foreground);
+  line-height: 16px;
+}
+[data-activity="limit-more"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-activity="main"],
