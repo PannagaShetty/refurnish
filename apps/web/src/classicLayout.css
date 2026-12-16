@@ -244,6 +244,10 @@
       --composer-inline-gutter: 68px;
       padding: 12px 0 44px !important;
       gap: 6px;
+      /* Repeated so this outranks the same rule in an older saved theme, which kept 9px here. */
+      &[data-chat-composer-body][data-chat-composer-body]:has([data-composer-attachments]) {
+        padding-bottom: 44px !important;
+      }
     }
     [data-composer-prompt] {
       order: 0 !important;
