@@ -35,6 +35,9 @@ import {
   groupSidebarThreadsByProject,
   threadGroupDestinations,
   withoutRemovedCheckout,
+  listsOwnSidebarRow,
+  resolveSidebarLift,
+  sortSidebarRowsByCreation,
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -1154,5 +1157,106 @@ describe("applySidebarThreadDrop", () => {
         (thread) => thread.id,
       ),
     ).toEqual(["b1", "a2"]);
+  });
+});
+
+describe("resolveSidebarLift", () => {
+  const now = "2026-03-01T12:00:00.000Z";
+  const finished = (completedAt: string) =>
+    makeThreadFixture({
+      runtime: null,
+      latestRun: {
+        runId: RunId.make("run-1"),
+        status: "completed",
+        requestedAt: "2026-03-01T09:00:00.000Z",
+        startedAt: "2026-03-01T09:00:00.000Z",
+        completedAt,
+        assistantMessageId: null,
+      },
+    });
+
+  it("lifts a thread waiting on an approval as needing the user", () => {
+    const thread = makeThreadFixture({ hasPendingApprovals: true });
+    expect(resolveSidebarLift(thread, { lastVisitedAt: undefined, now })?.lift).toBe("needs");
+  });
+
+  it("lifts a parent whose subagent waits on the user, ordered by the child's ask", () => {
+    const thread = makeThreadFixture({ pendingSubagentRequest: "approval" });
+    expect(
+      resolveSidebarLift(thread, { lastVisitedAt: undefined, now, childAskedAt: 1234 }),
+    ).toEqual({ lift: "needs", at: 1234 });
+  });
+
+  it("lifts an unread result until a six hour gap expires it", () => {
+    const thread = finished("2026-03-01T10:00:00.000Z");
+    const lastVisitedAt = "2026-03-01T09:30:00.000Z";
+    expect(resolveSidebarLift(thread, { lastVisitedAt, now })?.lift).toBe("unread");
+    expect(
+      resolveSidebarLift(thread, {
+        lastVisitedAt,
+        now,
+        unreadExpiredBefore: Date.parse("2026-03-01T11:00:00.000Z"),
+      }),
+    ).toBeNull();
+  });
+
+  it("leaves a working or read thread in its place", () => {
+    const working = makeThreadFixture({
+      runtime: {
+        status: "running",
+        activeRunId: RunId.make("run-2"),
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerName: "Codex",
+        lastError: null,
+        updatedAt: now,
+      },
+    });
+    expect(resolveSidebarLift(working, { lastVisitedAt: undefined, now })).toBeNull();
+    const read = finished("2026-03-01T10:00:00.000Z");
+    expect(resolveSidebarLift(read, { lastVisitedAt: "2026-03-01T10:30:00.000Z", now })).toBeNull();
+  });
+});
+
+describe("sortSidebarRowsByCreation", () => {
+  it("lists newest first and keeps a group together at its newest member", () => {
+    const group = { id: "group-1", name: "Group", icon: null } as unknown as NonNullable<
+      Thread["group"]
+    >;
+    const rows = [
+      makeThreadFixture({ id: ThreadId.make("old"), createdAt: "2026-01-01T00:00:00.000Z" }),
+      makeThreadFixture({
+        id: ThreadId.make("grouped-old"),
+        createdAt: "2026-01-02T00:00:00.000Z",
+        group,
+      }),
+      makeThreadFixture({ id: ThreadId.make("new"), createdAt: "2026-01-05T00:00:00.000Z" }),
+      makeThreadFixture({
+        id: ThreadId.make("grouped-new"),
+        createdAt: "2026-01-04T00:00:00.000Z",
+        group,
+      }),
+    ];
+    expect(sortSidebarRowsByCreation(rows).map((thread) => thread.id)).toEqual([
+      "new",
+      "grouped-old",
+      "grouped-new",
+      "old",
+    ]);
+  });
+});
+
+describe("listsOwnSidebarRow", () => {
+  const delegatedFrom = {
+    environmentId: EnvironmentId.make("environment-other"),
+    threadId: ThreadId.make("parent"),
+    title: "Parent",
+  };
+
+  it("gives a delegated task no row of its own unless it waits on the user", () => {
+    expect(listsOwnSidebarRow(makeThreadFixture())).toBe(true);
+    expect(listsOwnSidebarRow(makeThreadFixture({ delegatedFrom }))).toBe(false);
+    expect(
+      listsOwnSidebarRow(makeThreadFixture({ delegatedFrom, hasPendingUserInput: true })),
+    ).toBe(true);
   });
 });

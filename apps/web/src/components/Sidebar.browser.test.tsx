@@ -752,10 +752,9 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+    // Settled threads leave the list until the palette's "Show settled threads" opens them.
+    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
+    await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
@@ -816,10 +815,9 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+    // Settled threads leave the list until the palette's "Show settled threads" opens them.
+    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
+    await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
@@ -863,13 +861,14 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Inbox rows have no outer padding. Custom cards include the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [46, 46, 46, 46, 46] },
+    // A default row with nothing to ask or report is one line.
+    { name: "default", layout: {}, heights: [32, 32, 32, 32, 32] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [46, 46, 46, 46, 46],
+      heights: [32, 32, 32, 32, 32],
     },
     {
       name: "everything on one line",
@@ -1167,12 +1166,16 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    const working = screen.getByRole("button", { name: "Working 1" });
-    if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
+    // Rows keep their place while they work: there is no Working section to open.
+    expect(screen.container.querySelector('[data-sidebar-row="shelf:working"]')).toBeNull();
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
-    if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
+    // The default row leaves pull requests to the hover card and the layout setting.
+    if (
+      Object.keys(layout).length > 0 &&
+      !("hidden" in layout && layout.hidden.includes("pullRequest"))
+    ) {
       await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
     }
     for (const [index, state] of states.entries()) {
@@ -1221,9 +1224,9 @@ describe("sidebar thread card layout", () => {
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
       }
       if (state === "working" && inbox) {
-        const detail = card.lastElementChild!.lastElementChild!;
-        expect(detail.textContent).toContain(shortProject.title);
-        expect(detail.textContent).not.toContain("Working");
+        // One still line: a word where the time goes, no project line under it.
+        expect(card.textContent).toContain("working");
+        expect(card.textContent).not.toContain(shortProject.title);
       } else if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
         const timeLine =
@@ -1262,7 +1265,7 @@ describe("sidebar thread card layout", () => {
     }
   });
 
-  it("shows the running subagents badge on a Working thread with no pending background tasks", async () => {
+  it("leaves the running subagents badge off the default row and shows it where a custom layout places it", async () => {
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
@@ -1333,19 +1336,27 @@ describe("sidebar thread card layout", () => {
       routeThreadRef: null,
     });
 
-    await using screen = await render(
-      <SidebarProvider>
-        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
-          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-        </div>
-      </SidebarProvider>,
-    );
-
-    const workingToggle = screen.getByRole("button", { name: /^Working\s*2$/ });
-    if (workingToggle.element().getAttribute("aria-expanded") !== "true") {
-      await userEvent.click(workingToggle);
+    const renderSidebar = () =>
+      render(
+        <SidebarProvider>
+          <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+            <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          </div>
+        </SidebarProvider>,
+      );
+    {
+      await using defaultRows = await renderSidebar();
+      await expect.element(defaultRows.getByText(workingWithSubagents.title)).toBeVisible();
+      // The default row names no subagent count.
+      expect(
+        defaultRows.container.querySelector('[role="img"][aria-label*="subagent"]'),
+      ).toBeNull();
     }
-
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarRowLayout: { top: ["title", "time"], middle: [], bottom: ["subagents"] },
+    });
+    await using screen = await renderSidebar();
     await expect.element(screen.getByText(workingWithSubagents.title)).toBeVisible();
     await expect.element(screen.getByText(workingWithoutSubagents.title)).toBeVisible();
 
@@ -1360,6 +1371,81 @@ describe("sidebar thread card layout", () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4");
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
+  });
+});
+
+describe("sidebar order", () => {
+  it("lists needs, then unread, then pins, then the rest by creation, with no headings", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    const proj = project("order");
+    const visited = "2026-01-10T00:00:00.000Z";
+    const thread = (
+      id: string,
+      createdAt: string,
+      extra: Parameters<typeof makeThreadFixture>[0] = {},
+    ) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        projectId: proj.id,
+        id: ThreadId.make(id),
+        title: id,
+        createdAt,
+        lastVisitedAt: visited,
+        ...extra,
+      });
+    const threads = [
+      thread("old-idle", "2026-01-01T00:00:00.000Z"),
+      thread("new-idle", "2026-01-03T00:00:00.000Z"),
+      thread("pinned-idle", "2026-01-02T00:00:00.000Z", {
+        pinnedAt: "2026-01-02T00:00:00.000Z",
+        pinOrderKey: "a0",
+      }),
+      thread("asks-approval", "2026-01-01T00:00:00.000Z", { hasPendingApprovals: true }),
+      thread("unread-reply", "2026-01-01T00:00:00.000Z", {
+        runtime: null,
+        latestRun: {
+          runId: RunId.make("run-unread"),
+          status: "completed",
+          requestedAt: "2026-01-11T00:00:00.000Z",
+          startedAt: "2026-01-11T00:00:00.000Z",
+          completedAt: "2026-01-11T00:05:00.000Z",
+          assistantMessageId: null,
+        },
+      }),
+      thread("settled", "2026-01-04T00:00:00.000Z", {
+        settledOverride: "settled",
+        settledAt: "2026-01-04T00:00:00.000Z",
+      }),
+      thread("snoozed", "2026-01-04T00:00:00.000Z", {
+        snoozedAt: "2026-01-04T00:00:00.000Z",
+        snoozedUntil: "2099-01-01T00:00:00.000Z",
+      }),
+    ];
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          proj.environmentId,
+          { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("old-idle")).toBeVisible();
+    const order = [...screen.container.querySelectorAll<HTMLElement>("li[data-thread-item]")].map(
+      (row) => row.dataset.threadItem!.split(":").at(-1),
+    );
+    expect(order).toEqual(["asks-approval", "unread-reply", "pinned-idle", "new-idle", "old-idle"]);
+    expect(screen.container.querySelector("[data-sidebar-row^='shelf:']")).toBeNull();
   });
 });
 
