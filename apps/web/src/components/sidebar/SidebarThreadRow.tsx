@@ -2109,9 +2109,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             statusLabel: topStatus?.label ?? null,
             isUnread,
           });
-    // Keep a single useful line. Project and machine remain available in the hover card.
-    const project = props.project?.isScratch ? null : props.projectDisplayName?.trim();
-    const machine = props.hidesEnvironment ? null : props.environmentLabel?.trim();
+    // The default row names no project or machine; the hover card and the layout setting do.
     const childAsk =
       kind === "needs" && ask?.childTitle != null
         ? { child: ask.childTitle, text: ask.text ?? reason?.trim() ?? "" }
@@ -2123,28 +2121,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? null
         : childAsk
           ? `${childAsk.child} · ${childAsk.text}`
-          : ownAsk?.trim() || reason?.trim() || project || machine;
-    const trailingBadges =
-      kind !== "quiet" &&
-      (runningTerminalIds.length > 0 ||
-        subagentsBadge !== null ||
-        prBadge !== null ||
-        issueBadge !== null) ? (
-        <span
-          className={cn(
-            "flex min-w-0 items-center gap-1.5",
-            detail
-              ? "not-any-pointer-coarse:absolute not-any-pointer-coarse:pointer-events-none not-any-pointer-coarse:opacity-0 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
-              : "opacity-70 grayscale group-any-hover/sidebar-row:opacity-100 group-any-hover/sidebar-row:grayscale-0 focus-within:opacity-100 focus-within:grayscale-0",
-          )}
-        >
-          {runningTerminalIds.length > 0 ? terminalStatusIcon : null}
-          {subagentsBadge}
-          {prBadge}
-          {issueBadge}
-        </span>
-      ) : null;
-    const hasDetail = Boolean(detail || trailingBadges);
+          : ownAsk?.trim() || reason?.trim() || null;
+    // Terminal, subagent, pull request and issue badges are off the default row; a custom row
+    // layout brings them back.
+    const hasDetail = Boolean(detail);
     const height = hasDetail ? SIDEBAR_INBOX_ROW_HEIGHT_REM : 2;
     return (
       <li
@@ -2237,13 +2217,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {hasDetail ? (
                 <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
                   {childAsk ? (
-                    <span
-                      className={cn(
-                        "flex min-w-0 items-center gap-1",
-                        trailingBadges &&
-                          "not-any-pointer-coarse:group-any-hover/sidebar-row:opacity-0 not-any-pointer-coarse:has-[+_:focus-within]:opacity-0",
-                      )}
-                    >
+                    <span className="flex min-w-0 items-center gap-1">
                       {/* The child is named, but the ask keeps most of the line. */}
                       <span
                         className="max-w-1/2 shrink-0 truncate"
@@ -2257,18 +2231,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       </span>
                     </span>
                   ) : detail ? (
-                    <span
-                      className={cn(
-                        "min-w-0 truncate",
-                        trailingBadges &&
-                          "not-any-pointer-coarse:group-any-hover/sidebar-row:opacity-0 not-any-pointer-coarse:has-[+_:focus-within]:opacity-0",
-                      )}
-                      dir={textDirection(detail)}
-                    >
+                    <span className="min-w-0 truncate" dir={textDirection(detail)}>
                       {detail}
                     </span>
                   ) : null}
-                  {sortable?.isDragging ? null : trailingBadges}
                 </div>
               ) : null}
             </div>
