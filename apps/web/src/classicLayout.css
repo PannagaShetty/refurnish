@@ -864,3 +864,9 @@
     var(--appearance-contrast-target) var(--appearance-contrast-border-boost)
   );
 }
+
+/* The thread under the settings pane is inert, but its fixed titlebar toggles stack above the
+   pane and would draw over the pane's close control. Usage does the same for its own pane. */
+:has(> [data-settings-pane]) [inert] [data-workspace-titlebar-controls] {
+  visibility: hidden;
+}

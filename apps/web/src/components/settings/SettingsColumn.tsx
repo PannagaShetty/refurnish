@@ -12,7 +12,35 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ChevronRightIcon, CircleAlertIcon, SearchIcon, XIcon } from "~/classicIcons";
+import {
+  ArchiveIcon,
+  BotIcon,
+  CalendarClockIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  FileDiffIcon,
+  FlaskConicalIcon,
+  FolderTreeIcon,
+  GitBranchIcon,
+  GlobeIcon,
+  InfoIcon,
+  KeyboardIcon,
+  KeyRoundIcon,
+  MessageSquareTextIcon,
+  MessagesSquareIcon,
+  MicIcon,
+  PaletteIcon,
+  PanelsTopLeftIcon,
+  PlugIcon,
+  ScanIcon,
+  SearchIcon,
+  ServerIcon,
+  Settings2Icon,
+  ShieldCheckIcon,
+  SmartphoneIcon,
+  WrenchIcon,
+  XIcon,
+} from "~/classicIcons";
 
 import { cn } from "../../lib/utils";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
@@ -61,6 +89,41 @@ const T3ConnectSidebarAvatar = lazy(() =>
  * every result is changed with the page's own control. Other pages (providers, environments,
  * keybindings and the like) hold content that is not a row; their results open the page.
  */
+// One muted glyph per page, so the list can be scanned by shape as well as by name.
+const SETTINGS_PAGE_ICONS: Readonly<
+  Record<SettingsPath, ComponentType<{ "aria-hidden"?: boolean }>>
+> = {
+  "/settings/general": Settings2Icon,
+  "/settings/diagnostics": WrenchIcon,
+  "/settings/voice": MicIcon,
+  "/settings/appearance": PaletteIcon,
+  "/settings/chat": MessageSquareTextIcon,
+  "/settings/diffs": FileDiffIcon,
+  "/settings/projects": PanelsTopLeftIcon,
+  "/settings/keybindings": KeyboardIcon,
+  "/settings/snap-shot": ScanIcon,
+  "/settings/providers": BotIcon,
+  "/settings/tools": PlugIcon,
+  "/settings/threads": MessagesSquareIcon,
+  "/settings/browser": GlobeIcon,
+  "/settings/devices": SmartphoneIcon,
+  "/settings/scheduled-tasks": CalendarClockIcon,
+  "/settings/source-control": GitBranchIcon,
+  "/settings/worktrees": FolderTreeIcon,
+  "/settings/connections": ServerIcon,
+  "/settings/access": ShieldCheckIcon,
+  "/settings/secrets": KeyRoundIcon,
+  "/settings/maintenance": WrenchIcon,
+  "/settings/labs": FlaskConicalIcon,
+  "/settings/about": InfoIcon,
+  "/settings/archived": ArchiveIcon,
+};
+
+function SettingsPageIcon({ path }: { path: SettingsPath }) {
+  const Icon = SETTINGS_PAGE_ICONS[path];
+  return <Icon aria-hidden />;
+}
+
 const ROW_PAGES: Partial<Record<SettingsPath, ComponentType>> = {
   "/settings/general": lazy(() =>
     import("./SettingsPanels").then((module) => ({ default: module.GeneralSettingsPanel })),
@@ -259,6 +322,7 @@ function SettingsHome() {
               {group.paths.map((path) => (
                 <SettingsLinkRow
                   key={path}
+                  icon={<SettingsPageIcon path={path} />}
                   title={m(SETTINGS_NAV_LABELS[path])}
                   value={<SettingsPageSummary path={path} />}
                   onOpen={() => openPage({ to: path })}
