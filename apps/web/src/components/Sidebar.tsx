@@ -2260,7 +2260,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const handleThreadDragStart = (event: DragStartEvent) => {
     const activeKey = String(event.active.id);
     contextDragKeyRef.current = activeKey;
-    // A group moves within its section only, so its drag shows no section labels.
+    // A group moves within its section only.
     const draggedGroup = groupOutlines.has(activeKey);
     const activeSection =
       sectionByThreadKey.get(activeKey) ?? groupOutlines.get(activeKey)?.section;
@@ -2285,8 +2285,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     );
     if (list && header) {
       const listRect = list.getBoundingClientRect();
-      dragLabelOffsetRef.current =
-        header.getBoundingClientRect().top - listRect.top;
+      dragLabelOffsetRef.current = header.getBoundingClientRect().top - listRect.top;
     } else {
       dragLabelOffsetRef.current = 0;
     }
@@ -2337,10 +2336,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       targetGroup: outlines.get(activeKey)?.group.id ?? null,
       contextDrag: false,
       // Only the empty drop slots and a slim row growing into a card need extra room.
-      reach: Math.max(0,
+      reach: Math.max(
+        0,
         hints * (36 * scale + 1) +
-        cardGrowth -
-        (firstShelf ? Number.parseFloat(getComputedStyle(firstShelf).marginTop) : 0)),
+          cardGrowth -
+          (firstShelf ? Number.parseFloat(getComputedStyle(firstShelf).marginTop) : 0),
+      ),
       occurredAt: new Date().toISOString(),
       activationY:
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
@@ -3652,16 +3653,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     <SidebarFolderDrop>
       <SidebarContent
         ref={sidebarContentRef}
-        className={cn(
-          "min-h-full",
-          // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
-          dragState !== null &&
-            !isContextDrag &&
-            !groupOutlines.has(dragState.activeKey) &&
-            (dragState.activeSection === "pinned"
-              ? "min-h-[calc(100%+1.5rem)]"
-              : "min-h-[calc(100%+3rem)]"),
-        )}
+        className="min-h-full"
         fixedHeader={
           <div className="relative z-[1] flex w-full items-center pe-2">
             <SidebarChromeHeader isElectron={isElectron} />
@@ -3863,7 +3855,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   className={cn(
                     "relative flex flex-col gap-px",
                     sidebarListItems.length > 0 && "flex-1",
-                    (actionSweep !== null || (dragState !== null && !isContextDrag)) && "**:pointer-events-none",
+                    (actionSweep !== null || (dragState !== null && !isContextDrag)) &&
+                      "**:pointer-events-none",
                     // Projected rows (two hints) extend the scroll range; a range that
                     // shrinks as the target changes clamps scrollTop and flips the target under a still pointer.
                     // A group drag projects none.
@@ -4202,8 +4195,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="pinned-divider"
                               marker="pinned-divider"
                               divider={
-                                (needsThreads.length + workingThreads.length + pinnedThreads.length > 0) &&
-                                activeThreads.length > 0
+                                needsThreads.length + workingThreads.length + pinnedThreads.length >
+                                  0 && activeThreads.length > 0
                               }
                             />,
                           );

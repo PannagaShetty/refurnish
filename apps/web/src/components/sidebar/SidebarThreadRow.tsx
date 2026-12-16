@@ -2216,20 +2216,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           }
         >
           {/* A class height, as on cards, so unstyled contents cannot spill onto the next row. */}
-          {sortable?.isDragging ? (
-            <div
-              className="relative flex min-w-0 items-center gap-2 px-(--sidebar-row-content-inset)"
-              style={{ height: `${height}rem` }}
-            >
-              <span
-                dir={textDirection(thread.title)}
-                className="ms-4.5 min-w-0 flex-1 truncate text-inbox-title"
-              >
-                {thread.title}
-              </span>
-              {dragDestination}
-            </div>
-          ) : (
             <div
               className={cn(
                 "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset)",
@@ -2257,8 +2243,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     {pinIndicator}
                     {hostPressureIcon}
                   </div>
-                  {renderStatusSlot(inboxTime, "h-[1.125rem]")}
-                  {props.sweepAction !== null ? dragDestination : null}
+                  {sortable?.isDragging ? dragDestination : renderStatusSlot(inboxTime, "h-[1.125rem]")}
+                  {props.sweepAction !== null && !sortable?.isDragging ? dragDestination : null}
                 </div>
                 {hasDetail ? (
                   <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
@@ -2274,12 +2260,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         {detail}
                       </span>
                     ) : null}
-                    {trailingBadges}
+                    {sortable?.isDragging ? null : trailingBadges}
                   </div>
                 ) : null}
               </div>
             </div>
-          )}
         </ThreadHoverCardTrigger>
       </li>
     );

@@ -25,15 +25,14 @@ function offsetBy(y: number) {
 type Row = Exclude<SidebarListItem, { kind: "marker" }>;
 type Layout = Parameters<SortingStrategy>[0];
 const isShelfHeader = (item: SidebarListItem | undefined) =>
-  item?.kind === "marker" &&
-  (item.marker === "snoozed-header" ||
-    item.marker === "settled-header");
+  item?.kind === "marker" && (item.marker === "snoozed-header" || item.marker === "settled-header");
 
 const isLiveHeader = (item: SidebarListItem) =>
   item.kind === "marker" && (item.marker === "needs-header" || item.marker === "working-header");
 
 const endsSection = (item: SidebarListItem) =>
-  item.kind === "marker" && (item.marker === "pinned-divider" || isLiveHeader(item) || isShelfHeader(item));
+  item.kind === "marker" &&
+  (item.marker === "pinned-divider" || isLiveHeader(item) || isShelfHeader(item));
 
 /**
  * The row a dragged group is over. A heading and its member rows move as one block, which can be
@@ -147,7 +146,8 @@ export function createSidebarCollisionDetection(
       previousTop = top;
       // Needs you and Working sit between the two reorderable sections. The last pinned
       // slot is immediately above them, even when nothing is pinned yet.
-      const liveTop = liveStart < 0 ? undefined : rects.get(sidebarListItemId(items[liveStart]!))?.top;
+      const liveTop =
+        liveStart < 0 ? undefined : rects.get(sidebarListItemId(items[liveStart]!))?.top;
       if (delta < 0 && pointer.y <= (liveTop ?? boundary.bottom)) section = "pinned";
       else if (delta > 0 && pointer.y >= boundary.top) section = "active";
 
@@ -161,7 +161,8 @@ export function createSidebarCollisionDetection(
       const firstActive = divider + (source.section === "pinned" ? 0 : 1);
       const from = section === "pinned" ? 0 : firstActive;
       const fromShelf = source.section === "settled" || source.section === "snoozed";
-      const pinEnd = liveStart < 0 ? firstActive : liveStart + (source.section === "pinned" ? 0 : 1);
+      const pinEnd =
+        liveStart < 0 ? firstActive : liveStart + (source.section === "pinned" ? 0 : 1);
       const to = section === "pinned" ? pinEnd : shelf + (fromShelf ? 1 : 0);
       if (section === "pinned" || (shelfTop !== undefined && pointer.y < shelfTop)) {
         const y = collisionRect.top + collisionRect.height / 2;
@@ -199,7 +200,9 @@ export function createSidebarSortingStrategy(input: {
   const { items } = input;
   // Preserve the fixed shelves in their actual order. Their rows do not take part in sorting.
   const liveStart = items.findIndex(isLiveHeader);
-  const divider = items.findIndex((item) => item.kind === "marker" && item.marker === "pinned-divider");
+  const divider = items.findIndex(
+    (item) => item.kind === "marker" && item.marker === "pinned-divider",
+  );
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] = [];

@@ -83,13 +83,19 @@ export function SidebarDragBoundary(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("pointer-events-none relative mx-2 -mb-px", props.divider ? "h-[calc(1rem+2px)]" : "h-0")}
+      className={cn(
+        "pointer-events-none relative mx-2 -mb-px",
+        props.divider ? "h-[calc(1rem+2px)]" : "h-0",
+      )}
     >
       {props.marker === "pinned-divider" && (
         <span
           aria-hidden
           data-drag-boundary
-          className={cn("absolute inset-x-0 top-1/2 h-px -translate-y-1/2",props.divider && "bg-sidebar-border")}
+          className={cn(
+            "absolute inset-x-0 top-1/2 h-px -translate-y-1/2",
+            props.divider && "bg-sidebar-border",
+          )}
         />
       )}
     </SortableSidebarMarker>
