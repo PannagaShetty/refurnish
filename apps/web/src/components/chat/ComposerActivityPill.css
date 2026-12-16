@@ -363,6 +363,31 @@
 [data-activity="dictation"] {
   width: 196px;
 }
+/* A voice step's actions (Skip, Cancel, Retry, Dismiss) sit inside the pill's end, clear of the
+   scroll arrow when it shows. */
+[data-activity="anchor"] [data-activity="summary"] > [data-activity="controls"] {
+  padding-inline-end: 5px;
+}
+[data-activity="anchor"] [data-activity="summary"][data-paired] > [data-activity="controls"] {
+  padding-inline-end: 7px;
+}
+/* Dismiss is not a stop, so it keeps the neutral hover the background controls' second button
+   trades for the destructive color. */
+[data-activity="anchor"]
+  [data-activity="summary"]
+  > [data-activity="controls"]
+  [data-slot="inline-button"]:enabled:hover {
+  color: var(--foreground);
+}
+[data-activity="anchor"] [data-activity="controls"] [data-slot="inline-button"] svg {
+  width: 12px;
+  height: 12px;
+}
+/* A failed step's label is focusable so its full message can be read from the tooltip. */
+[data-activity="frame"] span[data-activity="main"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
 [data-activity="dictation"] [data-activity="spark"] {
   opacity: 0.65;
   margin-inline: 8px 5px;

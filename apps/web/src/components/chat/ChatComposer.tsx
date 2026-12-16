@@ -181,7 +181,12 @@ import {
   useEnvironmentSpeechInput,
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
-import { ComposerSpeechControls, ComposerSpeechNotice } from "./ComposerSpeechButton";
+import {
+  ComposerSpeechControls,
+  type ComposerVoiceStep,
+  composerVoiceStepShown,
+  useQuietNoSpeech,
+} from "./ComposerSpeechButton";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
@@ -2462,8 +2467,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     modelPickerOpen: isComposerModelPickerOpen,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
-  const dictationLevelFloats =
-    speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
   const [activityHost, setActivityHost] = useState<HTMLElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- place the pill above all the parent stack's banners
@@ -2472,12 +2475,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerFormRef.current?.closest<HTMLElement>('[data-chat-composer-stack="true"]') ?? null,
     );
   }, []);
-  const voice = dictationLevelFloats
-    ? {
-        ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,
-        live: speechInput.state.phase === "recording",
-      }
-    : null;
+  const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
+  // Silence is a quiet note in the pill; it clears itself even while the pill is parked.
+  useQuietNoSpeech(speechInput.state, () => speechInput.cancel());
+  // Every step of this composer's dictation shows on the activity pill, never beside it.
+  const voiceStep: ComposerVoiceStep = {
+    ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,
+    state: speechInput.state,
+    download: speechDownload,
+    rawAudio: speechInput.rawAudio,
+    disabled:
+      dictationDisabled || (!speechInput.available && speechInput.state.errorAction !== "settings"),
+    onStart: () => void speechInput.start(),
+    onCancel: () => speechInput.cancel(),
+    onCancelDownload: () => void speechInput.setup.cancelDownload(),
+    onSkipPostProcessing: () => speechInput.skipPostProcessing(),
+  };
+  const voice = composerVoiceStepShown(voiceStep) ? voiceStep : null;
   // The card stages files straight into its question draft; the composer's draft never sees them.
   const cardImagesRef = useRef<ComposerImageAttachment[]>([]);
   const cardFilesRef = useRef<ComposerFileAttachment[]>([]);
@@ -2662,41 +2676,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     />
   );
-  const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
   // Another draft's recording dims this mic in place, so the footer keeps its width.
   const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
-  const speechControls =
-    showMic || speechInput.state.phase === "error" ? (
-      <>
-        <ComposerSpeechNotice
-          state={speechInput.state}
-          download={speechDownload}
-          disabled={
-            dictationDisabled ||
-            (!speechInput.available && speechInput.state.errorAction !== "settings")
-          }
-          onStart={() => void speechInput.start()}
-          onCancel={() => speechInput.cancel()}
-          onCancelDownload={() => void speechInput.setup.cancelDownload()}
-          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-        />
-        {showMic ? (
-          <ComposerSpeechControls
-            floatingStatus
-            download={speechDownload}
-            state={speechInput.state}
-            shortcutLabel={dictationShortcutLabel}
-            rawAudio={speechInput.rawAudio}
-            disabled={dictationDisabled || speechInput.busyElsewhere}
-            onStart={() => void speechInput.start()}
-            onPrewarm={speechInput.prewarm}
-            onStop={() => void speechInput.stop()}
-            onCancel={() => speechInput.cancel()}
-            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-          />
-        ) : null}
-      </>
-    ) : null;
+  const speechControls = showMic ? (
+    <ComposerSpeechControls
+      floatingStatus
+      download={speechDownload}
+      state={speechInput.state}
+      shortcutLabel={dictationShortcutLabel}
+      rawAudio={speechInput.rawAudio}
+      disabled={dictationDisabled || speechInput.busyElsewhere}
+      onStart={() => void speechInput.start()}
+      onPrewarm={speechInput.prewarm}
+      onStop={() => void speechInput.stop()}
+      onCancel={() => speechInput.cancel()}
+      onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+    />
+  ) : null;
 
   const resolveActiveComposerTrigger = (): {
     snapshot: { value: string; cursor: number; expandedCursor: number };

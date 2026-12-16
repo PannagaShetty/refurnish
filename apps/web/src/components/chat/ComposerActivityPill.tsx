@@ -37,7 +37,7 @@ import { approvalTitle, PendingApprovalCard } from "./TimelinePendingApprovalRow
 import { ThreadNow, type ThreadNowItem } from "./ThreadNow";
 import { AgentElapsed } from "./AgentElapsed";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
-import { ComposerDictationLevel } from "./ComposerSpeechButton";
+import { type ComposerVoiceStep, ComposerVoiceStepFace } from "./ComposerSpeechButton";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import {
   ComposerThreadRequestView,
@@ -118,7 +118,12 @@ export function ComposerActivityPill({
   question: ComponentProps<typeof ComposerPendingUserInputPanel> | null;
   /** A request this viewer can answer here; the timeline leaves it to the pill. */
   card?: ComponentProps<typeof ComposerThreadRequestView> | null;
-  voice: { ownerKey: string; live: boolean } | null;
+  /**
+   * Dictation into this composer. From Starting until its last note clears it holds the pill's
+   * face, then the thread's own state returns. Its steps follow each other within seconds, so
+   * handing the pill back between them would only make it flicker.
+   */
+  voice: ComposerVoiceStep | null;
   /** Hidden while the composer menu covers it, but still mounted to preserve partially filled requests. */
   parked?: boolean;
 }) {
@@ -484,17 +489,7 @@ export function ComposerActivityPill({
           )}
           <div data-activity="summary" data-paired={paired && !!scroll ? "" : undefined}>
             {voice ? (
-              voice.live ? (
-                <span data-activity="dictation" className="flex min-w-0 items-center">
-                  {activity?.working && <ActivitySpinner />}
-                  <ComposerDictationLevel size="activity" {...voice} />
-                </span>
-              ) : (
-                <span data-activity="main">
-                  <ActivitySpinner />
-                  <span className="truncate">{gt`Transcribing…`}</span>
-                </span>
-              )
+              <ComposerVoiceStepFace step={voice} working={!!activity?.working} />
             ) : summary ? (
               <button
                 type="button"
