@@ -994,3 +994,14 @@
   border-radius: 12px;
   background-color: color-mix(in srgb, var(--warning) 8%, var(--sidebar-notice-surface));
 }
+
+/* The model picker is portaled out of the composer shell, so it does not inherit the composer's
+   neutral focus color. Give it the same one: no accent on its search field or focused rows. */
+[data-model-picker-content] {
+  --ring: color-mix(in srgb, var(--foreground) 45%, transparent);
+  --contrast-ring: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--ring) var(--appearance-contrast-base), var(--background)),
+    var(--appearance-contrast-target) var(--appearance-contrast-border-boost)
+  );
+}

@@ -545,10 +545,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         {...(docked || props.isComposerOwned
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
           : {})}
-        className={cn(
-          "before:hidden",
-          props.isComposerOwned && "[&_[data-model-picker-content]]:max-w-70",
-        )}
+        className="before:hidden"
         padding="none"
         touchBackdrop
       >
