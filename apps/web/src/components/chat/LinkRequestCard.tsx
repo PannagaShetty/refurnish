@@ -178,7 +178,7 @@ function PendingLinkRequest(props: {
         <div
           className={
             inPill
-              ? "flex min-w-0 flex-wrap items-center justify-end gap-1"
+              ? "-me-1 flex min-w-0 flex-wrap items-center justify-end gap-1"
               : "flex min-w-0 items-center justify-end gap-2"
           }
         >
