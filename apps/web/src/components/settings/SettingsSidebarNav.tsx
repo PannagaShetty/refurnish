@@ -563,10 +563,13 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
           </div>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="max-md:hidden">
-        <Suspense fallback={null}>
-          <T3ConnectSidebarSignIn />
-        </Suspense>
+      {/* The avatar stays in the narrow rail: it is the way to the account on mobile. */}
+      <SidebarFooter>
+        <div className="contents max-md:hidden">
+          <Suspense fallback={null}>
+            <T3ConnectSidebarSignIn />
+          </Suspense>
+        </div>
         <Suspense fallback={null}>
           <T3ConnectSidebarAvatar />
         </Suspense>
