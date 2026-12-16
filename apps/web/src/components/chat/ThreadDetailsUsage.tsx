@@ -49,10 +49,10 @@ import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { contextWindowSegments, formatContextWindowCompactionMessage } from "./compaction.logic";
-import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+  THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
   THREAD_DETAILS_PANEL_ROW_CLASS,
 } from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -158,6 +158,8 @@ export function ThreadDetailsUsage({
     ]);
   }
   const collapsed = collapsedGroups(saved);
+  // The composer already names the provider; repeat it only to tell providers apart.
+  const oneProvider = new Set(groups.map(({ group }) => group[0].driver)).size === 1;
   if (!resolved && quotas.length === 0) return null;
 
   return (
@@ -236,26 +238,26 @@ export function ThreadDetailsUsage({
               className="col-span-3 min-w-0"
             >
               <CollapsibleTrigger render={<ThreadDetailsControl />} className="group/limits">
-                {driver && !singleSource ? (
-                  <ProviderInstanceIcon
-                    driverKind={driver}
-                    displayName={label}
-                    iconClassName="size-4"
-                  />
-                ) : null}
+                <LimitKindIcon weekly={Boolean(weekly)} />
                 <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="truncate">{singleSource ? gt`Usage limits` : label}</span>
-                  {weekly ? (
-                    <span className="truncate text-xs font-normal text-muted-foreground group-aria-expanded/limits:hidden">
+                  <span className="truncate">
+                    {oneProvider
+                      ? weekly && !open
+                        ? weekly.reading.window.label
+                        : gt`Usage limits`
+                      : label}
+                  </span>
+                  {weekly && !oneProvider && !open ? (
+                    <span className="truncate font-normal text-muted-foreground">
                       {weekly.reading.window.label}
                     </span>
                   ) : null}
                   {accountLabel ? (
-                    <span className="truncate text-xs font-normal text-muted-foreground">
+                    <span className="truncate font-normal text-muted-foreground">
                       {accountLabel}
                     </span>
                   ) : count > 1 ? (
-                    <span className="hidden truncate text-xs font-normal text-muted-foreground group-aria-expanded/limits:inline">
+                    <span className="hidden truncate font-normal text-muted-foreground group-aria-expanded/limits:inline">
                       {m(
                         msg`${plural(
                           { count },
@@ -271,8 +273,8 @@ export function ThreadDetailsUsage({
                 <span className="ms-auto flex shrink-0 items-center gap-2">
                   <span
                     className={cn(
-                      "flex items-center text-xs tabular-nums group-aria-expanded/limits:hidden",
-                      weekly ? "gap-1.5" : "gap-3",
+                      "flex items-baseline tabular-nums group-aria-expanded/limits:hidden",
+                      weekly ? "gap-1" : "gap-3",
                     )}
                   >
                     {summary.map(({ key, reading: { window, displayed, tone } }) => (
@@ -281,14 +283,14 @@ export function ThreadDetailsUsage({
                         {displayed}%
                       </span>
                     ))}
+                    <span className={weekly ? "text-muted-foreground lowercase" : "sr-only"}>
+                      {showUsed
+                        ? gt({ context: "consumed usage" })`Used`
+                        : gt({ context: "remaining usage" })`Left`}
+                    </span>
                     {overflow > 0 ? (
                       <span className="text-muted-foreground">+{overflow}</span>
                     ) : null}
-                  </span>
-                  <span className="sr-only group-aria-expanded/limits:hidden">
-                    {showUsed
-                      ? gt({ context: "consumed usage" })`Used`
-                      : gt({ context: "remaining usage" })`Left`}
                   </span>
                   <ChevronDownIcon
                     aria-hidden
@@ -325,11 +327,12 @@ function UsageAccessRow({
   if (provider === undefined) return null;
   return (
     <>
-      <div className="col-span-3 grid h-6 grid-cols-subgrid items-center px-2.5">
-        <span className="text-muted-foreground">
+      <div className={cn(THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS, "col-span-3 flex items-center")}>
+        <LimitKindIcon weekly={false} />
+        <span className="min-w-0 truncate">
           {gt({ context: "usage limits row label" })`Limits`}
         </span>
-        <span className="col-span-2 text-end">
+        <span className="ms-auto shrink-0">
           {canAnswer ? (
             <Button size="micro" variant="outline" onClick={() => setOpen(true)}>
               {gt({ context: "allow reading an agent's usage limits" })`Set up`}
@@ -646,6 +649,11 @@ function limitReading(
   return { window, pool, weeklyMembers, left, displayed, pace, timeLeft, next, ahead, tone };
 }
 
+function LimitKindIcon({ weekly }: { readonly weekly: boolean }) {
+  const Icon = weekly ? CalendarIcon : ClockIcon;
+  return <Icon aria-hidden className="size-4 shrink-0 text-foreground/80" />;
+}
+
 function limitValueColor(tone: UsageTone) {
   return tone === "error"
     ? "text-error-foreground"
@@ -731,11 +739,7 @@ function LimitRow({
           />
         }
       >
-        {window.kind === "weekly" ? (
-          <CalendarIcon aria-hidden className="size-4 shrink-0 text-foreground/80" />
-        ) : (
-          <ClockIcon aria-hidden className="size-4 shrink-0 text-foreground/80" />
-        )}
+        <LimitKindIcon weekly={window.kind === "weekly"} />
         <span className="flex min-w-0 items-center gap-1.5 text-foreground/80 group-hover/limit:text-foreground">
           <span className="truncate font-medium">{window.label}</span>
           {chip ? (

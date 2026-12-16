@@ -22,6 +22,7 @@ import {
   readPastedComposerClipboard,
 } from "../composerInlineTokenPaste";
 import {
+  countQuestionAttachments,
   createPendingUserInputVoicePersistentDraft,
   hasActiveVoiceInputForQuestionRequest,
   questionAttachmentDraftId,
@@ -806,22 +807,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     incomingPendingApproval && !heldRequestIds.has(incomingPendingApproval.requestId)
       ? incomingPendingApproval
       : null;
-  // Only borrow the full editor when the user explicitly asks for voice or files.
-  const [richAnswerKey, setRichAnswerKey] = useState<string | null>(null);
   const questionRequest = incomingPendingUserInputs[0];
-  const questionKey =
-    questionRequest && incomingPendingProgress?.activeQuestion
-      ? JSON.stringify([
-          composerDraftTargetKey,
-          questionRequest.requestId,
-          incomingPendingProgress.activeQuestion.id,
-        ])
-      : null;
-  const hasAnswerFiles = (incomingPendingProgress?.activeDraft?.attachmentCount ?? 0) > 0;
-  const richAnswer = questionKey !== null && (questionKey === richAnswerKey || hasAnswerFiles);
-  const pendingUserInputs = richAnswer ? incomingPendingUserInputs : [];
-  const activePendingProgress = richAnswer ? incomingPendingProgress : null;
-  const activePendingIsResponding = richAnswer && incomingPendingIsResponding;
+  // The question card answers on its own. The composer never takes its text, files or voice.
+  const pendingUserInputs: PendingUserInput[] = [];
+  const activePendingProgress = pendingUserInputs.length > 0 ? incomingPendingProgress : null;
+  const activePendingIsResponding = pendingUserInputs.length > 0 && incomingPendingIsResponding;
   const isLiteralPendingAnswer = activePendingProgress?.activeQuestion?.initialAnswer !== undefined;
   const isEditingQueuedMessage = editingQueuedAttachments !== null;
   const applyThreadModelPick = useApplyThreadModelPick();
@@ -851,6 +841,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : undefined;
   const attachmentDraftTarget = questionAttachmentTarget ?? composerDraftTarget;
   const attachmentDraft = useComposerThreadDraft(attachmentDraftTarget);
+  // The card's own files live in its question draft, which the composer never shows.
+  const cardQuestion = incomingPendingProgress?.activeQuestion ?? null;
+  const cardFilesTarget =
+    cardQuestion &&
+    activeThreadId &&
+    questionRequest &&
+    supportsQuestionAttachments &&
+    cardQuestion.allowCustomAnswer !== false
+      ? questionAttachmentDraftId(
+          environmentId,
+          activeThreadId,
+          questionRequest.requestId,
+          cardQuestion.id,
+        )
+      : null;
+  // Hooks need a target without a question too; every use below checks cardFilesTarget.
+  const cardDraftTarget = cardFilesTarget ?? composerDraftTarget;
+  const cardDraft = useComposerThreadDraft(cardDraftTarget);
+  const cardPreparingImages = usePreparingComposerImages(composerTargetKey(cardDraftTarget));
+  const [cardPreviewFileId, setCardPreviewFileId] = useState<string | null>(null);
   const questionTakesSnapShots =
     supportsQuestionAttachments &&
     activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
@@ -1149,6 +1159,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canOperateThread,
     composerFiles,
     composerImages,
+    environmentId,
+    maxFileAttachmentBytes,
+    supportsAttachmentUploads,
+  ]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- uploads the question card's own files, which the composer's upload effect never sees
+  useEffect(() => {
+    if (!cardFilesTarget || !attachmentUploadsCapabilityKnown) return;
+    if (!supportsAttachmentUploads || !canOperateThread) return;
+    for (const attachment of [...cardDraft.images, ...cardDraft.files]) {
+      if (
+        attachment.type === "file" &&
+        (composerFileNeedsReattach(attachment) ||
+          !fileFitsUploadLimit(attachment, maxFileAttachmentBytes, environmentId))
+      ) {
+        continue;
+      }
+      startAttachmentUpload({ environmentId, image: attachment, draftTarget: cardFilesTarget });
+    }
+  }, [
+    attachmentUploadsCapabilityKnown,
+    canOperateThread,
+    cardDraft,
+    cardFilesTarget,
     environmentId,
     maxFileAttachmentBytes,
     supportsAttachmentUploads,
@@ -1685,7 +1718,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const copyComposerSnapshotStable = useStableCallback(copyComposerSnapshot);
-  const saveComposerImageEdit = async (imageId: string, file: File) => {
+  const saveComposerImageEdit = async (
+    imageId: string,
+    file: File,
+    target = attachmentDraftTarget,
+  ) => {
     if (questionAttachmentTarget && activePendingIsResponding) return null;
     const prepared = await prepareImageForAttachment(file, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES, {
       resize: readResizeImageAttachments(),
@@ -1694,10 +1731,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     await readComposerImageBytes(prepared.file);
     // The edited bytes replace the old ones under the same id, so its finished upload is stale.
     releaseAttachmentUpload(imageId);
-    if (!replaceComposerDraftImageFile(attachmentDraftTarget, imageId, prepared.file)) return null;
-    const stored = getComposerDraft(attachmentDraftTarget)?.images.find(
-      (image) => image.id === imageId,
-    );
+    if (!replaceComposerDraftImageFile(target, imageId, prepared.file)) return null;
+    const stored = getComposerDraft(target)?.images.find((image) => image.id === imageId);
     return stored ? { src: stored.previewUrl, file: stored.file } : null;
   };
   const saveComposerImageEditStable = useStableCallback(saveComposerImageEdit);
@@ -2252,6 +2287,33 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             }),
         })
       : undefined;
+  // The card dictates into its own answer field; the composer keeps its draft and mic.
+  const cardAnswerVoice =
+    cardQuestion && activeThreadId && questionRequest && incomingPendingProgress
+      ? {
+          environmentId,
+          projectId: activeProjectId,
+          ownerKey: questionAttachmentDraftId(
+            environmentId,
+            activeThreadId,
+            questionRequest.requestId,
+            cardQuestion.id,
+          ),
+          label: activeThread?.title ?? null,
+          persistentDraft: createPendingUserInputVoicePersistentDraft({
+            environmentId,
+            threadId: activeThreadId,
+            requestId: questionRequest.requestId,
+            question: cardQuestion,
+            questionIndex: incomingPendingProgress.questionIndex,
+            onOpen: () =>
+              void navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(routeThreadRef),
+              }),
+          }),
+        }
+      : undefined;
   const acceptsAudio =
     !activePendingProgress &&
     fileStagingLimit !== null &&
@@ -2405,6 +2467,135 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         live: speechInput.state.phase === "recording",
       }
     : null;
+  // The card stages files straight into its question draft; the composer's draft never sees them.
+  const cardImagesRef = useRef<ComposerImageAttachment[]>([]);
+  const cardFilesRef = useRef<ComposerFileAttachment[]>([]);
+  const cardPromptRef = useRef("");
+  const cardEditorRef = useRef<ComposerPromptEditorHandle>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the card's attachments to refs its async intake reads
+  useLayoutEffect(() => {
+    cardImagesRef.current = cardFilesTarget ? [...cardDraft.images] : [];
+    cardFilesRef.current = cardFilesTarget ? [...cardDraft.files] : [];
+  });
+  const cardRequestKeys =
+    activeThreadId && questionRequest
+      ? questionRequest.questions.map((question) =>
+          questionAttachmentDraftId(
+            environmentId,
+            activeThreadId,
+            questionRequest.requestId,
+            question.id,
+          ),
+        )
+      : [];
+  const cardIntake = useComposerAttachmentIntake({
+    activeThreadId,
+    activePendingProgress: incomingPendingProgress,
+    activePendingIsResponding: incomingPendingIsResponding,
+    pendingUserInputs: incomingPendingUserInputs,
+    supportsQuestionAttachments,
+    isLiteralPendingAnswer: false,
+    projectSelectionRequired: false,
+    questionAttachmentTarget: cardFilesTarget,
+    attachmentTargetKey: composerTargetKey(cardDraftTarget),
+    attachmentDraftTarget: cardDraftTarget,
+    fileStagingLimit,
+    promptRef: cardPromptRef,
+    composerImagesRef: cardImagesRef,
+    composerFilesRef: cardFilesRef,
+    composerEditorRef: cardEditorRef,
+    isRevertingCheckpointRef,
+    setThreadError,
+    countReservedAttachments: () => countQuestionAttachments(cardRequestKeys),
+    addComposerImage: (image) => addComposerDraftImages(cardDraftTarget, [image]),
+    addComposerImagesToDraft: (images) => addComposerDraftImages(cardDraftTarget, images),
+    addComposerFilesToDraft: (files) => addComposerDraftFiles(cardDraftTarget, files),
+    removeComposerImageFromDraft: (imageId) => {
+      if (!cardFilesTarget) return;
+      releaseAttachmentUpload(imageId);
+      removeComposerDraftImage(cardFilesTarget, imageId);
+    },
+  });
+  const removeCardImage = (imageId: string) => {
+    if (!cardFilesTarget || incomingPendingIsResponding) return;
+    cardIntake.removeComposerImage(imageId);
+  };
+  const removeCardFile = (fileId: string) => {
+    if (!cardFilesTarget || incomingPendingIsResponding) return;
+    const file = cardDraft.files.find((candidate) => candidate.id === fileId);
+    if (file) {
+      releaseDraftAttachment(file);
+    } else {
+      releaseAttachmentUpload(fileId);
+    }
+    removeComposerDraftFile(cardFilesTarget, fileId);
+  };
+  const cardImages: ReadonlyArray<ComposerImageAttachment> = cardFilesTarget
+    ? cardDraft.images
+    : [];
+  const cardFiles: ReadonlyArray<ComposerFileAttachment> = cardFilesTarget ? cardDraft.files : [];
+  const cardPreparing = cardFilesTarget ? cardPreparingImages.filter((image) => !image.hidden) : [];
+  const cardVideos = cardFiles.filter((file) => isPreviewableComposerVideo(file, environmentId));
+  const cardOtherFiles = composerOtherFilesForPresentation(
+    cardFiles,
+    environmentId,
+    new Set<string>(),
+  );
+  const cardPreviewFile = cardFiles.find((file) => file.id === cardPreviewFileId);
+  const cardAttachmentPreview =
+    cardImages.length + cardPreparing.length + cardVideos.length + cardOtherFiles.length > 0 ? (
+      <div className="pt-1 *:mb-1">
+        {cardImages.length + cardPreparing.length + cardVideos.length > 0 ? (
+          <ComposerAttachmentMediaRow
+            images={cardImages}
+            expandedImages={cardImages}
+            preparingImages={cardPreparing}
+            videos={cardVideos}
+            pendingSnapShotAnimations={[]}
+            pendingSnapShotIds={[]}
+            uncommittedSnapShotIds={[]}
+            nonPersistedImageIds={cardDraft.nonPersistedImageIds}
+            snapShotAnimations={false}
+            supportsAttachmentUploads={supportsAttachmentUploads}
+            maxFileAttachmentBytes={maxFileAttachmentBytes}
+            environmentId={environmentId}
+            attachmentDraftTarget={cardDraftTarget}
+            canOperateThread={canOperateThread}
+            onCopySnapshot={copyComposerSnapshotStable}
+            onSaveImageEdit={(id, file) =>
+              incomingPendingIsResponding
+                ? Promise.resolve(null)
+                : saveComposerImageEdit(id, file, cardDraftTarget)
+            }
+            onExpandImage={onExpandImage}
+            onFileOpen={onFileOpen}
+            onRemoveImage={removeCardImage}
+            onRemoveFile={removeCardFile}
+          />
+        ) : null}
+        {cardOtherFiles.length > 0 ? (
+          <ComposerAttachmentFileList
+            files={cardOtherFiles}
+            resolvedTheme={resolvedTheme}
+            supportsAttachmentUploads={supportsAttachmentUploads}
+            maxFileAttachmentBytes={maxFileAttachmentBytes}
+            fileStagingLimit={fileStagingLimit}
+            environmentId={environmentId}
+            attachmentDraftTarget={cardDraftTarget}
+            canOperateThread={canOperateThread}
+            onPreviewFile={setCardPreviewFileId}
+            onRemoveFile={removeCardFile}
+          />
+        ) : null}
+        {cardPreviewFile ? (
+          <ComposerFilePreviewDialog
+            file={cardPreviewFile}
+            onRemove={removeCardFile}
+            onPreviewFileIdChange={setCardPreviewFileId}
+          />
+        ) : null}
+      </div>
+    ) : null;
   const activityPill = (
     <ComposerActivityPill
       activity={props.activity}
@@ -2425,7 +2616,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           ? {
               pendingUserInputs: incomingPendingUserInputs,
               answerField: {
-                richAnswer,
                 onChange: (id, value) =>
                   onChangeActivePendingUserInputCustomAnswer(
                     id,
@@ -2435,10 +2625,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     false,
                   ),
                 onPrevious: onPreviousActivePendingUserInputQuestion,
-                onToggleEditor:
-                  hasAnswerFiles || voiceInputActive
-                    ? undefined
-                    : () => setRichAnswerKey(richAnswer ? null : questionKey),
+                voice: cardAnswerVoice,
+                files: cardFilesTarget
+                  ? {
+                      preview: cardAttachmentPreview,
+                      onPick: (files: File[]) => void cardIntake.addComposerAttachments(files),
+                    }
+                  : undefined,
               },
               cwd: gitCwd ?? undefined,
               threadRef: routeThreadRef,

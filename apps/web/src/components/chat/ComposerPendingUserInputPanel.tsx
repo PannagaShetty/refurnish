@@ -2,6 +2,7 @@ import { type RuntimeRequestId, type ScopedThreadRef } from "@t3tools/contracts"
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
 import {
+  type ReactNode,
   memo,
   use,
   useEffect,
@@ -26,14 +27,30 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
+import { ComposerDictationLevel } from "./ComposerSpeechButton";
+import { ComposerAttachInput } from "./ComposerAttachmentStrip";
+import {
+  SpeechTextField,
+  TextFieldDictationCover,
+  TextFieldSpeechControls,
+  type TextFieldSpeech,
+} from "~/speech/useTextFieldSpeech";
+import { hasActiveVoiceInput } from "~/speech/voiceInputSession";
+
+/** Dictation into the question's own answer field; the composer's draft and mic stay out of it. */
+type PendingUserInputAnswerVoice = Omit<
+  Parameters<typeof SpeechTextField>[0],
+  "children" | "text" | "textareaRef" | "onTextChange" | "disabled"
+>;
 
 interface PendingUserInputPanelProps {
   answerField?:
     | {
-        richAnswer: boolean;
         onChange: (questionId: string, value: string) => void;
         onPrevious: () => void;
-        onToggleEditor: (() => void) | undefined;
+        voice?: PendingUserInputAnswerVoice | undefined;
+        /** The question's own files: picked into its draft, previewed here, sent with the answer. */
+        files?: { preview: ReactNode; onPick: (files: File[]) => void } | undefined;
       }
     | undefined;
   pillCollapsed?: boolean;
@@ -119,6 +136,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const canRespond = prompt.responseCapability !== "not_resumable";
   const responseDisabled = disabled || isResponding || !canRespond;
   const autoAdvanceTimerRef = useRef<number | null>(null);
+  const answerFieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const advance = useStableCallback(onAdvance);
   const [optimisticSingleSelect, setOptimisticSingleSelect] = useState<{
     questionId: string;
@@ -201,12 +220,14 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     if (!activeQuestion || shortcutOptionCount === 0) return;
     const handler = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      // A dictated answer is still on its way; picking an option now would advance past it.
+      if (answerField?.voice && hasActiveVoiceInput(answerField.voice.ownerKey)) return;
       const target = event.target;
       if (isInSideChatPane(target)) return;
       // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
       let digit: number;
       if (isComposerEditorElement(target)) {
-        if (answerField && !answerField.richAnswer) return;
+        if (answerField) return;
         digit = answerBoxShortcutDigit(event);
       } else {
         if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -272,15 +293,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     questionTextAlign,
   );
 
-  return (
-    <Collapsible
-      dir={promptDirection}
-      open={!isCollapsed}
-      data-pending-user-input-options={shortcutOptionCount > 0 ? shortcutOptionCount : undefined}
-      onOpenChange={(open) => {
-        setCollapsedQuestionId(open ? null : activeQuestion.id);
-      }}
-    >
+  const answerVoice = answerField?.voice;
+  const renderQuestion = (speech: TextFieldSpeech | undefined) => {
+    // While the answer is being dictated, nothing may move past it before the transcript lands.
+    const dictating = speech?.blocksSubmission === true;
+    const choicesDisabled = responseDisabled || dictating;
+    const canSubmitAnswer = canSubmit && !dictating;
+    const dictationLevelShown =
+      speech?.draftHadText === true &&
+      (speech.state.phase === "recording" || speech.state.phase === "transcribing");
+    return (
       <ComposerBanner.Scroll key={activeQuestion.id}>
         <ComposerBanner.Body className="ps-1 pe-1 sm:ps-1">
           <div className="flex min-w-0 items-start py-1.5 text-muted-foreground">
@@ -360,7 +382,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 title={gt`Dismiss question without answering`}
                 disabled={isResponding}
                 data-pending-user-input-dismiss
-                onClick={() => onDismiss(prompt.requestId)}
+                onClick={() => {
+                  // Dismissing throws the answer away, so its recording goes with it.
+                  speech?.cancel();
+                  onDismiss(prompt.requestId);
+                }}
               />
             )}
           </div>
@@ -424,7 +450,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                     <button
                       type="button"
                       aria-pressed={isSelected}
-                      disabled={responseDisabled}
+                      disabled={choicesDisabled}
                       onClick={() => {
                         handleOptionSelection(activeQuestion.id, optionValue);
                       }}
@@ -445,72 +471,96 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 );
               })}
             </div>
+            {allowText && answerField?.files?.preview}
             {answerField && (allowText || questionIndex > 0 || activeQuestion.multiSelect) && (
               <div className="mt-1 flex min-w-0 items-end gap-1">
-                {questionIndex > 0 && !answerField.richAnswer && (
+                {questionIndex > 0 && (
                   <button
                     type="button"
                     aria-label={gt`Previous question`}
-                    disabled={responseDisabled}
+                    disabled={choicesDisabled}
                     className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/10"
                     onClick={answerField.onPrevious}
                   >
                     <ChevronLeftIcon className="size-4 rtl:rotate-180" />
                   </button>
                 )}
-                {allowText && !answerField.richAnswer && (
-                  <textarea
-                    aria-label={gt`Your answer`}
-                    rows={1}
-                    dir="auto"
-                    disabled={responseDisabled}
-                    className="max-h-24 min-h-8 min-w-0 flex-1 resize-none rounded-xl bg-foreground/5 px-2.5 py-1.5 text-sm/5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-inset focus-visible:ring-1 focus-visible:ring-ring"
-                    placeholder={
-                      activeQuestion.options.length ? gt`Or type an answer…` : gt`Type an answer…`
-                    }
-                    value={progress.customAnswer}
-                    onChange={(event) =>
-                      answerField.onChange(activeQuestion.id, event.currentTarget.value)
-                    }
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
-                        return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      if (canSubmit) advance();
-                    }}
-                  />
-                )}
-                {allowText && answerField.onToggleEditor && (
-                  <SharedTooltipTrigger
-                    label={
-                      answerField.richAnswer
-                        ? gt`Return to answer field`
-                        : gt`Use the composer for voice and attachments`
-                    }
-                    render={
-                      <button
-                        type="button"
-
-                        aria-label={gt`Use the composer for voice and attachments`}
-                        aria-pressed={answerField.richAnswer}
+                {allowText && (
+                  <div className="min-w-0 flex-1">
+                    <TextFieldDictationCover speech={speech} inset="flush">
+                      <textarea
+                        ref={answerFieldRef}
+                        aria-label={gt`Your answer`}
+                        rows={1}
+                        dir="auto"
                         disabled={responseDisabled}
-                        className="grid h-8 min-w-7 place-items-center rounded-xl px-1 text-muted-foreground hover:bg-foreground/10"
-                        onClick={answerField.onToggleEditor}
+                        readOnly={speech?.freezesEditor}
+                        className="block max-h-24 min-h-8 w-full resize-none rounded-xl bg-foreground/5 px-2.5 py-1.5 text-sm/5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-inset focus-visible:ring-1 focus-visible:ring-ring"
+                        placeholder={
+                          activeQuestion.options.length
+                            ? gt`Or type an answer…`
+                            : gt`Type an answer…`
+                        }
+                        value={progress.customAnswer}
+                        onChange={(event) =>
+                          answerField.onChange(activeQuestion.id, event.currentTarget.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== "Enter" ||
+                            event.shiftKey ||
+                            event.nativeEvent.isComposing
+                          )
+                            return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          if (canSubmitAnswer) advance();
+                        }}
                       />
-                    }
-                  >
-                    {answerField.richAnswer ? (
-                      gt`Return to answer field`
-                    ) : (
-                      <PaperclipIcon className="size-4" />
-                    )}
-                  </SharedTooltipTrigger>
+                    </TextFieldDictationCover>
+                  </div>
                 )}
-                {!answerField.richAnswer && (allowText || activeQuestion.multiSelect) && (
+                {allowText && speech && (
+                  // The question's own mic: it records into this answer only, never the composer.
+                  <div className="flex h-8 shrink-0 items-center gap-1">
+                    {dictationLevelShown ? (
+                      <span className="flex w-12">
+                        <ComposerDictationLevel
+                          ownerKey={speech.ownerKey}
+                          live={speech.state.phase === "recording"}
+                          size="compact"
+                        />
+                      </span>
+                    ) : null}
+                    <TextFieldSpeechControls speech={speech} disabled={responseDisabled} />
+                  </div>
+                )}
+                {allowText && answerField.files && (
+                  <>
+                    <ComposerAttachInput
+                      ref={fileInputRef}
+                      onPickFiles={answerField.files.onPick}
+                    />
+                    <SharedTooltipTrigger
+                      label={gt`Attach files`}
+                      render={
+                        <button
+                          type="button"
+                          aria-label={gt`Attach files`}
+                          disabled={responseDisabled || dictating}
+                          className="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-foreground/10"
+                          onClick={() => fileInputRef.current?.click()}
+                        />
+                      }
+                    >
+                      <PaperclipIcon className="size-4" />
+                    </SharedTooltipTrigger>
+                  </>
+                )}
+                {(allowText || activeQuestion.multiSelect) && (
                   <button
                     type="button"
-                    disabled={!canSubmit}
+                    disabled={!canSubmitAnswer}
                     onClick={onAdvance}
                     aria-label={progress.isLastQuestion ? gt`Submit answer` : gt`Next question`}
                     className="ms-auto flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-foreground px-2 font-medium text-background disabled:opacity-40"
@@ -523,6 +573,31 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           </CollapsiblePanel>
         </ComposerBanner.Body>
       </ComposerBanner.Scroll>
+    );
+  };
+
+  return (
+    <Collapsible
+      dir={promptDirection}
+      open={!isCollapsed}
+      data-pending-user-input-options={shortcutOptionCount > 0 ? shortcutOptionCount : undefined}
+      onOpenChange={(open) => {
+        setCollapsedQuestionId(open ? null : activeQuestion.id);
+      }}
+    >
+      {answerVoice ? (
+        <SpeechTextField
+          {...answerVoice}
+          text={progress.customAnswer}
+          textareaRef={answerFieldRef}
+          onTextChange={(text) => answerField?.onChange(activeQuestion.id, text)}
+          disabled={responseDisabled || !allowText}
+        >
+          {renderQuestion}
+        </SpeechTextField>
+      ) : (
+        renderQuestion(undefined)
+      )}
     </Collapsible>
   );
 });

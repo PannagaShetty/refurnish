@@ -81,7 +81,7 @@ function SustainedStep({ step, fallback }: { step: string; fallback: React.React
     const timer = window.setTimeout(() => setReady(true), 1500);
     return () => window.clearTimeout(timer);
   }, []);
-  return ready ? step : fallback;
+  return ready ? <span data-activity="step">{step}</span> : fallback;
 }
 
 function ActivityTime({ start, environmentId }: { start: number; environmentId: EnvironmentId }) {
@@ -227,7 +227,7 @@ export function ComposerActivityPill({
   }, [working, runId, completed, open, questionId, dictating]);
   const done =
     (!!totals || agents.length > 0) && !!runId && recent === runId && !working && !!completed;
-  if (!voice && !question && !working && !done && !scroll) return null;
+
   // An older shell can outlive its turn. Its age must never label a new turn.
   const foreground = activity?.working || activity?.compacting;
   const backgroundOnly = !foreground && !attention && !!background;
@@ -259,6 +259,8 @@ export function ComposerActivityPill({
     prompt &&
     prompt.question.length <= 94 &&
     prompt.options.every((o) => o.label.length <= 22 && !o.preview && !o.description);
+  const paired = !!voice || !!summary;
+  const visible = paired || !!scroll;
   const scrollTitle = [gt`Scroll to end`, scroll?.summary].filter(Boolean).join(" · ");
   return (
     <div
@@ -266,7 +268,7 @@ export function ComposerActivityPill({
       data-reserve-space={summary || !!voice || undefined}
       data-chat-composer-dictation-pill={voice ? "true" : undefined}
     >
-      <div data-activity="frame" data-expanded={open}>
+      <div data-activity="frame" data-expanded={open} inert={!visible}>
         <div
           ref={measurePill}
           data-activity="inner"
@@ -404,7 +406,7 @@ export function ComposerActivityPill({
               )}
             </div>
           ) : null}
-          <div data-activity="summary">
+          <div data-activity="summary" data-paired={paired && !!scroll ? "" : undefined}>
             {voice ? (
               voice.live ? (
                 <span data-activity="dictation" className="flex min-w-0 items-center">
@@ -444,6 +446,7 @@ export function ComposerActivityPill({
                   <ActivitySpinner />
                 )}
                 <span
+                  key={typeof label === "string" ? label : status?.id}
                   aria-live={attention || approval ? "polite" : undefined}
                   className="max-w-72 truncate"
                 >
@@ -464,28 +467,36 @@ export function ComposerActivityPill({
                     <ActivityTime start={started} environmentId={activity.environmentId} />
                   ) : null)}
               </button>
-            ) : null}
-            {scroll && (
+            ) : (
               <button
                 type="button"
                 aria-label={scrollTitle}
-                data-scroll-to-end="true"
+                data-scroll-to-end={scroll ? "true" : undefined}
+                disabled={!scroll}
                 onPointerDown={(event) => event.preventDefault()}
-                onClick={scroll.onClick}
-                data-activity={voice || summary ? "arrow" : "main"}
+                onClick={scroll?.onClick}
+                data-activity="main"
               >
-                {voice || summary ? (
-                  <ArrowDownIcon />
-                ) : (
-                  <>
-                    <ChevronDownIcon />
-                    <span className="truncate">{scrollTitle}</span>
-                  </>
-                )}
+                <ChevronDownIcon />
+                <span className="truncate">{scrollTitle}</span>
               </button>
             )}
           </div>
         </div>
+        {paired && (
+          <button
+            type="button"
+            aria-label={scrollTitle}
+            data-scroll-to-end={scroll ? "true" : undefined}
+            aria-hidden={!scroll}
+            disabled={!scroll}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={scroll?.onClick}
+            data-activity="arrow"
+          >
+            <ArrowDownIcon />
+          </button>
+        )}
       </div>
     </div>
   );

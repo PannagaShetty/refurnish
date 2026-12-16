@@ -567,7 +567,7 @@ export function usePendingThreadRequests(input: {
     // The answer can be attachments alone, so they leave the question with or without text.
     // Without room for them the option is not taken: they would be sent with it.
     const attachmentIds =
-      activeThreadId && questionTarget
+      editingInComposer && activeThreadId && questionTarget
         ? setQuestionAttachmentsAside(questionTarget, composerDraftTarget, {
             environmentId,
             threadId: activeThreadId,

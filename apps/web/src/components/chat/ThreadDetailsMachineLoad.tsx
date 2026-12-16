@@ -242,6 +242,7 @@ export function ThreadDetailsMachineLoad({
             icon={HardDriveIcon}
             label={gt({ context: "machine load row label" })`Disk`}
             fill={storage.primary.usedPercent}
+            showBar={false}
             tone={toneOf(pressure?.disk)}
             muted
             value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
