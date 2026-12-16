@@ -188,11 +188,6 @@
         height: 14px;
       }
     }
-    /* The one main action is a full 32px circle, like the activity pill's submit. */
-    & > span > button[data-composer-send] {
-      border-radius: 999px !important;
-      border-width: 0 !important;
-    }
   }
   [data-chat-composer-controls="footer"] {
     position: absolute !important;
