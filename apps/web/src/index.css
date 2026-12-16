@@ -839,17 +839,18 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @layer base {
-  /* The cited reply carries the marker and the animated opacity. */
+  /* The cited reply carries the marker and the animated opacity. Both marks are neutral tints
+     of the text color, never the accent. */
   [data-citation-highlighted]::highlight(t3-assistant-citation),
   [data-citation-highlighted] ::highlight(t3-assistant-citation) {
     background-color: color-mix(
       in oklab,
-      var(--primary) calc(var(--assistant-citation-highlight-opacity) * 100%),
+      var(--foreground) calc(var(--assistant-citation-highlight-opacity) * 100%),
       transparent
     );
   }
   body[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
-    background-color: color-mix(in oklab, var(--primary) 45%, transparent);
+    background-color: color-mix(in oklab, var(--foreground) 12%, transparent);
   }
   :root {
     /* Keep the original T3 Code artwork palettes as the defaults. Built-in
