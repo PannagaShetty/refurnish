@@ -114,7 +114,10 @@ export function createSidebarCollisionDetection(
   const { items, activationY } = options;
   const dividerId = sidebarMarkerId("pinned-divider");
   const divider = items?.findIndex((item) => sidebarListItemId(item) === dividerId) ?? -1;
-  const liveStart = items?.findIndex(isLiveHeader) ?? -1;
+  const pinnedStart = Math.max(
+    0,
+    items?.findIndex((item) => sidebarListItemId(item) === sidebarMarkerId("pinned-header")) ?? 0,
+  );
   const shelf = items?.findIndex(isShelfHeader) ?? -1;
   const shelfId = items && shelf >= 0 ? sidebarListItemId(items[shelf]!) : null;
   let previousY = activationY;
@@ -144,11 +147,9 @@ export function createSidebarCollisionDetection(
       const delta = pointer.y - (previousY ?? pointer.y) - (top - (previousTop ?? top));
       previousY = pointer.y;
       previousTop = top;
-      // Needs you and Working sit between the two reorderable sections. The last pinned
-      // slot is immediately above them, even when nothing is pinned yet.
-      const liveTop =
-        liveStart < 0 ? undefined : rects.get(sidebarListItemId(items[liveStart]!))?.top;
-      if (delta < 0 && pointer.y <= (liveTop ?? boundary.bottom)) section = "pinned";
+      // Lifted rows sit above the pins and take no drops, so only the divider splits the two
+      // reorderable sections.
+      if (delta < 0 && pointer.y <= boundary.bottom) section = "pinned";
       else if (delta > 0 && pointer.y >= boundary.top) section = "active";
 
       const shelfTop =
@@ -159,11 +160,9 @@ export function createSidebarCollisionDetection(
               ?.node.current?.getBoundingClientRect().top;
       // The divider itself is a slot on the far side of the source.
       const firstActive = divider + (source.section === "pinned" ? 0 : 1);
-      const from = section === "pinned" ? 0 : firstActive;
+      const from = section === "pinned" ? pinnedStart : firstActive;
       const fromShelf = source.section === "settled" || source.section === "snoozed";
-      const pinEnd =
-        liveStart < 0 ? firstActive : liveStart + (source.section === "pinned" ? 0 : 1);
-      const to = section === "pinned" ? pinEnd : shelf + (fromShelf ? 1 : 0);
+      const to = section === "pinned" ? firstActive : shelf + (fromShelf ? 1 : 0);
       if (section === "pinned" || (shelfTop !== undefined && pointer.y < shelfTop)) {
         const y = collisionRect.top + collisionRect.height / 2;
         let distance = Infinity;
@@ -199,9 +198,10 @@ export function createSidebarSortingStrategy(input: {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
   // Preserve the fixed shelves in their actual order. Their rows do not take part in sorting.
+  // Lifted rows list above the pins, from the first live boundary to the Pinned boundary.
   const liveStart = items.findIndex(isLiveHeader);
-  const divider = items.findIndex(
-    (item) => item.kind === "marker" && item.marker === "pinned-divider",
+  const pinnedStart = items.findIndex(
+    (item) => item.kind === "marker" && item.marker === "pinned-header",
   );
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
@@ -239,11 +239,11 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
-      if (liveStart >= 0 && index > liveStart && index < divider) continue;
+      if (item.section === "working") continue;
       if (item.kind === "thread" && item.hidden) continue;
       // Rows under a group heading have their own height.
       if (item.kind === "thread" && item.group === undefined) {
-        if (item.section === "pinned" || item.section === "active" || item.section === "working")
+        if (item.section === "pinned" || item.section === "active")
           cardHeight ??= rects[index]?.height;
         else slimHeight ??= rects[index]?.height;
       }
@@ -306,9 +306,10 @@ export function createSidebarSortingStrategy(input: {
       if (groups[name].length > 0) projected.push(...groups[name]);
       else marker(`${name}-placeholder`);
     };
+    if (liveStart >= 0 && liveStart < pinnedStart)
+      projected.push(...items.slice(liveStart, pinnedStart));
     marker("pinned-header");
     projected.push(...groups.pinned);
-    if (liveStart >= 0) projected.push(...items.slice(liveStart, divider));
     marker("pinned-divider");
     section("active");
     if (
@@ -334,7 +335,7 @@ export function createSidebarSortingStrategy(input: {
         item.kind === "thread" && item.key === active.key && active.section !== item.section;
       if (
         item.kind === "marker" &&
-        (item.marker === "pinned-header" || item.marker === "pinned-divider")
+        (item.marker === "pinned-header" || item.marker === "pinned-divider" || isLiveHeader(item))
       ) {
         // Each boundary cancels the list's 1px gap with a negative margin.
         return (rect?.height ?? 0) - 1;

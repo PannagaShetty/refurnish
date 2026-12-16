@@ -19,6 +19,7 @@ import {
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
 import * as React from "react";
+import * as DateTime from "effect/DateTime";
 import { type M, mSource, msg } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import {
@@ -39,6 +40,7 @@ import type { AsyncResult } from "effect/reactivity";
 import {
   effectiveSnoozed,
   hasUnseenRunFailure,
+  threadWokeAt,
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -100,6 +102,82 @@ export function listsOwnSidebarRow(
   if (thread.delegatedFrom == null) return true;
   const status = resolveThreadListRowStatus(thread);
   return status === "approval" || status === "input" || status === "action";
+}
+
+/**
+ * Why a row lifts above the pins: it needs the user, or it holds a result the user has not read.
+ * Null leaves it in its own place, so starting or finishing work never moves it.
+ */
+export type SidebarLift = "needs" | "unread";
+
+export function resolveSidebarLift(
+  thread: SidebarThreadSummary,
+  input: {
+    readonly lastVisitedAt: string | undefined;
+    readonly now: string;
+    /** When the newest subagent ask under the thread was made, if one waits. */
+    readonly childAskedAt?: number | undefined;
+  },
+): { readonly lift: SidebarLift; readonly at: number } | null {
+  const visited = { ...thread, lastVisitedAt: input.lastVisitedAt };
+  const status = resolveThreadListRowStatus(visited);
+  const planReady =
+    status === "ready" && thread.interactionMode === "plan" && thread.hasActionableProposedPlan;
+  if (
+    status === "approval" ||
+    status === "input" ||
+    status === "action" ||
+    status === "request" ||
+    status === "failed" ||
+    status === "limited" ||
+    planReady
+  ) {
+    // Newest ask first: the thread's own request, else a child's, else when it stopped.
+    const askedAt = thread.source.pendingRuntimeRequest?.createdAt;
+    const at =
+      askedAt !== undefined
+        ? DateTime.toEpochMillis(askedAt)
+        : (input.childAskedAt ??
+          (Date.parse(
+            thread.pendingUserInputAt ?? thread.latestRun?.completedAt ?? thread.updatedAt,
+          ) ||
+            0));
+    return { lift: "needs", at };
+  }
+  const wokeAt = threadWokeAt(thread, { now: input.now });
+  const woke =
+    wokeAt !== null &&
+    thread.settledOverride !== "settled" &&
+    (input.lastVisitedAt === undefined || Date.parse(input.lastVisitedAt) < Date.parse(wokeAt));
+  if (woke) return { lift: "unread", at: Date.parse(wokeAt) };
+  if (status === "ready" && hasUnseenCompletion(visited)) {
+    return { lift: "unread", at: Date.parse(thread.latestRun?.completedAt ?? "") || 0 };
+  }
+  return null;
+}
+
+/**
+ * The rows that keep their place, newest first by when they were made. A group lists as one
+ * block at its newest member's place, its members in the order they came.
+ */
+export function sortSidebarRowsByCreation<
+  T extends Pick<SidebarThreadSummary, "createdAt" | "group">,
+>(threads: readonly T[]): T[] {
+  const units = new Map<string, { at: number; index: number; members: T[] }>();
+  for (const [index, thread] of threads.entries()) {
+    const key = thread.group ? `group:${thread.group.id}` : `thread:${index}`;
+    const at = Date.parse(thread.createdAt) || 0;
+    const unit = units.get(key);
+    if (unit) {
+      unit.members.push(thread);
+      unit.at = Math.max(unit.at, at);
+    } else {
+      units.set(key, { at, index, members: [thread] });
+    }
+  }
+  return [...units.values()]
+    .toSorted((left, right) => right.at - left.at || left.index - right.index)
+    .flatMap((unit) => unit.members);
 }
 
 export const THREAD_JUMP_HINT_SHOW_DELAY_MS = 200;
@@ -276,6 +354,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     const item = items[i]!;
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
+    else if (item.marker === "pinned-header") section = "pinned";
     else if (item.marker === "working-header" || item.marker === "needs-header")
       section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
@@ -363,6 +442,7 @@ export function resolveSidebarDropTarget(
   for (const item of moved) {
     if (item.kind === "marker") {
       if (item.marker === "pinned-divider") currentSection = "active";
+      else if (item.marker === "pinned-header") currentSection = "pinned";
       else if (item.marker === "working-header" || item.marker === "needs-header")
         currentSection = "working";
       else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;

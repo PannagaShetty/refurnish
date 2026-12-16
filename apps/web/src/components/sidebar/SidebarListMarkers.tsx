@@ -76,17 +76,15 @@ export function SidebarSectionPlaceholder(props: {
 }
 
 export function SidebarDragBoundary(props: {
-  marker: "pinned-header" | "pinned-divider";
+  marker: "needs-header" | "working-header" | "pinned-header" | "pinned-divider";
   divider?: boolean;
 }) {
+  // Zero height always: the divider line appears during a drag without moving a row.
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn(
-        "pointer-events-none relative mx-2 -mb-px",
-        props.divider ? "h-[calc(1rem+2px)]" : "h-0",
-      )}
+      className="pointer-events-none relative mx-2 -mb-px h-0"
     >
       {props.marker === "pinned-divider" && (
         <span
