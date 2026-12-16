@@ -8,6 +8,17 @@
   --usage-track: color-mix(in srgb, var(--foreground) 12%, transparent);
   --usage-ink: color-mix(in srgb, var(--foreground) 55%, transparent);
   --usage-line: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --contrast-ring: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--ring) var(--appearance-contrast-base), var(--background)),
+    var(--appearance-contrast-target) var(--appearance-contrast-border-boost)
+  );
+}
+
+/* The thread under the pane is inert, but its fixed titlebar toggles stack above the pane and
+   would draw over the header's refresh and close buttons. */
+:has(> [data-usage-pane]) [inert] [data-workspace-titlebar-controls] {
+  visibility: hidden;
 }
 
 /* Header: three plain words, the current one in full text color. */
