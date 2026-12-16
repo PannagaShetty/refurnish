@@ -166,3 +166,31 @@
     transform: translateY(2px);
   }
 }
+/* Read aloud: its pause button leads the line; level and speed sit with its other controls. */
+[data-composer-status] [data-read-aloud-waveform] {
+  display: flex;
+  align-items: center;
+  width: 48px;
+}
+[data-composer-status] [data-read-aloud-speed] {
+  display: flex;
+  justify-content: flex-end;
+  width: 56px;
+}
+[data-composer-status] [data-read-aloud-speed] [data-slot="select-trigger"] {
+  min-height: 22px;
+  height: 22px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+[data-composer-status] [data-read-aloud-speed] [data-slot="select-trigger"]:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+@container composer-surface (max-width: 410px) {
+  [data-composer-status-line] [data-read-aloud-waveform] {
+    display: none;
+  }
+}

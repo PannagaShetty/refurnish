@@ -147,7 +147,7 @@ import {
   useRetainedContextPayloads,
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
-import { ReadAloudBar } from "./ReadAloudBar";
+import { useReadAloudStatusItem } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -3549,6 +3549,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 }),
           },
         ];
+  const readAloudStatusItem = useReadAloudStatusItem();
   const shelfItems = hasBlockingComposerTopDrawer
     ? bannerItems.filter(
         (item) =>
@@ -4762,7 +4763,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     >
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
-          <ReadAloudBar />
           {showComposerTopDrawer && <span hidden data-chat-composer-top-drawer="true" />}
         </ComposerBanner.Column>
         <ComposerStashBadge
@@ -5223,7 +5223,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
       </div>
-      <ComposerStatusLine items={shelfItems} />
+      <ComposerStatusLine
+        items={readAloudStatusItem ? [...shelfItems, readAloudStatusItem] : shelfItems}
+      />
     </form>
   );
   // Outside the form: React events bubble through portals into the composer's form handlers.
