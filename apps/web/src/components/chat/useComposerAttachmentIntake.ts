@@ -107,6 +107,12 @@ export function useComposerAttachmentIntake(input: {
     readonly committedIds: ReadonlyArray<string>;
   };
   readonly removeComposerImageFromDraft: (imageId: string) => void;
+  /** Shows the notice for a long paste folded into a file; without it the notice is a toast. */
+  readonly onLargePasteAttached?: (notice: {
+    readonly fileId: string;
+    readonly title: string;
+    readonly description: string;
+  }) => void;
   /** Omit when attachments live in their own tray, independent of editor selection. */
   readonly insertAttachmentReferences?: (
     references: ReadonlyArray<ComposerContextReference>,
@@ -157,6 +163,7 @@ export function useComposerAttachmentIntake(input: {
     addComposerImagesToDraft,
     addComposerFilesToDraft,
     removeComposerImageFromDraft,
+    onLargePasteAttached,
     insertAttachmentReferences,
     createLocalFileFallbackPathResolver,
     insertLocalFileFallbackPaths,
@@ -352,14 +359,20 @@ export function useComposerAttachmentIntake(input: {
       const storedFiles = addFilesToDraft(acceptedFiles, options?.selection);
       if (options?.source?._tag === "pasted-text" && storedFiles.length > 0) {
         const attached = storedFiles[0]!;
-        toastManager.add({
-          type: "info",
-          title: m(msg`Large paste attached as ${{ name: attached.name }}`),
-          description: m(
-            msg`${{ size: formatAttachmentSize(attached.sizeBytes, m, getFormattingLocale()) }} · Use ${{ shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V" }} to keep a large paste inline.`,
-          ),
-          data: { hideCopyButton: true },
-        });
+        const title = m(msg`Large paste attached as ${{ name: attached.name }}`);
+        const description = m(
+          msg`${{ size: formatAttachmentSize(attached.sizeBytes, m, getFormattingLocale()) }} · Use ${{ shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V" }} to keep a large paste inline.`,
+        );
+        if (onLargePasteAttached) {
+          onLargePasteAttached({ fileId: attached.id, title, description });
+        } else {
+          toastManager.add({
+            type: "info",
+            title,
+            description,
+            data: { hideCopyButton: true },
+          });
+        }
       }
     }
 

@@ -282,7 +282,14 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BookmarkIcon, BuildingIcon, PlayIcon, ReplyIcon } from "~/classicIcons";
+import {
+  ArrowRightIcon,
+  BookmarkIcon,
+  BuildingIcon,
+  FileTextIcon,
+  PlayIcon,
+  ReplyIcon,
+} from "~/classicIcons";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
@@ -3783,6 +3790,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       : { insertedCount: 0, failedEntries: entries };
   };
   const insertLocalFileFallbackPathsStable = useStableCallback(insertLocalFileFallbackPaths);
+  // A long paste folded into a file says so in the status line while that file is in this draft.
+  const [largePasteNotice, setLargePasteNotice] = useState<{
+    readonly fileId: string;
+    readonly targetKey: string;
+    readonly title: string;
+    readonly description: string;
+  } | null>(null);
 
   const { addComposerAttachments, stageComposerAttachments, removeComposerImage, foldPastedText } =
     useComposerAttachmentIntake({
@@ -3811,6 +3825,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       addComposerImagesToDraft,
       addComposerFilesToDraft,
       removeComposerImageFromDraft,
+      onLargePasteAttached: (notice) =>
+        setLargePasteNotice({ ...notice, targetKey: attachmentTargetKey }),
       createLocalFileFallbackPathResolver,
       insertLocalFileFallbackPaths: insertLocalFileFallbackPathsStable,
     });
@@ -4703,6 +4719,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ...shelfItems,
     ...(promptLengthItem ? [promptLengthItem] : []),
     ...(readAloudStatusItem ? [readAloudStatusItem] : []),
+    ...(largePasteNotice &&
+    largePasteNotice.targetKey === attachmentTargetKey &&
+    composerFiles.some((file) => file.id === largePasteNotice.fileId)
+      ? [
+          {
+            id: "large-paste",
+            variant: "info" as const,
+            icon: <FileTextIcon />,
+            title: largePasteNotice.title,
+            description: largePasteNotice.description,
+            announcement: largePasteNotice.title,
+            dismissLabel: gt`Dismiss large paste notice`,
+            onDismiss: () => setLargePasteNotice(null),
+          },
+        ]
+      : []),
     ...(stashQueue.length > 0
       ? [
           {
