@@ -1,4 +1,4 @@
-import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { Outlet, createFileRoute, redirect, useMatches } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
@@ -12,22 +12,31 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
+  // Settings is a pane over the thread it opened from; Usage is a modal over the whole app.
+  const settingsOpen = useMatches({
+    select: (matches) => matches.some((match) => isSettingsPage(match.pathname)),
+  });
+  const settingsPane = modalOpen && settingsOpen ? <Outlet /> : null;
   return (
     <>
       {shownTarget?.kind === "server" && !modalOpen ? (
         <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
       ) : null}
       {shownTarget ? (
-        <ThreadRouteView target={shownTarget} background={modalOpen} />
+        <ThreadRouteView target={shownTarget} background={modalOpen} overlay={settingsPane} />
       ) : modalOpen ? (
-        <SidebarInset className="h-dvh" />
+        <SidebarInset className="h-dvh">{settingsPane}</SidebarInset>
       ) : (
         <Outlet />
       )}
-      {modalOpen ? <Outlet /> : null}
-      <GlobalVoiceInputIndicator hidden={modalOpen} />
+      {modalOpen && !settingsOpen ? <Outlet /> : null}
+      <GlobalVoiceInputIndicator hidden={modalOpen && !settingsOpen} />
     </>
   );
+}
+
+function isSettingsPage(pathname: string) {
+  return pathname === "/settings" || pathname.startsWith("/settings/");
 }
 
 export const Route = createFileRoute("/_chat")({

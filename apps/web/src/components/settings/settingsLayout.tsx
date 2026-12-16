@@ -538,12 +538,17 @@ export function SettingsRow({
             ) : null}
           </div>
           {description ? (
-            <p className="max-w-2xl text-pretty text-xs leading-normal text-muted-foreground">
+            <p
+              data-settings-row-description=""
+              className="max-w-2xl text-pretty text-xs leading-normal text-muted-foreground"
+            >
               {description}
             </p>
           ) : null}
           {renderedStatus ? (
-            <div className="pt-0.5 text-xs text-muted-foreground">{renderedStatus}</div>
+            <div data-settings-row-status="" className="pt-0.5 text-xs text-muted-foreground">
+              {renderedStatus}
+            </div>
           ) : null}
         </div>
         {renderedControl ? (
@@ -773,7 +778,11 @@ export function SettingsPageContainer({
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
-        <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
+        {/* Settings is one narrow column; only a page that asks for room grows past it. */}
+        <WorkspacePageContainer
+          width={width}
+          className={cn("gap-8", width === "readable" && "max-w-2xl", className)}
+        >
           <SettingsScopeSentence />
           {children}
         </WorkspacePageContainer>
