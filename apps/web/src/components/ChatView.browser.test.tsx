@@ -25,6 +25,7 @@ import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { startMainAppLocationTracking } from "~/components/sidebar/mainAppLocation";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
@@ -1201,3 +1202,79 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   // The focused surface (a terminal, when one has focus) must not also receive the F2.
   expect(focusedKeys).toEqual([]);
 });
+
+it.each(["sidebar", "palette", "draft"] as const)(
+  "settings opened from the %s over a thread keeps the app and the thread's composer working",
+  async (from) => {
+    await page.viewport(1400, 900);
+    const thread = threadWithHistory(`settings-over-${from}`, 1);
+    using _environment = installFakeEnvironment([thread]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const draftId = DraftId.make(`draft-settings-over-${from}`);
+    if (from === "draft") {
+      useComposerDraftStore
+        .getState()
+        .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+          threadId: ThreadId.make(`thread-settings-over-${from}`),
+        });
+    }
+    const threadPath = from === "draft" ? `/draft/${draftId}` : `/${ENVIRONMENT_ID}/${thread.id}`;
+    const router = getRouter(createMemoryHistory({ initialEntries: [threadPath] }));
+    await router.load();
+    // App startup records where Settings returns to.
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    // The settings list has its own composer editor, the prompt font preview.
+    const editor = page.getByRole("textbox", { name: /^Message / });
+    const search = page.getByRole("textbox", { name: "Search settings" });
+    const crash = page.getByText("Something went wrong.");
+    await expect.element(editor).toBeVisible();
+    await userEvent.click(editor);
+    await insertText("before");
+    await expect.element(editor).toHaveTextContent("before");
+
+    const openSettings = async () => {
+      if (from === "palette") {
+        await userEvent.keyboard("{Control>}k{/Control}");
+        await userEvent.keyboard("Open settings");
+        await userEvent.click(page.getByRole("option", { name: "Open settings" }));
+      } else {
+        await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
+      }
+      await expect.element(search.or(crash)).toBeVisible();
+      await expect.element(crash).not.toBeInTheDocument();
+      await expect.element(search).toBeVisible();
+      expect(router.state.location.pathname).toBe("/settings");
+    };
+    const leaveSettings = async () => {
+      await userEvent.keyboard("{Escape}");
+      await expect.element(search).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(threadPath);
+    };
+
+    await openSettings();
+    // The list keeps the preview in a hidden row until a search matches it.
+    await vi.waitFor(
+      () => expect(document.querySelector('[aria-label="Prompt font preview"]')).not.toBeNull(),
+      { timeout: 10_000 },
+    );
+    await leaveSettings();
+    // With its pages loaded, the list now mounts the preview editor in the navigation's render.
+    await openSettings();
+    await leaveSettings();
+
+    await expect.element(crash).not.toBeInTheDocument();
+    await userEvent.click(editor);
+    await insertText(" after");
+    await vi.waitFor(() => {
+      expect(editor.element().textContent).toContain("before");
+      expect(editor.element().textContent).toContain("after");
+    });
+  },
+);
