@@ -2067,13 +2067,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
         className={cn(
           "min-w-0 truncate text-start text-inbox-title transition-colors motion-reduce:transition-none",
-          // A reply nobody has read is the one title that stands out by weight.
-          kind === "unread" ? "font-medium" : "font-normal",
+          // Every title keeps its weight. A row that needs nothing is softer, still readable.
+          "font-medium",
           isRegeneratingTitle
             ? "relative text-muted-foreground"
             : props.isActive || isSelected || kind !== "quiet"
               ? "text-sidebar-foreground"
-              : "text-sidebar-foreground/60 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
+              : "text-sidebar-foreground/80 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
         )}
         dir={textDirection(thread.title)}
       >
@@ -2083,8 +2083,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null}
       </span>
     );
-    // A row that asks shows no time. A quiet row says still what it is doing, or its age when
-    // idle; nothing on it moves or ticks.
+    // A quiet row says what it is doing and for how long, so a thread stuck for an hour shows;
+    // an idle row shows its age. A row that asks shows how long it has waited on the user.
     const stillWord =
       status === "preparing" || status === "working"
         ? gt({ context: "sidebar row: the thread is at work" })`working`
@@ -2093,10 +2093,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : status === "connecting" || status === "reconnecting" || status === "offline"
             ? (topStatus?.label.toLocaleLowerCase() ?? null)
             : null;
+    const stillSince =
+      status === "preparing" || status === "working"
+        ? resolveWorkingStartedAt(thread)
+        : status === "waiting"
+          ? (thread.latestRun?.completedAt ?? null)
+          : null;
     const inboxTime = pendingSync ? (
       <PendingSyncLabel />
-    ) : kind === "needs" ? null : kind === "quiet" && stillWord !== null ? (
-      <span>{stillWord}</span>
+    ) : kind === "quiet" && stillWord !== null ? (
+      <span className="inline-flex items-baseline gap-1">
+        <span>{stillWord}</span>
+        {stillSince !== null ? (
+          <span aria-hidden>
+            <WorkingDuration environmentId={thread.environmentId} startedAt={stillSince} />
+          </span>
+        ) : null}
+      </span>
     ) : (
       <InboxTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
     );

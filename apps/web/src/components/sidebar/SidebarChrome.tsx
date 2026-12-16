@@ -24,6 +24,8 @@ import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { observeResize } from "~/lib/observeResize";
+import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
+import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
 import "./SidebarFooterLine.css";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -129,8 +131,9 @@ function SidebarHistoryShelfPublisher({
 }
 
 /**
- * Home, Usage and Settings as three quiet words in the section label style. On a project, pull
- * request, issue or workflow page, Home reads Back and returns to the last main app view.
+ * Pull requests, Issues, Usage and Settings as quiet words in the section label style. There is
+ * no Home word: any thread row or New thread goes there. On a project, pull request, issue or
+ * workflow page a Back word leads the line and returns to the last main app view.
  */
 const SidebarFooterWords = memo(function SidebarFooterWords() {
   const gt = useGT();
@@ -159,14 +162,27 @@ const SidebarFooterWords = memo(function SidebarFooterWords() {
           <span aria-hidden>{"← "}</span>
           <T>Back</T>
         </button>
-      ) : (
+      ) : null}
+      {!hiddenEntries.includes("pullRequests") && (
         <Link
-          to="/"
+          to="/pull-requests"
+          search={readPullRequestListPreferences()}
           data-sidebar-footer-word=""
-          aria-current={pathname === "/" ? "page" : undefined}
+          aria-current={pathname === "/pull-requests" ? "page" : undefined}
           onClick={closeMobileSidebar}
         >
-          {gt`Home`}
+          {gt`Pull requests`}
+        </Link>
+      )}
+      {!hiddenEntries.includes("issues") && (
+        <Link
+          to="/issues"
+          search={readIssueListPreferences()}
+          data-sidebar-footer-word=""
+          aria-current={pathname === "/issues" ? "page" : undefined}
+          onClick={closeMobileSidebar}
+        >
+          {gt`Issues`}
         </Link>
       )}
       {!hiddenEntries.includes("usage") && (
