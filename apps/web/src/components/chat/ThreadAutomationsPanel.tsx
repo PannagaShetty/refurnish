@@ -160,7 +160,7 @@ export function ThreadAutomationsPanel(props: {
             <ThreadDetailsControl
               size="icon-xs"
               variant="ghost"
-              part="icon"
+              part="headingIcon"
               aria-label={gt`Manage scheduled tasks`}
               onClick={() =>
                 void navigate({

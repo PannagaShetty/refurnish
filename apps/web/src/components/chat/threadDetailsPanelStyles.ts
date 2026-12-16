@@ -36,6 +36,9 @@ export const THREAD_DETAILS_PANEL_CHEVRON_CLASS = "size-4 shrink-0 text-muted-fo
 
 export const THREAD_DETAILS_PANEL_ICON_ACTION_CLASS = `size-6 justify-center rounded-md border-transparent bg-transparent p-0 sm:size-6 ${THREAD_DETAILS_PANEL_ROW_SURFACE_CLASS}`;
 
+// Section heading actions rest in the heading's muted ink and brighten while in use.
+export const THREAD_DETAILS_PANEL_HEADING_ICON_ACTION_CLASS = `${THREAD_DETAILS_PANEL_ICON_ACTION_CLASS} text-muted-foreground hover:text-foreground focus-visible:text-foreground aria-expanded:text-foreground data-pressed:text-foreground data-popup-open:text-foreground`;
+
 export const THREAD_DETAILS_PANEL_META_ACTION_CLASS = `h-6 gap-1 rounded-md border-transparent px-1.5 text-xs font-medium text-muted-foreground ${THREAD_DETAILS_PANEL_ROW_SURFACE_CLASS}`;
 
 export const THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS = `group/details-split flex w-full items-center rounded-lg ${THREAD_DETAILS_PANEL_SPLIT_GROUP_SURFACE_CLASS}`;

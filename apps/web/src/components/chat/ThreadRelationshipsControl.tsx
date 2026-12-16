@@ -1332,7 +1332,7 @@ export function ThreadRelationshipsPanel(props: {
                       <ThreadDetailsControl
                         size="icon-xs"
                         variant="ghost"
-                        part="icon"
+                        part="headingIcon"
                         data-lineage-subagents
                         aria-label={panelLabel}
                         aria-expanded={subagentsOpen}
@@ -1352,7 +1352,7 @@ export function ThreadRelationshipsPanel(props: {
                         <ThreadDetailsControl
                           size="icon-xs"
                           variant="ghost"
-                          part="icon"
+                          part="headingIcon"
                           aria-label={gt`More thread actions`}
                           disabled={busyAction !== null}
                         />
