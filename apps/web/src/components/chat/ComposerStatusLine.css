@@ -78,7 +78,12 @@
   width: 13px;
   height: 13px;
 }
-[data-composer-status] :is([data-slot="button"], [data-composer-status-toggle]):enabled:hover {
+[data-composer-status]
+  :is(
+    [data-slot="button"],
+    [data-composer-status-toggle],
+    [data-composer-status-count]
+  ):enabled:hover {
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
   color: var(--foreground);
 }
@@ -87,7 +92,8 @@
   outline-offset: -1px;
   box-shadow: inset 0 0 0 1px var(--ring);
 }
-[data-composer-status-toggle] {
+[data-composer-status-toggle],
+[data-composer-status-count] {
   display: inline-flex;
   flex: none;
   align-items: center;

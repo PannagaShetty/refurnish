@@ -136,7 +136,7 @@ import {
   useComposerThreadDraft,
 } from "../../composerDraftStore";
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
-import { ComposerStashBadge } from "./ComposerStashBadge";
+import { ComposerStashButton } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
@@ -146,7 +146,6 @@ import {
   reconcileAttachmentContextReferences,
   useRetainedContextPayloads,
 } from "./composerContextUndo";
-import { ComposerBanner } from "./ComposerBanner";
 import { useReadAloudStatusItem } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
@@ -283,7 +282,7 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "~/classicIcons";
+import { ArrowRightIcon, BookmarkIcon, BuildingIcon, PlayIcon, ReplyIcon } from "~/classicIcons";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
@@ -4761,17 +4760,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-form="true"
       {...threadContextDropTargetProps()}
     >
-      <ComposerBanner.Dock>
-        <ComposerBanner.Column>
-          {showComposerTopDrawer && <span hidden data-chat-composer-top-drawer="true" />}
-        </ComposerBanner.Column>
-        <ComposerStashBadge
-          count={stashQueue.length}
-          menuOpen={isStashMenuOpen}
-          pulseKey={stashPulseKey}
-          onToggleMenu={toggleStashMenuStable}
-        />
-      </ComposerBanner.Dock>
+      {showComposerTopDrawer && <span hidden data-chat-composer-top-drawer="true" />}
       {showComposerAttachAction && !speechInput.freezesEditor ? (
         <ComposerAttachInput
           ref={composerAttachInputRef}
@@ -5224,7 +5213,28 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </div>
       </div>
       <ComposerStatusLine
-        items={readAloudStatusItem ? [...shelfItems, readAloudStatusItem] : shelfItems}
+        items={[
+          ...shelfItems,
+          ...(readAloudStatusItem ? [readAloudStatusItem] : []),
+          ...(stashQueue.length > 0
+            ? [
+                {
+                  id: "stash",
+                  variant: "default" as const,
+                  icon: <BookmarkIcon />,
+                  title: gt({ context: "noun, saved prompts set aside for later" })`Stash`,
+                  actions: (
+                    <ComposerStashButton
+                      count={stashQueue.length}
+                      menuOpen={isStashMenuOpen}
+                      pulseKey={stashPulseKey}
+                      onToggleMenu={toggleStashMenuStable}
+                    />
+                  ),
+                },
+              ]
+            : []),
+        ]}
       />
     </form>
   );
