@@ -1166,8 +1166,9 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    // Rows keep their place while they work: there is no Working section to open.
-    expect(screen.container.querySelector('[data-sidebar-row="shelf:working"]')).toBeNull();
+    // A working thread lists under the Working heading.
+    const working = screen.getByRole("button", { name: "Working 1" });
+    if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
@@ -1375,7 +1376,7 @@ describe("sidebar thread card layout", () => {
 });
 
 describe("sidebar order", () => {
-  it("lists needs, then unread, then pins, then the rest by creation, with no headings", async () => {
+  it("lists pins, then needs and unread under Needs you, then the rest by creation", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
@@ -1444,8 +1445,12 @@ describe("sidebar order", () => {
     const order = [...screen.container.querySelectorAll<HTMLElement>("li[data-thread-item]")].map(
       (row) => row.dataset.threadItem!.split(":").at(-1),
     );
-    expect(order).toEqual(["asks-approval", "unread-reply", "pinned-idle", "new-idle", "old-idle"]);
-    expect(screen.container.querySelector("[data-sidebar-row^='shelf:']")).toBeNull();
+    expect(order).toEqual(["pinned-idle", "asks-approval", "unread-reply", "new-idle", "old-idle"]);
+    // Only sections with threads have a heading; settled and snoozed stay out of the list.
+    const headings = [
+      ...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row^='shelf:']"),
+    ].map((heading) => heading.dataset.sidebarRow);
+    expect(headings).toEqual(["shelf:pinned", "shelf:needs"]);
   });
 });
 
