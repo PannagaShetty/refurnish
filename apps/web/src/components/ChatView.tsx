@@ -2195,7 +2195,9 @@ export default function ChatView(props: ChatViewProps) {
     !embedded &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
+      // Classic keeps the branch, worktree and machine row under the composer in every thread:
+      // its layout is built around that row, so the stock opt-in setting does not apply here.
+      persistInActiveThreads: true,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
     });
   const terminalShortcutLabelOptions = {
