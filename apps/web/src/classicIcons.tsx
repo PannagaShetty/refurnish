@@ -176,12 +176,16 @@ function draw(name: string, body: ReactNode): LucideIcon {
       strokeWidth = 2,
       absoluteStrokeWidth,
       className = "",
+      style,
       children,
       ...props
     },
     ref,
   ) {
-    const weight = Number(strokeWidth) * (absoluteStrokeWidth ? 16 / (Number(size) || 16) : 2 / 3);
+    // Pierre's 16px glyphs are 1.25 wide. The width goes in `style` so a `stroke-*` class sized
+    // for a 24 grid cannot thicken these next to them.
+    const weight =
+      (Number(strokeWidth) / 2) * (absoluteStrokeWidth ? 20 / (Number(size) || 16) : 1.25);
     return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -192,6 +196,7 @@ function draw(name: string, body: ReactNode): LucideIcon {
         fill="none"
         stroke={color}
         strokeWidth={weight}
+        style={{ strokeWidth: weight, ...style }}
         strokeLinecap="round"
         strokeLinejoin="round"
         className={"lucide lucide-" + name + " " + className}
