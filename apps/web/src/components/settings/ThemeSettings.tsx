@@ -878,35 +878,40 @@ export function ThemeLibrary({
 
   return (
     <div className="space-y-3">
-      <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
-        {setting("color-scheme").title}
-      </h3>
-      {renderModeTiles()}
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 pt-5 sm:px-4">
-        <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() =>
-              openThemeEditor({
-                editingThemeId: null,
-                seedThemeId: activeThemeForAppearance?.id ?? null,
-                seedName: null,
-                initialAppearance,
-              })
-            }
-          >
-            <PaintbrushIcon />
-            <T>Create theme</T>
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
-            <PlusIcon />
-            <T>Add theme</T>
-          </Button>
-        </div>
+      {/* Each half is its own search result, so the settings list can show one without the other. */}
+      <div id={setting("color-scheme").id} className="space-y-3">
+        <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
+          {setting("color-scheme").title}
+        </h3>
+        {renderModeTiles()}
       </div>
-      {renderPairGrid()}
+      <div id={setting("theme").id} className="space-y-3">
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 pt-5 sm:px-4">
+          <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                openThemeEditor({
+                  editingThemeId: null,
+                  seedThemeId: activeThemeForAppearance?.id ?? null,
+                  seedName: null,
+                  initialAppearance,
+                })
+              }
+            >
+              <PaintbrushIcon />
+              <T>Create theme</T>
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
+              <PlusIcon />
+              <T>Add theme</T>
+            </Button>
+          </div>
+        </div>
+        {renderPairGrid()}
+      </div>
       <ThemeImportDialog
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();
