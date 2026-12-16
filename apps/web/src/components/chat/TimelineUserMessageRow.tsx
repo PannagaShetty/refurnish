@@ -26,7 +26,9 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import * as Schema from "effect/Schema";
 import { memo, use, useState, type ReactNode } from "react";
+import { readLocalStorageValue, writeLocalStorageValue } from "~/hooks/useLocalStorage";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -106,9 +108,19 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 const MEDIA_EDGE_CLASS_NAME =
   "relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-black/9 dark:after:ring-white/12";
 
-// Attachments carry no dimensions. Remembering them lets a row that scrolls back into view
-// reserve the image's exact frame before it loads.
-const loneImageNaturalSizes = new Map<string, { width: number; height: number }>();
+const LONE_IMAGE_SIZES_KEY = "t3code:message-image-sizes";
+const StoredLoneImageSizes = Schema.Array(
+  Schema.Struct({ id: Schema.String, width: Schema.Number, height: Schema.Number }),
+);
+const NO_STORED_SIZES: typeof StoredLoneImageSizes.Type = [];
+
+// Attachments carry no dimensions. Remembering them, across reloads too, lets a row reserve the
+// image's exact frame before it loads, so the timeline does not move when it arrives.
+const loneImageNaturalSizes = new Map<string, { width: number; height: number }>(
+  readLocalStorageValue(LONE_IMAGE_SIZES_KEY, NO_STORED_SIZES, StoredLoneImageSizes).map(
+    ({ id, width, height }) => [id, { width, height }],
+  ),
+);
 
 function rememberLoneImageSize(id: string, size: { width: number; height: number }) {
   loneImageNaturalSizes.delete(id);
@@ -117,6 +129,12 @@ function rememberLoneImageSize(id: string, size: { width: number; height: number
     const oldest = loneImageNaturalSizes.keys().next().value;
     if (oldest !== undefined) loneImageNaturalSizes.delete(oldest);
   }
+  writeLocalStorageValue(
+    LONE_IMAGE_SIZES_KEY,
+    Array.from(loneImageNaturalSizes, ([storedId, stored]) => ({ id: storedId, ...stored })),
+    NO_STORED_SIZES,
+    StoredLoneImageSizes,
+  );
 }
 
 /** The frame takes the image's own shape, so its corners clip the image and no band shows. */
