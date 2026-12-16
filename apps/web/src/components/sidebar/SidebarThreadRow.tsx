@@ -1004,18 +1004,12 @@ function InboxStatusMark(props: { status: ThreadListStatus; unread: boolean; wok
   );
 }
 
-/** The time on an inbox row; it warms once a thread has waited on the user for ten minutes. */
-function InboxTimeLabel(props: { timestamp: string | null; waitsOnYou: boolean }) {
+function InboxTimeLabel(props: { timestamp: string | null }) {
   const nowMinute = useNowMinute();
   const m = useMessages();
   if (props.timestamp === null) return null;
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
-  const waitedLong = props.waitsOnYou && nowMs - Date.parse(props.timestamp) >= 10 * 60_000;
-  return (
-    <span className={waitedLong ? "text-warning-foreground/80" : undefined}>
-      {compactSidebarTimeLabel(props.timestamp, nowMs, m)}
-    </span>
-  );
+  return <span>{compactSidebarTimeLabel(props.timestamp, nowMs, m)}</span>;
 }
 
 type SidebarThreadRowProps = {
@@ -2131,10 +2125,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ) : durationStart !== null ? (
       <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
     ) : (
-      <InboxTimeLabel
-        timestamp={resolveThreadActivityTimestamp(thread)}
-        waitsOnYou={needsYou && status !== "failed"}
-      />
+      <InboxTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
     );
     const reason = pendingSync
       ? null

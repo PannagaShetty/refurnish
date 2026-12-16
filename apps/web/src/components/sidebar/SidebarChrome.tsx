@@ -1,6 +1,7 @@
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuShortcut } from "../ui/menu";
 import {
   LaptopIcon,
+  SquareMenuIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
@@ -234,10 +235,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
             <Menu>
               <MenuTrigger
                 render={
-                  <SidebarMenuButton size="icon" aria-label={gt`Navigation`} title={machine} />
+                  <SidebarMenuButton
+                    size="icon"
+                    aria-label={gt`Navigation`}
+                    title={gt`Navigation`}
+                  />
                 }
               >
-                <LaptopIcon />
+                <SquareMenuIcon />
               </MenuTrigger>
               <MenuPopup align="start" side="top">
                 <MenuItem
@@ -252,32 +257,33 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
                     <span className="ms-auto truncate text-muted-foreground">{machine}</span>
                   ) : null}
                 </MenuItem>
-                <HistoryNavigationItem direction="back" />
-                <HistoryNavigationItem direction="forward" />
+                {typeof window !== "undefined" && window.navigation ? (
+                  <>
+                    <HistoryNavigationItem direction="back" />
+                    <HistoryNavigationItem direction="forward" />
+                  </>
+                ) : null}
+                {pullRequestsSupported && !hiddenEntries.includes("pullRequests") && (
+                  <MenuItem onClick={handlePullRequestsClick}>
+                    <PullRequestGlyph.pullRequest />
+                    <MenuItemLabel>{gt`Pull requests`}</MenuItemLabel>
+                  </MenuItem>
+                )}
+                {issuesSupported && !hiddenEntries.includes("issues") && (
+                  <MenuItem onClick={handleIssuesClick}>
+                    <IssueGlyph.issue />
+                    <MenuItemLabel>{gt`Issues`}</MenuItemLabel>
+                  </MenuItem>
+                )}
+                {!hiddenEntries.includes("usage") && (
+                  <MenuItem onClick={handleUsageClick}>
+                    <ChartNoAxesColumnIcon />
+                    <MenuItemLabel>{gt`Usage`}</MenuItemLabel>
+                  </MenuItem>
+                )}
               </MenuPopup>
             </Menu>
           </SidebarMenuItem>
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
-          ) : null}
           <li aria-hidden className="flex-1" />
           <SidebarUtilityItem
             icon={
