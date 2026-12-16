@@ -2399,8 +2399,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   // Keep history discoverable when there is no inbox to show. During reordering,
   // the settled header also serves as a drop target.
-  const inboxEmpty = !hasProjectFolders && pinnedThreads.length + needsThreads.length +
-    workingThreads.length + activeThreads.length + draftIds.length === 0;
+  const inboxEmpty =
+    !hasProjectFolders &&
+    pinnedThreads.length +
+      needsThreads.length +
+      workingThreads.length +
+      activeThreads.length +
+      draftIds.length ===
+      0;
   const revealShelf = (shelf: "snoozed" | "settled") => {
     if (isSearchingThreads) clearThreadSearch();
     if (shelf === "snoozed" && !snoozedShelfExpanded) toggleSnoozedShelf();
@@ -4293,7 +4299,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "snoozed-header":
-                          if (!inboxEmpty && !snoozedShelfExpanded && visibleSnoozedThreads.length === 0) break;
+                          if (
+                            !inboxEmpty &&
+                            !snoozedShelfExpanded &&
+                            visibleSnoozedThreads.length === 0
+                          )
+                            break;
                           items.push(
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
@@ -4309,7 +4320,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "settled-header":
-                          if (from === null && renderedSettledThreads.length === 0 && (settledCount === 0 || (!inboxEmpty && !settledShelfExpanded))) break;
+                          if (
+                            from === null &&
+                            renderedSettledThreads.length === 0 &&
+                            (settledCount === 0 || (!inboxEmpty && !settledShelfExpanded))
+                          )
+                            break;
                           items.push(
                             <SidebarSectionHeader
                               key="settled-shelf-header"

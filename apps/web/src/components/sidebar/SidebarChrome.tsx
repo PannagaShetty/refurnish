@@ -1,4 +1,12 @@
-import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator, MenuShortcut } from "../ui/menu";
+import {
+  Menu,
+  MenuTrigger,
+  MenuPopup,
+  MenuItem,
+  MenuItemLabel,
+  MenuSeparator,
+  MenuShortcut,
+} from "../ui/menu";
 import {
   AlarmClockIcon,
   ArchiveIcon,
@@ -185,7 +193,10 @@ interface SidebarUtilityProps {
 }
 
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
-  machine, snoozedCount, settledCount, onRevealShelf,
+  machine,
+  snoozedCount,
+  settledCount,
+  onRevealShelf,
 }: SidebarUtilityProps) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -289,14 +300,18 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
                   <MenuItem onClick={() => onRevealShelf("snoozed")}>
                     <AlarmClockIcon />
                     <MenuItemLabel>{gt({ context: "sidebar section" })`Snoozed`}</MenuItemLabel>
-                    <span className="ms-auto text-muted-foreground tabular-nums">{snoozedCount}</span>
+                    <span className="ms-auto text-muted-foreground tabular-nums">
+                      {snoozedCount}
+                    </span>
                   </MenuItem>
                 ) : null}
                 {settledCount > 0 ? (
                   <MenuItem onClick={() => onRevealShelf("settled")}>
                     <ArchiveIcon />
                     <MenuItemLabel>{gt({ context: "sidebar section" })`Settled`}</MenuItemLabel>
-                    <span className="ms-auto text-muted-foreground tabular-nums">{settledCount}</span>
+                    <span className="ms-auto text-muted-foreground tabular-nums">
+                      {settledCount}
+                    </span>
                   </MenuItem>
                 ) : null}
                 {pullRequestsSupported && !hiddenEntries.includes("pullRequests") && (

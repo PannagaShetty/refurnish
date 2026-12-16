@@ -253,7 +253,11 @@ export const ChatHeader = memo(function ChatHeader({
                   <span className="inline-flex size-6 items-center justify-center" />
                 )
               }
-              label={onNewThreadInProject ? gt`New thread in ${{ project: activeProjectName }}` : activeProjectName}
+              label={
+                onNewThreadInProject
+                  ? gt`New thread in ${{ project: activeProjectName }}`
+                  : activeProjectName
+              }
             >
               <ProjectFavicon project={activeProject} className="size-4" />
             </SharedTooltipTrigger>

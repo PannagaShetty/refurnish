@@ -32,7 +32,9 @@ function ConfiguredT3ConnectSidebarAvatar({ compact }: { compact: boolean }) {
         elements: {
           avatarBox: compact ? "size-6!" : "size-7",
           // Clerk's unlayered trigger reset (padding, radius, background) beats layered utilities.
-          userButtonTrigger: compact ? "rounded-full! p-1! hover:bg-sidebar-row-hover!" : "mb-1! rounded-lg! p-1! hover:bg-sidebar-row-hover!",
+          userButtonTrigger: compact
+            ? "rounded-full! p-1! hover:bg-sidebar-row-hover!"
+            : "mb-1! rounded-lg! p-1! hover:bg-sidebar-row-hover!",
         },
       }}
     >
