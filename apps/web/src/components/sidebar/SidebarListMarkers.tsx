@@ -113,7 +113,7 @@ export function SidebarDragBoundary(props: {
 export function SidebarSectionHeader(props: {
   marker: "needs-header" | "working-header" | "snoozed-header" | "settled-header";
   label: string;
-  /** A muted trailing count. */
+  /** Shown beside the label so every section keeps its divider. */
   count: number;
   className?: string;
   dragging?: boolean;
@@ -133,9 +133,11 @@ export function SidebarSectionHeader(props: {
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
       >
         {props.label}
+        <span className="ms-1.5 text-inbox-detail font-normal tabular-nums opacity-80">
+          {props.count}
+        </span>
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
   );

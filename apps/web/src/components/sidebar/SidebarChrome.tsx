@@ -1,6 +1,6 @@
-import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel } from "../ui/menu";
+import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuShortcut } from "../ui/menu";
 import {
-  EllipsisIcon,
+  LaptopIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
@@ -32,7 +32,6 @@ import {
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
 import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
 import {
   SidebarFooter,
   SidebarMenu,
@@ -86,14 +85,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
-        <div className="hidden shrink-0 items-center md:ml-[var(--workspace-titlebar-content-left)] md:flex">
-          {isElectron ? (
-            <div className="hidden items-center md:flex">
-              <HistoryNavigationButton direction="back" onBackdrop={backdropVariant !== null} />
-              <HistoryNavigationButton direction="forward" onBackdrop={backdropVariant !== null} />
-            </div>
-          ) : null}
-        </div>
+        <div className="hidden md:ml-[var(--workspace-titlebar-content-left)] md:block" />
         {pillLabel ? (
           <div className="ml-1 flex h-7 items-center">
             <Badge data-environment-identification="pill" size="sm" variant="secondary">
@@ -127,19 +119,13 @@ export function SidebarBrandWidthProbe({
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
         <div className="w-22" />
-        {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
+        {isElectron ? <div className="w-2" /> : null}
       </div>
     </div>
   );
 }
 
-function HistoryNavigationButton({
-  direction,
-  onBackdrop,
-}: {
-  direction: HistoryDirection;
-  onBackdrop: boolean;
-}) {
+function HistoryNavigationItem({ direction }: { direction: HistoryDirection }) {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const enabled = useCanNavigateHistory(direction);
   const gt = useGT();
@@ -150,30 +136,11 @@ function HistoryNavigationButton({
   );
   const Icon = direction === "back" ? ArrowLeftIcon : ArrowRightIcon;
   return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          aria-label={label}
-          className={cn(
-            "[-webkit-app-region:no-drag]",
-            onBackdrop && "relative top-auto translate-y-0",
-          )}
-          disabled={!enabled}
-          onClick={() => navigateHistory(direction)}
-          size="icon-sm"
-          variant={onBackdrop ? "media-navigation" : "ghost"}
-        />
-      }
-      label={
-        <>
-          {label}
-          {shortcutLabel ? ` (${shortcutLabel})` : ""}
-        </>
-      }
-      side="bottom"
-    >
-      <Icon className="size-3.5" />
-    </SharedTooltipTrigger>
+    <MenuItem disabled={!enabled} onClick={() => navigateHistory(direction)}>
+      <Icon />
+      <MenuItemLabel>{label}</MenuItemLabel>
+      {shortcutLabel ? <MenuShortcut>{shortcutLabel}</MenuShortcut> : null}
+    </MenuItem>
   );
 }
 
@@ -251,7 +218,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
 
   return (
     // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
+    <SidebarMenu className="flex-row items-center @max-[14.5rem]:[&_[data-size=icon]]:max-w-6">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -263,19 +230,55 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
         </SidebarMenuItem>
       ) : (
         <>
-          <SidebarMenuItem className="min-w-0 flex-1">
-            <SidebarMenuButton
-              aria-label={gt`Home`}
-              onClick={() => {
-                closeMobileSidebar();
-                void navigate({ to: "/" });
-              }}
-            >
-              <span className="truncate text-xs text-sidebar-muted-foreground">
-                {machine || gt`Home`}
-              </span>
-            </SidebarMenuButton>
+          <SidebarMenuItem className="shrink-0">
+            <Menu>
+              <MenuTrigger
+                render={
+                  <SidebarMenuButton size="icon" aria-label={gt`Navigation`} title={machine} />
+                }
+              >
+                <LaptopIcon />
+              </MenuTrigger>
+              <MenuPopup align="start" side="top">
+                <MenuItem
+                  onClick={() => {
+                    closeMobileSidebar();
+                    void navigate({ to: "/" });
+                  }}
+                >
+                  <LaptopIcon />
+                  <MenuItemLabel>{gt`Home`}</MenuItemLabel>
+                  {machine ? (
+                    <span className="ms-auto truncate text-muted-foreground">{machine}</span>
+                  ) : null}
+                </MenuItem>
+                <HistoryNavigationItem direction="back" />
+                <HistoryNavigationItem direction="forward" />
+              </MenuPopup>
+            </Menu>
           </SidebarMenuItem>
+          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+            <SidebarUtilityItem
+              icon={<PullRequestGlyph.pullRequest />}
+              label={gt`Pull requests`}
+              onClick={handlePullRequestsClick}
+            />
+          ) : null}
+          {issuesSupported && !hiddenEntries.includes("issues") ? (
+            <SidebarUtilityItem
+              icon={<IssueGlyph.issue />}
+              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
+              onClick={handleIssuesClick}
+            />
+          ) : null}
+          {!hiddenEntries.includes("usage") ? (
+            <SidebarUtilityItem
+              icon={<ChartNoAxesColumnIcon />}
+              label={gt`Usage`}
+              onClick={handleUsageClick}
+            />
+          ) : null}
+          <li aria-hidden className="flex-1" />
           <SidebarUtilityItem
             icon={
               <>
@@ -291,37 +294,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
             label={gt`Settings`}
             onClick={handleSettingsClick}
           />
-          {((pullRequestsSupported && !hiddenEntries.includes("pullRequests")) ||
-            (issuesSupported && !hiddenEntries.includes("issues")) ||
-            !hiddenEntries.includes("usage")) && (
-            <SidebarMenuItem className="shrink-0">
-              <Menu>
-                <MenuTrigger render={<SidebarMenuButton size="icon" aria-label={gt`More`} />}>
-                  <EllipsisIcon />
-                </MenuTrigger>
-                <MenuPopup align="end" side="top">
-                  {pullRequestsSupported && !hiddenEntries.includes("pullRequests") && (
-                    <MenuItem onClick={handlePullRequestsClick}>
-                      <PullRequestGlyph.pullRequest />
-                      <MenuItemLabel>{gt`Pull requests`}</MenuItemLabel>
-                    </MenuItem>
-                  )}
-                  {issuesSupported && !hiddenEntries.includes("issues") && (
-                    <MenuItem onClick={handleIssuesClick}>
-                      <IssueGlyph.issue />
-                      <MenuItemLabel>{gt`Issues`}</MenuItemLabel>
-                    </MenuItem>
-                  )}
-                  {!hiddenEntries.includes("usage") && (
-                    <MenuItem onClick={handleUsageClick}>
-                      <ChartNoAxesColumnIcon />
-                      <MenuItemLabel>{gt`Usage`}</MenuItemLabel>
-                    </MenuItem>
-                  )}
-                </MenuPopup>
-              </Menu>
-            </SidebarMenuItem>
-          )}
         </>
       )}
       <SidebarThreadUndoNotice />

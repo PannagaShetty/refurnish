@@ -280,7 +280,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             </span>
           </div>
           <div
-            className="mt-0.5 truncate text-start text-sm font-medium text-foreground/90"
+            className="mt-0.5 truncate text-start text-inbox-title font-normal text-foreground/90"
             dir={markdownProseDirection(preview)}
           >
             {preview}

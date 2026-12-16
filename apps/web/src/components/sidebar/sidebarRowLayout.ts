@@ -58,11 +58,7 @@ export const DEFAULT_SIDEBAR_ROW_LAYOUT = resolveSidebarRowLayout({});
 // Rows ask on every render, and a layout object lives as long as its settings do.
 const inboxStyleByLayout = new WeakMap<SidebarRowLayout, boolean>();
 
-/**
- * Whether a card row draws as an inbox row: a status mark, a 13px title and its time, then a 12px
- * line with why the thread needs you, its project and another machine. Only the default layout
- * does; a layout someone arranged keeps the card it was arranged in.
- */
+/** Only default rows use the compact inbox presentation. */
 export function sidebarRowUsesInboxStyle(layout: SidebarRowLayout): boolean {
   let inbox = inboxStyleByLayout.get(layout);
   if (inbox === undefined) {
@@ -72,12 +68,8 @@ export function sidebarRowUsesInboxStyle(layout: SidebarRowLayout): boolean {
   return inbox;
 }
 
-/**
- * An inbox row's height in rem: 7px of padding above and below an 18px title line and a 16px
- * detail line 2px under it. Summed in px at the 16px default, so it grows with the interface font
- * size like the row does. Lists that reserve room for rows, such as a draft beside them, read it.
- */
-export const SIDEBAR_INBOX_ROW_HEIGHT_REM = (7 + 18 + 2 + 16 + 7) / 16;
+// Full rows reserve two lines. Threads with no detail fit on one.
+export const SIDEBAR_INBOX_ROW_HEIGHT_REM = (6 + 18 + 16 + 6) / 16;
 
 const SHARED_TEXT_CLASS_NAME = "min-w-0 max-w-max basis-0 grow-[100]";
 

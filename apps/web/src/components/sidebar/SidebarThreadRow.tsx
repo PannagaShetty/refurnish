@@ -896,7 +896,7 @@ function inboxReasonLine(text: string | null | undefined): string | null {
 /**
  * Why a thread sits where it does, from what the thread itself reports: the request it waits on,
  * its error, the work it waits for, or the first line of a reply nobody has read. Null for a read
- * thread with nothing new, whose detail line shows only its project and machine.
+ * thread with nothing new.
  */
 function resolveInboxReason(
   gt: ReturnType<typeof useGT>,
@@ -956,9 +956,10 @@ function resolveInboxReason(
     case "connecting":
     case "reconnecting":
     case "offline":
+      return statusLabel;
     case "preparing":
     case "working":
-      return statusLabel;
+      return null;
     case "ready": {
       if (thread.hasActionableProposedPlan) return gt`Plan ready`;
       if (!input.isUnread) return statusLabel;
@@ -1446,8 +1447,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
   };
 
-  // Card rows on the default layout draw as inbox rows; an arranged layout keeps its card.
-  const inboxStyle = variant === "card" && sidebarRowUsesInboxStyle(props.layout);
+  // Snoozed and settled rows have their own wake and restore actions.
+  const grouped = variant === "outline" && variantAction === "settle";
+  const inboxStyle = (variant === "card" || grouped) && sidebarRowUsesInboxStyle(props.layout);
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -1544,7 +1546,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <span
       ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
       className={cn(
-        "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
+        "min-w-0 text-start transition-opacity motion-reduce:transition-none",
+        sidebarRowUsesInboxStyle(props.layout) ? "text-inbox-title" : "text-sm",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
         shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
@@ -2003,6 +2006,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         className={cn(
           "group/sidebar-status-slot relative ml-auto flex shrink-0 items-stretch justify-end text-xs",
+          inboxStyle && "text-inbox-detail",
           heightClassName,
           props.sweepAction !== null && "hidden",
           jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
@@ -2100,7 +2104,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "min-w-0 truncate text-start text-inbox-title transition-colors motion-reduce:transition-none",
           // A reply nobody has read is the one title that stands out by weight.
-          isUnread && status === "ready" ? "font-semibold" : "font-normal",
+          isUnread && status === "ready" ? "font-medium" : "font-normal",
           isRegeneratingTitle
             ? "relative text-muted-foreground"
             : props.isActive || isSelected || needsYou || isUnread || isWoke
@@ -2140,26 +2144,31 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           statusLabel: topStatus?.label ?? null,
           isUnread,
         });
-    const projectLabel = props.projectDisplayName ?? gt`No project`;
-    // Rows leave out the primary machine (see `hidesEnvironment`), so only another one shows.
-    const environmentLabel = props.hidesEnvironment ? null : props.environmentLabel;
-    const separator = (
-      <span aria-hidden className="shrink-0 opacity-55">
-        ·
-      </span>
-    );
+    // Keep a single useful line. Project and machine remain available in the hover card.
+    const project = props.project?.isScratch ? null : props.projectDisplayName?.trim();
+    const machine = props.hidesEnvironment ? null : props.environmentLabel?.trim();
+    const detail = reason?.trim() || project || machine;
     const trailingBadges =
       runningTerminalIds.length > 0 ||
       subagentsBadge !== null ||
       prBadge !== null ||
       issueBadge !== null ? (
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 ps-1">
+        <span
+          className={cn(
+            "flex min-w-0 items-center gap-1.5",
+            detail
+              ? "not-any-pointer-coarse:absolute not-any-pointer-coarse:pointer-events-none not-any-pointer-coarse:opacity-0 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
+              : "opacity-70 grayscale group-any-hover/sidebar-row:opacity-100 group-any-hover/sidebar-row:grayscale-0 focus-within:opacity-100 focus-within:grayscale-0",
+          )}
+        >
           {runningTerminalIds.length > 0 ? terminalStatusIcon : null}
           {subagentsBadge}
           {prBadge}
           {issueBadge}
         </span>
       ) : null;
+    const hasDetail = Boolean(detail || trailingBadges);
+    const height = hasDetail ? SIDEBAR_INBOX_ROW_HEIGHT_REM : 2;
     return (
       <li
         data-thread-item={threadKey}
@@ -2169,11 +2178,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "list-none [content-visibility:auto]",
           sortable?.isDragging && "relative z-20",
-          props.dragInGroup && "ps-5",
+          (props.dragInGroup ?? grouped) && "ps-5",
+          props.followsGroupDrag && "z-20 bg-sidebar",
+          grouped &&
+            props.dragInGroup == null &&
+            "relative after:absolute after:start-3 after:-top-px after:bottom-0 after:w-px after:bg-sidebar-foreground/15",
+          grouped && props.lastInGroup && "after:bottom-1/2",
+          grouped &&
+            props.groupTint &&
+            props.dragInGroup == null &&
+            cn(
+              "isolate before:absolute before:inset-x-0 before:-top-px before:bottom-0 before:-z-10",
+              props.lastInGroup && "before:rounded-b-md",
+              projectIconTintClassName(props.groupTint),
+            ),
         )}
         style={{
           ...sortableRootProps.style,
-          containIntrinsicSize: `auto ${SIDEBAR_INBOX_ROW_HEIGHT_REM}rem`,
+          containIntrinsicSize: `auto ${height}rem`,
         }}
       >
         <ThreadHoverCardTrigger
@@ -2189,7 +2211,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-row-style="inbox"
               aria-label={accessibility.label}
               aria-current={accessibility.current}
-              data-testid="sidebar-row-card"
+              data-testid={grouped ? "sidebar-row-outline" : "sidebar-row-card"}
               aria-busy={isRegeneratingTitle || undefined}
               className={rowSurfaceClassName}
               onClick={handleClick}
@@ -2204,10 +2226,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* A class height, as on cards, so unstyled contents cannot spill onto the next row. */}
           <div
-            className="relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset) py-1.75"
+            className={cn(
+              "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset)",
+              hasDetail ? "py-1.5" : "py-1.75",
+            )}
             style={
               {
-                "--sidebar-inbox-row-height": `${SIDEBAR_INBOX_ROW_HEIGHT_REM}rem`,
+                "--sidebar-inbox-row-height": `${height}rem`,
               } as CSSProperties
             }
           >
@@ -2230,52 +2255,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 {renderStatusSlot(inboxTime, "h-[1.125rem]")}
                 {props.sweepAction !== null ? dragDestination : null}
               </div>
-              <div
-                className={cn(
-                  "mt-0.5 flex h-4 min-w-0 items-center gap-1.25 overflow-x-clip text-xs leading-4 whitespace-nowrap text-muted-foreground",
-                  LINE_BADGE_ROOM_CLASS_NAME,
-                )}
-              >
-                {reason !== null ? (
-                  <>
-                    <span
-                      className="min-w-0 truncate text-sidebar-foreground/80"
-                      dir={textDirection(reason)}
-                    >
-                      {reason}
-                    </span>
-                    {separator}
-                  </>
-                ) : null}
-                {/* The reason gives way first; the project and machine keep a few characters. */}
-                <span
-                  className={cn("min-w-6 truncate", reason !== null && "shrink-[0.01]")}
-                  dir={textDirection(projectLabel)}
-                >
-                  {projectLabel}
-                </span>
-                {environmentLabel !== null ? (
-                  <>
-                    {separator}
+              {hasDetail ? (
+                <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
+                  {detail ? (
                     <span
                       className={cn(
-                        "flex min-w-6 shrink-[0.01] items-center gap-0.75",
-                        status === "offline" && "text-warning-foreground/80",
+                        "min-w-0 truncate",
+                        trailingBadges &&
+                          "not-any-pointer-coarse:group-any-hover/sidebar-row:opacity-0 not-any-pointer-coarse:has-[+_:focus-within]:opacity-0",
                       )}
+                      dir={textDirection(detail)}
                     >
-                      <EnvironmentMachineIcon
-                        aria-hidden
-                        kind={props.environmentMachine}
-                        className="size-3 shrink-0"
-                      />
-                      <span className="min-w-0 truncate" dir={textDirection(environmentLabel)}>
-                        {environmentLabel}
-                      </span>
+                      {detail}
                     </span>
-                  </>
-                ) : null}
-                {trailingBadges}
-              </div>
+                  ) : null}
+                  {trailingBadges}
+                </div>
+              ) : null}
             </div>
           </div>
         </ThreadHoverCardTrigger>
@@ -2867,7 +2863,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             <span
               ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
               className={cn(
-                "min-w-0 flex-1 truncate",
+                "min-w-0 flex-1 truncate text-inbox-title",
                 props.isSettled ? "font-normal" : "font-medium",
                 isRegeneratingTitle
                   ? "relative text-muted-foreground"
