@@ -861,13 +861,13 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Inbox rows have no outer padding. Custom cards include the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [50, 50, 50, 50, 50] },
+    { name: "default", layout: {}, heights: [46, 46, 46, 46, 46] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [50, 50, 50, 50, 50],
+      heights: [46, 46, 46, 46, 46],
     },
     {
       name: "everything on one line",
@@ -1220,7 +1220,8 @@ describe("sidebar thread card layout", () => {
       }
       if (state === "working" && inbox) {
         const detail = card.lastElementChild!.lastElementChild!;
-        expect(detail.textContent).toContain("Working");
+        expect(detail.textContent).toContain(shortProject.title);
+        expect(detail.textContent).not.toContain("Working");
       } else if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
         const timeLine =

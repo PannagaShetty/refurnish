@@ -95,6 +95,7 @@ it("reopens and clears recent searches", async () => {
   await search.click();
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");
+  await search.click();
   await recent.click();
   await expect.element(menuItem("no matching thread")).toBeVisible();
   await menuItem("search-").click();
@@ -105,6 +106,7 @@ it("reopens and clears recent searches", async () => {
   await recent.click();
   await expect.element(menuItem("search-")).toHaveLength(1);
   await menuItem("search-").click();
+  await clearSearch.click();
   await recent.click();
   await page.getByRole("menuitem", { name: "Clear search history" }).click();
   await expect.element(search).toHaveValue("");
@@ -122,6 +124,7 @@ it("shares recent searches across tabs and keeps them for the session when stora
   );
   await userEvent.fill(search, "current tab");
   await userEvent.keyboard("{Escape}");
+  await search.click();
   await recent.click();
   await expect.element(menuItem("other tab")).toBeVisible();
   await menuItem("current tab").click();
@@ -146,6 +149,7 @@ it("shares recent searches across tabs and keeps them for the session when stora
   await userEvent.fill(search, "session only");
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");
+  await search.click();
   await recent.click();
   await expect.element(menuItem("search-")).toBeVisible();
   await expect.element(menuItem("session only")).toBeVisible();
