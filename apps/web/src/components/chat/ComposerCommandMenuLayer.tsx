@@ -1,4 +1,10 @@
-import { type ReactNode, useDeferredValue, useLayoutEffect, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useDeferredValue,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
 import { usePortalContainer } from "../ui/portal-container";
@@ -8,14 +14,50 @@ type ComposerCommandMenuPosition = {
   left: number;
   maxHeight: number;
   width: number;
+  surface: ComposerSurfaceStyle;
 };
+
+type ComposerSurfaceStyle = {
+  "--composer-picker-surface"?: string;
+  "--composer-picker-outline"?: string;
+  "--composer-picker-highlight"?: string;
+};
+
+const SURFACE_VARS = [
+  ["--composer-picker-surface", "--chat-composer-glass-surface"],
+  ["--composer-picker-outline", "--chat-composer-contrast-outline"],
+  ["--composer-picker-highlight", "--chat-composer-highlight"],
+] as const;
+
+/**
+ * The composer card's glass and outline, resolved for the current theme. A portaled layer sits
+ * outside the composer shell that defines them, so it carries them as runtime variables.
+ */
+export function readComposerSurfaceStyle(element: Element): ComposerSurfaceStyle {
+  const view = element.ownerDocument.defaultView ?? window;
+  const computed = view.getComputedStyle(element);
+  const style: ComposerSurfaceStyle = {};
+  for (const [target, source] of SURFACE_VARS) {
+    const value = computed.getPropertyValue(source).trim();
+    if (value) style[target] = value;
+  }
+  return style;
+}
+
+function surfaceStylesEqual(a: ComposerSurfaceStyle, b: ComposerSurfaceStyle): boolean {
+  return SURFACE_VARS.every(([target]) => a[target] === b[target]);
+}
 
 function composerCommandMenuPositionsEqual(
   a: ComposerCommandMenuPosition,
   b: ComposerCommandMenuPosition,
 ): boolean {
   return (
-    a.bottom === b.bottom && a.left === b.left && a.maxHeight === b.maxHeight && a.width === b.width
+    a.bottom === b.bottom &&
+    a.left === b.left &&
+    a.maxHeight === b.maxHeight &&
+    a.width === b.width &&
+    surfaceStylesEqual(a.surface, b.surface)
   );
 }
 
@@ -33,8 +75,10 @@ export function ComposerCommandMenuLayer(props: {
   children: ReactNode;
   /** Keeps the 96px floor past the window top: the stash then loses its header, not its entries. */
   canOverflowTop?: boolean;
+  /** Sits flush on the card's top edge at its full width, as the top of the same surface. */
+  attached?: boolean;
 }) {
-  const { anchor, canOverflowTop = false } = props;
+  const { anchor, canOverflowTop = false, attached = false } = props;
   const [position, setPosition] = useState<ComposerCommandMenuPosition | null>(null);
   const portalContainer = usePortalContainer();
 
@@ -55,13 +99,13 @@ export function ComposerCommandMenuLayer(props: {
       const drawerInsetRem = Number.parseFloat(
         view.getComputedStyle(form ?? anchor).getPropertyValue("--chat-composer-drawer-inset"),
       );
-      const drawerInset = drawerInsetRem * rootFontSizePx;
+      const drawerInset = attached ? 0 : drawerInsetRem * rootFontSizePx;
       const width = rect.width - drawerInset * 2;
       if (width <= 0) {
         setPosition(null);
         return;
       }
-      const composerOverlap = rootFontSizePx + 1;
+      const composerOverlap = attached ? 0 : rootFontSizePx + 1;
       const spaceAbove = rect.top + composerOverlap;
       const bottom = view.innerHeight - spaceAbove;
       const floorHeight = Math.max(96, spaceAbove - 24);
@@ -72,6 +116,7 @@ export function ComposerCommandMenuLayer(props: {
         left: rect.left + drawerInset,
         maxHeight,
         width,
+        surface: attached ? readComposerSurfaceStyle(form ?? anchor) : {},
       };
       setPosition((current) =>
         current && composerCommandMenuPositionsEqual(current, next) ? current : next,
@@ -87,13 +132,34 @@ export function ComposerCommandMenuLayer(props: {
       observed.push(element);
     }
     const stopObserving = observeResize(observed, updatePosition);
+    // A theme switch changes the card's colors without resizing anything.
+    const themeObserver = new MutationObserver(updatePosition);
+    if (attached) {
+      themeObserver.observe(view.document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class", "data-theme-id"],
+      });
+    }
 
     return () => {
+      themeObserver.disconnect();
       stopObserving();
       view.removeEventListener("resize", updatePosition);
       view.removeEventListener("scroll", updatePosition, true);
     };
-  }, [anchor, canOverflowTop]);
+  }, [anchor, canOverflowTop, attached]);
+
+  const shown = position !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- squares the card's top corners (ComposerCommandMenu.css) only while the attached layer is on screen
+  useLayoutEffect(() => {
+    if (!attached || !anchor || !shown) return;
+    const mainSurface = anchor
+      .closest<HTMLElement>('[data-chat-composer-form="true"]')
+      ?.querySelector<HTMLElement>('[data-chat-composer-main-surface="true"]');
+    if (!mainSurface) return;
+    mainSurface.setAttribute("data-composer-picker-attached", "");
+    return () => mainSurface.removeAttribute("data-composer-picker-attached");
+  }, [anchor, attached, shown]);
 
   if (!anchor || !position) return null;
 
@@ -107,6 +173,7 @@ export function ComposerCommandMenuLayer(props: {
         left: position.left,
         maxHeight: position.maxHeight,
         width: position.width,
+        ...(position.surface as CSSProperties),
       }}
     >
       {props.children}

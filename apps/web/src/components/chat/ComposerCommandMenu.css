@@ -1,0 +1,190 @@
+/* The picker on / @ $ # and the + menu are the top of the composer card, not a popover.
+   The layer copies the card's glass and outline into --composer-picker-* (see
+   ComposerCommandMenuLayer), so both read as one surface in every theme. */
+:is([data-composer-picker], [data-composer-attach-menu]) {
+  position: relative;
+  border: 1px solid
+    var(--composer-picker-outline, color-mix(in srgb, var(--foreground) 8%, transparent));
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: color-mix(
+    in oklab,
+    var(--composer-picker-surface, var(--card)) var(--glass-opacity),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  box-shadow: inset 0 1px 0 var(--composer-picker-highlight, transparent);
+  color: var(--foreground);
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    background: var(--composer-picker-surface, var(--card));
+  }
+}
+
+/* While it is open the card gives up its top corners and top edge; the hairline is the seam. */
+[data-slot="composer-shell"]:has(
+  [data-composer-picker-attached],
+  [data-composer-attach-trigger][data-popup-open]
+) {
+  &::before,
+  [data-slot="composer-host"],
+  [data-slot="composer-host"]::before,
+  [data-slot="composer-host"]::after,
+  [data-chat-composer-main-surface],
+  [data-chat-composer-main-surface]::after,
+  [data-chat-composer-surface],
+  [data-chat-composer-surface]::before {
+    border-start-start-radius: 0 !important;
+    border-start-end-radius: 0 !important;
+  }
+  [data-slot="composer-host"]::after,
+  [data-chat-composer-main-surface]::after {
+    border-top-color: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+[data-composer-picker-seam] {
+  flex: none;
+  height: 1px;
+  margin: 0 14px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+[data-composer-picker] {
+  [data-slot="command-list"] {
+    padding: 6px 6px 4px;
+    scroll-padding-block: 6px 4px;
+  }
+  [data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
+    margin-block: 12px 6px;
+  }
+}
+
+/* Rows: the pill's neutral fill, no ring. --contrast-* feed CommandItem's active classes. */
+:is(
+  [data-composer-picker] [data-slot="command-item"],
+  [data-composer-attach-menu] [data-slot="menu-item"]
+) {
+  --contrast-accent: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --contrast-accent-foreground: var(--foreground);
+  --contrast-ring: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+  & > svg {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex: none;
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+}
+[data-composer-attach-menu] [data-slot="menu-item"] {
+  color: color-mix(in srgb, var(--foreground) 95%, transparent);
+  font-weight: 500;
+  &[data-highlighted] {
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+    color: color-mix(in srgb, var(--foreground) 95%, transparent);
+  }
+}
+[data-composer-picker] [data-slot="command-item"][data-composer-picker-expanded] {
+  align-items: flex-start;
+  padding-block: 7px;
+  & > svg,
+  & > img {
+    margin-top: 1px;
+  }
+}
+
+[data-composer-picker-label] {
+  flex: none;
+  max-width: 45%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--foreground) 95%, transparent);
+}
+[data-composer-picker-prefix] {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+[data-composer-picker-description] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+[data-composer-picker-stack] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  [data-composer-picker-label] {
+    max-width: 100%;
+  }
+  [data-composer-picker-description] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 16px;
+    white-space: normal;
+  }
+}
+[data-composer-picker-source] {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+[data-composer-picker-empty] {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+}
+
+/* The + menu fills the same spot: the full card width, flush on its top edge. */
+[data-composer-attach-menu] {
+  flex-direction: column;
+  width: var(--anchor-width);
+  max-width: none;
+  min-width: 0;
+  & > div {
+    padding: 6px 6px 4px;
+  }
+  &::after {
+    content: "";
+    display: block;
+    flex: none;
+    height: 1px;
+    margin: 0 14px;
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  }
+}
+
+/* Opening fades the rows in; the surface and the prompt line never move. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-composer-picker] > :not([data-composer-picker-seam]) {
+    transition: opacity 120ms ease;
+  }
+  @starting-style {
+    [data-composer-picker] > :not([data-composer-picker-seam]) {
+      opacity: 0;
+    }
+  }
+}

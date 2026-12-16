@@ -4930,6 +4930,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               <DeferredComposerCommandMenuLayer
                 open={composerSuggestionsVisible}
                 anchor={composerMenuAnchor}
+                attached
               >
                 {voice && (
                   <ComposerActivityPill
