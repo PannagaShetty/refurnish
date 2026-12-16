@@ -67,6 +67,7 @@ import {
 } from "./chat/threadSubagentsPanel.logic";
 import { subagentRequest } from "@t3tools/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
+import { useChildThreadQuestion } from "./chat/useChildThreadQuestion";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -365,7 +366,11 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
-import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
+import {
+  sideThreadComposer,
+  sideThreadKindOf,
+  sideThreadOpenIntentOf,
+} from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
@@ -2974,6 +2979,27 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     persistThreadSettingsForNextTurn,
   });
+  // A child's question is answered in this pill unless this thread is itself waiting on her.
+  const waitingChildQuestion = useChildThreadQuestion({
+    environmentId,
+    parentRef: activeThreadRef,
+    fallbackDraftTarget: composerDraftTarget,
+    setComposerDraftPrompt,
+    composerRef,
+    setThreadError,
+  });
+  const childQuestion =
+    activePendingApproval || activePendingUserInput || activeThreadShell?.hasPendingUserInput
+      ? null
+      : waitingChildQuestion;
+  const openChildQuestion = (event: ReactMouseEvent) => {
+    if (!childQuestion) return;
+    onOpenRelatedThreadStable(
+      childQuestion.child.id,
+      childQuestion.child.environmentId,
+      sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+    );
+  };
   const activeThreadHasCompactableConversation = hasCompactableConversation({
     visibleTurnItems: serverVisibleTurnItems,
     hasMoreHistory: serverThreadHistory.hasMoreHistory,
@@ -4476,7 +4502,11 @@ export default function ChatView(props: ChatViewProps) {
                                     activeLatestRun?.runId ??
                                     null,
                                   work: workNow,
-                                  attention: attentionNow,
+                                  // The pill asks the child's question itself; its "needs input" line would repeat it.
+                                  attention:
+                                    childQuestion && !pillRequest && attentionNow === childInputNow
+                                      ? null
+                                      : attentionNow,
                                   startup: composerStartup?.providerStartingLabelMsg
                                     ? messages(composerStartup.providerStartingLabelMsg)
                                     : null,
@@ -4525,6 +4555,9 @@ export default function ChatView(props: ChatViewProps) {
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 activePendingApproval={activePendingApproval}
                                 threadRequest={pillRequest}
+                                childQuestion={
+                                  childQuestion && { ...childQuestion, onOpen: openChildQuestion }
+                                }
                                 onRespondToApproval={onRespondToApprovalStable}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}

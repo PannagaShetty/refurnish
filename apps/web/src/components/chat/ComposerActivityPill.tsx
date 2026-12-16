@@ -20,6 +20,8 @@ import {
   BotIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CircleAlertIcon,
   FileDiffIcon,
   MessageCircleQuestionMarkIcon,
@@ -31,6 +33,8 @@ import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } fro
 import { tickTextContent } from "~/lib/tickTextContent";
 import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
+import { textDirection } from "~/textDirection";
+import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { approvalTitle, PendingApprovalCard } from "./TimelinePendingApprovalRow";
@@ -105,10 +109,57 @@ function Diff({ totals }: { totals: ReturnType<typeof turnChanges>["totals"] }) 
   );
 }
 
+/** A delegated child's question, asked and answered in its parent's pill. */
+export interface ComposerChildQuestion {
+  key: string;
+  title: string;
+  index: number;
+  count: number;
+  onStep: (delta: 1 | -1) => void;
+  onOpen: (event: React.MouseEvent) => void;
+  panel: ComponentProps<typeof ComposerPendingUserInputPanel>;
+}
+
+/** Who is asking, how many children wait, and the way into the child. */
+function ChildAsker({ asker }: { asker: ComposerChildQuestion }) {
+  const gt = useGT();
+  return (
+    <div data-activity="asker">
+      <BotIcon aria-hidden />
+      <span className="truncate" dir={textDirection(asker.title)}>
+        {asker.title}
+      </span>
+      {asker.count > 1 && (
+        <span data-activity="stepper">
+          <button
+            type="button"
+            aria-label={gt`Previous waiting question`}
+            onClick={() => asker.onStep(-1)}
+          >
+            <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />
+          </button>
+          <span className="tabular-nums" dir="ltr">
+            {asker.index + 1}/{asker.count}
+          </span>
+          <button
+            type="button"
+            aria-label={gt`Next waiting question`}
+            onClick={() => asker.onStep(1)}
+          >
+            <ChevronRightIcon aria-hidden className="rtl:rotate-180" />
+          </button>
+        </span>
+      )}
+      <InlineButton tone="muted" onClick={asker.onOpen}>{gt`Open question`}</InlineButton>
+    </div>
+  );
+}
+
 export function ComposerActivityPill({
   activity,
   approval: approvalRequest,
-  question: questionRequest,
+  question: ownQuestion,
+  childQuestion = null,
   card = null,
   voice: voiceInput,
   parked = false,
@@ -116,6 +167,8 @@ export function ComposerActivityPill({
   activity: ComposerActivity | undefined;
   approval: ComponentProps<typeof PendingApprovalCard> | null;
   question: ComponentProps<typeof ComposerPendingUserInputPanel> | null;
+  /** Shown with the same question UI when this thread has no request of its own. */
+  childQuestion?: ComposerChildQuestion | null;
   /** A request this viewer can answer here; the timeline leaves it to the pill. */
   card?: ComponentProps<typeof ComposerThreadRequestView> | null;
   /**
@@ -130,6 +183,9 @@ export function ComposerActivityPill({
   const gt = useGT();
   const m = useMessages();
   const voice = parked ? null : voiceInput;
+  // The thread's own request always wins the pill over a child's.
+  const asker = !ownQuestion && !approvalRequest && !card ? childQuestion : null;
+  const questionRequest = ownQuestion ?? asker?.panel ?? null;
   // One request shows at a time. A question or approval keeps its place when a card arrives;
   // focusing the card keeps it in front. The other stays one click away.
   const [cardPick, setCardPick] = useState<{ id: string; view: "card" | "other" } | null>(null);
@@ -281,7 +337,9 @@ export function ComposerActivityPill({
   const label = cardShown
     ? composerThreadRequestLabel(cardShown.request, m)
     : question
-      ? gt`Question waiting`
+      ? asker
+        ? gt`Question from ${{ title: asker.title }}`
+        : gt`Question waiting`
       : done
         ? totals
           ? fileLabel
@@ -336,6 +394,7 @@ export function ComposerActivityPill({
           )}
           {questionRequest ? (
             <div hidden={!open || !!cardShown} data-activity="question">
+              {asker && <ChildAsker asker={asker} />}
               <ComposerPendingUserInputPanel
                 {...questionRequest}
                 pillCollapsed={!open || !!cardShown}
@@ -520,7 +579,7 @@ export function ComposerActivityPill({
                 )}
                 <span
                   key={typeof label === "string" ? label : status?.id}
-                  aria-live={attention || approval || cardShown ? "polite" : undefined}
+                  aria-live={attention || approval || cardShown || asker ? "polite" : undefined}
                   className="max-w-72 truncate"
                 >
                   {step && !open && label === fallback ? (

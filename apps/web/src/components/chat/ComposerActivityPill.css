@@ -530,3 +530,51 @@
   font-weight: 400;
   max-width: 40cqi;
 }
+
+/* A delegated child's question in its parent's pill: who asks, how many wait, and the way into
+   the child. Supporting text, so it stays small and muted above the question. */
+[data-activity="asker"] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 26px;
+  padding-inline: 4px 2px;
+  margin-bottom: 2px;
+  color: var(--muted-foreground);
+}
+[data-activity="asker"] > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+[data-activity="asker"] > .truncate {
+  min-width: 0;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--foreground) 95%, transparent);
+}
+[data-activity="asker"] > [data-slot="inline-button"] {
+  margin-inline-start: auto;
+}
+[data-activity="stepper"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+[data-activity="stepper"] button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+[data-activity="stepper"] button:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+[data-activity="stepper"] svg {
+  width: 14px;
+  height: 14px;
+}

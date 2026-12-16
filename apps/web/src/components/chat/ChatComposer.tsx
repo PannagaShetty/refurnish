@@ -312,6 +312,7 @@ import {
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
 import { usePendingUserInputDraft } from "./usePendingThreadRequests";
+import type { ChildThreadQuestion } from "./useChildThreadQuestion";
 import type { TimelineRowSharedState } from "./timelineRowContext";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
 import type { ComposerThreadRequest } from "./ComposerThreadRequest";
@@ -518,6 +519,8 @@ export interface ChatComposerProps {
   activePendingApproval: PendingApproval | null;
   /** A pending thread request the activity pill answers; the timeline leaves it out. */
   threadRequest?: ComposerThreadRequest | null;
+  /** A delegated child's question the activity pill answers for it; `onOpen` goes to the child. */
+  childQuestion?: (ChildThreadQuestion & { onOpen: (event: React.MouseEvent) => void }) | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   pendingUserInputs: PendingUserInput[];
@@ -802,6 +805,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingUserInput: incomingPendingUserInputs[0] ?? null,
     supportsQuestionAttachments,
   });
+  const childQuestion = props.childQuestion ?? null;
+  const childRequest = childQuestion?.pendingUserInputs[0] ?? null;
+  const childDraft = usePendingUserInputDraft({
+    environmentId: childQuestion?.child.environmentId ?? environmentId,
+    activeThreadId: childQuestion?.child.id ?? null,
+    activePendingUserInput: childRequest,
+    supportsQuestionAttachments: false,
+  });
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const {
@@ -887,6 +898,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (!activeThreadId || !questionRequest) return;
     trackPendingUserInputRequest(environmentId, activeThreadId, questionRequest.requestId);
   }, [activeThreadId, environmentId, questionRequest]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the child's open question so a dictated answer lands only while it is still pending
+  useLayoutEffect(() => {
+    if (!childQuestion || !childRequest) return;
+    trackPendingUserInputRequest(
+      childQuestion.child.environmentId,
+      childQuestion.child.id,
+      childRequest.requestId,
+    );
+  }, [childQuestion, childRequest]);
   // Publish eligibility before async captures can observe a question the UI has already closed.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question's attachment draft in the module tracker before async captures read it
   useLayoutEffect(() => {
@@ -2621,6 +2641,67 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ) : null}
       </div>
     ) : null;
+  const childThreadRef = childQuestion
+    ? scopeThreadRef(childQuestion.child.environmentId, childQuestion.child.id)
+    : null;
+  const childActiveQuestion = childDraft.activePendingProgress?.activeQuestion ?? null;
+  // The child's answer field dictates into the child's own answer, as it would in the child.
+  const childAnswerVoice =
+    childQuestion && childRequest && childActiveQuestion && childDraft.activePendingProgress
+      ? {
+          environmentId: childQuestion.child.environmentId,
+          projectId: childQuestion.child.projectId,
+          ownerKey: questionAttachmentDraftId(
+            childQuestion.child.environmentId,
+            childQuestion.child.id,
+            childRequest.requestId,
+            childActiveQuestion.id,
+          ),
+          label: childQuestion.child.title,
+          persistentDraft: createPendingUserInputVoicePersistentDraft({
+            environmentId: childQuestion.child.environmentId,
+            threadId: childQuestion.child.id,
+            requestId: childRequest.requestId,
+            question: childActiveQuestion,
+            questionIndex: childDraft.activePendingProgress.questionIndex,
+            onOpen: () =>
+              void navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(routeThreadRef),
+              }),
+          }),
+        }
+      : undefined;
+  const childPillQuestion =
+    childQuestion && childRequest && childThreadRef
+      ? {
+          key: scopedThreadKey(childThreadRef),
+          title: childQuestion.child.title,
+          index: childQuestion.index,
+          count: childQuestion.count,
+          onStep: childQuestion.onStep,
+          onOpen: childQuestion.onOpen,
+          panel: {
+            pendingUserInputs: childQuestion.pendingUserInputs,
+            answerField: {
+              onChange: childQuestion.onChangeCustomAnswer,
+              onPrevious: childQuestion.onPrevious,
+              voice: childAnswerVoice,
+            },
+            cwd: gitCwd ?? undefined,
+            threadRef: childThreadRef,
+            disabled: !canOperateThread,
+            respondingRequestIds: childQuestion.isResponding
+              ? [...childQuestion.respondingRequestIds, childRequest.requestId]
+              : childQuestion.respondingRequestIds,
+            answers: childDraft.activePendingDraftAnswers,
+            questionIndex: childDraft.activePendingQuestionIndex,
+            onToggleOption: childQuestion.onSelectOption,
+            onAdvance: childQuestion.onAdvance,
+            onDismiss: childQuestion.onDismiss,
+          },
+        }
+      : null;
   const activityPill = (
     <ComposerActivityPill
       activity={props.activity}
@@ -2637,6 +2718,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       voice={voice}
       card={props.threadRequest ? { environmentId, request: props.threadRequest } : null}
+      childQuestion={childPillQuestion}
       parked={composerSuggestionsVisible}
       question={
         questionRequest
