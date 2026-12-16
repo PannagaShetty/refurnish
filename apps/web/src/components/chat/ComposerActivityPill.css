@@ -641,3 +641,220 @@
   width: 14px;
   height: 14px;
 }
+
+/* A notice on the pill: a server update, a held send, read aloud, a prompt too long to send.
+   Its label gives way before its actions do; its actions are the pill's quiet buttons. */
+[data-activity="notice-icon"] {
+  display: flex;
+  flex: none;
+  color: var(--contrast-icon-muted);
+}
+[data-activity="notice-icon"] svg {
+  width: 14px;
+  height: 14px;
+}
+[data-activity="notice-icon"][data-variant="warning"] {
+  color: var(--warning);
+}
+[data-activity="notice-icon"][data-variant="error"] {
+  color: var(--destructive);
+}
+[data-activity="main"][data-notice-face] {
+  min-width: 0;
+}
+[data-activity="notice-label"] {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  line-height: 16px;
+}
+[data-activity="notice-label"] > :first-child {
+  min-width: min(4em, 100%);
+}
+[data-activity="notice-label"] > :nth-child(2) {
+  min-width: 0;
+  flex-shrink: 1000;
+  font-weight: 400;
+}
+/* A control in place of the icon, such as read aloud's pause. */
+[data-activity="leading"] {
+  display: flex;
+  flex: none;
+  padding-inline-start: 4px;
+  margin-inline-end: -10px;
+}
+[data-activity="anchor"] [data-activity="summary"] > [data-notice-actions] {
+  padding-inline-end: 4px;
+}
+:is([data-notice-actions], [data-activity="leading"]) [data-slot="button"] {
+  height: 24px;
+  min-height: 24px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+}
+:is([data-notice-actions], [data-activity="leading"]) [data-slot="button"]::before {
+  display: none;
+}
+:is([data-notice-actions], [data-activity="leading"]) [data-slot="button"]:has(> svg:only-child) {
+  width: 24px;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+:is([data-notice-actions], [data-activity="leading"]) [data-slot="button"] svg {
+  width: 12px;
+  height: 12px;
+}
+:is([data-notice-actions], [data-activity="leading"]) [data-slot="button"]:enabled:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--foreground);
+}
+:is([data-notice-actions], [data-activity="leading"]) [data-slot="button"]:focus-visible {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+/* Opens a notice's details or the notices behind it. */
+[data-activity="toggle"] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 4px;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+[data-activity="toggle"]:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+[data-activity="toggle"] svg {
+  width: 12px;
+  height: 12px;
+}
+/* The newest passive fact, such as the stash count, beside whatever the pill shows. */
+[data-activity="suffix"] {
+  display: flex;
+  align-items: center;
+  flex: 0 1000 auto;
+  min-width: 0;
+  max-width: 40cqi;
+  margin-inline-start: -7px;
+  padding-inline-end: 9px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+[data-activity="suffix"]::before {
+  content: "·";
+  flex: none;
+  margin-inline-end: 6px;
+}
+[data-activity="stash"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  min-width: 24px;
+  padding-inline: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+[data-activity="stash"]:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--foreground);
+}
+[data-activity="stash"] svg {
+  width: 12px;
+  height: 12px;
+}
+/* What lost the pill: each notice with everything it offers, the thread's own state first. */
+[data-pill-below] {
+  max-height: min(24rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-activity="notice"] [data-activity="process"] {
+  flex-wrap: nowrap;
+  padding-block: 4px;
+}
+[data-activity="notice-copy"] {
+  flex: 1;
+  min-width: 0;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+[data-activity="notice-title"] {
+  font-weight: 500;
+  color: color-mix(in srgb, var(--foreground) 95%, transparent);
+}
+[data-activity="notice-body"] {
+  padding: 0 4px 6px 25px;
+  color: var(--muted-foreground);
+}
+[data-activity="details"] > [data-activity="notice-body"] {
+  padding-inline-start: 4px;
+}
+/* Links in a notice body (Manage usage) read as quiet text, not the accent link. */
+[data-activity="notice-body"] [data-slot="button"] {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+[data-activity="notice-body"] [data-slot="button"]:enabled:hover {
+  background: transparent;
+}
+/* Read aloud: level and speed sit with its other controls; the level goes first when narrow. */
+[data-activity="anchor"] [data-read-aloud-waveform] {
+  display: flex;
+  align-items: center;
+  width: 48px;
+}
+[data-activity="anchor"] [data-read-aloud-speed] {
+  display: flex;
+  justify-content: flex-end;
+  width: 56px;
+}
+[data-activity="anchor"] [data-read-aloud-speed] [data-slot="select-trigger"] {
+  min-height: 24px;
+  height: 24px;
+  padding-inline: 6px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+[data-activity="anchor"] [data-read-aloud-speed] [data-slot="select-trigger"]:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--foreground);
+}
+@container (max-width: 410px) {
+  [data-activity="anchor"] [data-read-aloud-waveform] {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-notice-actions], [data-activity="leading"]) [data-slot="button"],
+  [data-activity="toggle"],
+  [data-activity="stash"] {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+}

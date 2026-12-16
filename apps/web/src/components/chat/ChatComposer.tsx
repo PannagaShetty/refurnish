@@ -150,7 +150,6 @@ import { useReadAloudStatusItem } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { ComposerStatusLine } from "./ComposerStatusLine";
 import {
   attachmentsToReleaseOnUploadCapabilityLoss,
   classifyComposerAttachmentFile,
@@ -262,7 +261,11 @@ import {
 } from "./ComposerAttachmentStrip";
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
-import { ComposerActivityPill, type ComposerActivity } from "./ComposerActivityPill";
+import {
+  ComposerActivityPill,
+  ComposerNoticeAnnouncements,
+  type ComposerActivity,
+} from "./ComposerActivityPill";
 import type { ComposerLimitNotice } from "./UsageLimitRecoveryBanner";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
@@ -502,7 +505,7 @@ export interface ChatComposerProps {
   isPreparingWorktree: boolean;
   canSteer: boolean;
   bannerItems: readonly ComposerBannerStackItem[];
-  /** A run stopped by a usage limit, shown by the activity pill instead of the status line. */
+  /** A run stopped by a usage limit, shown by the activity pill. */
   limitNotice?: ComposerLimitNotice | null;
   activity?: ComposerActivity;
   resumeCompactionTokens: number | null;
@@ -2705,63 +2708,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           },
         }
       : null;
-  const activityPill = (
-    <ComposerActivityPill
-      activity={props.activity}
-      approval={
-        activePendingApproval && !questionRequest
-          ? {
-              approval: activePendingApproval,
-              respondingRequestIds,
-              canOperateThread,
-              onRespondToApproval: props.onRespondToApproval,
-              activeThreadEnvironmentId: environmentId,
-            }
-          : null
-      }
-      voice={voice}
-      limit={props.limitNotice ?? null}
-      card={props.threadRequest ? { environmentId, request: props.threadRequest } : null}
-      childQuestion={childPillQuestion}
-      parked={composerSuggestionsVisible}
-      question={
-        questionRequest
-          ? {
-              pendingUserInputs: incomingPendingUserInputs,
-              answerField: {
-                onChange: (id, value) =>
-                  onChangeActivePendingUserInputCustomAnswer(
-                    id,
-                    value,
-                    value.length,
-                    value.length,
-                    false,
-                  ),
-                onPrevious: onPreviousActivePendingUserInputQuestion,
-                voice: cardAnswerVoice,
-                files: cardFilesTarget
-                  ? {
-                      preview: cardAttachmentPreview,
-                      onPick: (files: File[]) => void cardIntake.addComposerAttachments(files),
-                    }
-                  : undefined,
-              },
-              cwd: gitCwd ?? undefined,
-              threadRef: routeThreadRef,
-              disabled: !canOperateThread,
-              respondingRequestIds: incomingPendingIsResponding
-                ? [...respondingRequestIds, questionRequest.requestId]
-                : respondingRequestIds,
-              answers: activePendingDraftAnswers,
-              questionIndex: activePendingQuestionIndex,
-              onToggleOption: onSelectActivePendingUserInputOption,
-              onAdvance: onAdvanceActivePendingUserInput,
-              onDismiss: onDismissActivePendingUserInput,
-            }
-          : null
-      }
-    />
-  );
   // Another draft's recording dims this mic in place, so the footer keeps its width.
   const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
   const speechControls = showMic ? (
@@ -3583,6 +3529,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         {
           id: "reply-to",
           variant: "default",
+          passive: true,
           icon: <ReplyIcon />,
           title: replyTo.subagents
             ? gt`Replying to ${{ titles: replyTo.subagents.map((subagent) => subagent.title).join(", ") }}`
@@ -3873,7 +3820,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       : { insertedCount: 0, failedEntries: entries };
   };
   const insertLocalFileFallbackPathsStable = useStableCallback(insertLocalFileFallbackPaths);
-  // A long paste folded into a file says so in the status line while that file is in this draft.
+  // A long paste folded into a file says so on the activity pill while that file is in this draft.
   const [largePasteNotice, setLargePasteNotice] = useState<{
     readonly fileId: string;
     readonly targetKey: string;
@@ -4794,9 +4741,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
-  // Everything the app says about this composer, for its one status line.
+  // Everything the app says about this composer, as states and quiet suffixes of its activity pill.
   const promptLengthItem = promptLengthStatusItem(
     providerInputSubmissionError?.message ?? composerSubmissionError,
+  );
+  const stashButton = (
+    <ComposerStashButton
+      count={stashQueue.length}
+      menuOpen={isStashMenuOpen}
+      pulseKey={stashPulseKey}
+      onToggleMenu={toggleStashMenuStable}
+    />
   );
   const composerStatusItems: ComposerBannerStackItem[] = [
     ...shelfItems,
@@ -4809,6 +4764,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           {
             id: "large-paste",
             variant: "info" as const,
+            passive: true,
             icon: <FileTextIcon />,
             title: largePasteNotice.title,
             description: largePasteNotice.description,
@@ -4823,20 +4779,82 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           {
             id: "stash",
             variant: "default" as const,
+            passive: true,
             icon: <BookmarkIcon />,
             title: gt({ context: "noun, saved prompts set aside for later" })`Stash`,
-            actions: (
+            actions: stashButton,
+            // The count opens the stash from beside whatever the pill shows.
+            suffix: (
               <ComposerStashButton
                 count={stashQueue.length}
                 menuOpen={isStashMenuOpen}
                 pulseKey={stashPulseKey}
                 onToggleMenu={toggleStashMenuStable}
+                withIcon
               />
             ),
           },
         ]
       : []),
   ];
+  const activityPill = (
+    <ComposerActivityPill
+      activity={props.activity}
+      approval={
+        activePendingApproval && !questionRequest
+          ? {
+              approval: activePendingApproval,
+              respondingRequestIds,
+              canOperateThread,
+              onRespondToApproval: props.onRespondToApproval,
+              activeThreadEnvironmentId: environmentId,
+            }
+          : null
+      }
+      voice={voice}
+      limit={props.limitNotice ?? null}
+      notices={composerStatusItems}
+      card={props.threadRequest ? { environmentId, request: props.threadRequest } : null}
+      childQuestion={childPillQuestion}
+      parked={composerSuggestionsVisible}
+      question={
+        questionRequest
+          ? {
+              pendingUserInputs: incomingPendingUserInputs,
+              answerField: {
+                onChange: (id, value) =>
+                  onChangeActivePendingUserInputCustomAnswer(
+                    id,
+                    value,
+                    value.length,
+                    value.length,
+                    false,
+                  ),
+                onPrevious: onPreviousActivePendingUserInputQuestion,
+                voice: cardAnswerVoice,
+                files: cardFilesTarget
+                  ? {
+                      preview: cardAttachmentPreview,
+                      onPick: (files: File[]) => void cardIntake.addComposerAttachments(files),
+                    }
+                  : undefined,
+              },
+              cwd: gitCwd ?? undefined,
+              threadRef: routeThreadRef,
+              disabled: !canOperateThread,
+              respondingRequestIds: incomingPendingIsResponding
+                ? [...respondingRequestIds, questionRequest.requestId]
+                : respondingRequestIds,
+              answers: activePendingDraftAnswers,
+              questionIndex: activePendingQuestionIndex,
+              onToggleOption: onSelectActivePendingUserInputOption,
+              onAdvance: onAdvanceActivePendingUserInput,
+              onDismiss: onDismissActivePendingUserInput,
+            }
+          : null
+      }
+    />
+  );
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -5346,7 +5364,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
       </div>
-      <ComposerStatusLine items={composerStatusItems} />
+      <ComposerNoticeAnnouncements notices={composerStatusItems} />
       {props.limitNotice ? (
         // The activity pill shows the limit; this speaks it once, whatever the pill shows then.
         <div key={props.limitNotice.id} role="alert" className="sr-only">

@@ -2,7 +2,7 @@ import { CircleAlertIcon } from "~/classicIcons";
 
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
-/** A prompt too long to send, as an error notice that leads the composer's status line. */
+/** A prompt too long to send, as an error notice that takes the composer's activity pill. */
 export function promptLengthStatusItem(message: string | null): ComposerBannerStackItem | null {
   if (!message) return null;
   return {

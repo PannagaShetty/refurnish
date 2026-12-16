@@ -1,15 +1,19 @@
 import { useGT } from "gt-react";
 import { memo } from "react";
 
+import { BookmarkIcon } from "~/classicIcons";
+
 import { cn } from "~/lib/utils";
 
-/** Opens the stash from its notice in the composer's status line, showing how many are kept. */
+/** Opens the stash from its notice on the composer's activity pill, showing how many are kept. */
 export const ComposerStashButton = memo(function ComposerStashButton(props: {
   count: number;
   menuOpen: boolean;
   /** Bumped per stash; each new key replays the pulse. 0 means never pulsed. */
   pulseKey: number;
   onToggleMenu: () => void;
+  /** Beside another state on the pill, the count alone would not say it is the stash. */
+  withIcon?: boolean;
 }) {
   const gt = useGT();
   const pulsed = props.pulseKey > 0;
@@ -17,7 +21,7 @@ export const ComposerStashButton = memo(function ComposerStashButton(props: {
     <button
       type="button"
       data-prompt-stash-badge="true"
-      data-composer-status-count=""
+      data-activity="stash"
       aria-label={gt`Stashed prompts: ${{ count: props.count }}. Open stash.`}
       aria-expanded={props.menuOpen}
       className={cn(
@@ -30,6 +34,7 @@ export const ComposerStashButton = memo(function ComposerStashButton(props: {
       onPointerDown={(event) => event.preventDefault()}
       onClick={props.onToggleMenu}
     >
+      {props.withIcon ? <BookmarkIcon aria-hidden /> : null}
       <span
         // Remounting the count per stash restarts its CSS pulse; no timer has to end it.
         key={props.pulseKey}

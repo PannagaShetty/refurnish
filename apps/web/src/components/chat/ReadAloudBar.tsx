@@ -24,7 +24,7 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { VoiceWaveform } from "./VoiceInputPill";
 
 /**
- * Read aloud as a notice in the composer's status line, while a reply is read: what it is doing,
+ * Read aloud as a state of the composer's activity pill, while a reply is read: what it is doing,
  * how loud, how fast, and how to pause, jump back to it or stop.
  */
 export function useReadAloudStatusItem(): ComposerBannerStackItem | null {
@@ -57,6 +57,7 @@ export function useReadAloudStatusItem(): ComposerBannerStackItem | null {
     id: "read-aloud",
     variant: "default",
     live: true,
+    pillSlot: "read-aloud",
     toolbarLabel: gt`Read aloud`,
     icon: <AudioLinesIcon />,
     leading: (

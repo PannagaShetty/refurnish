@@ -41,7 +41,7 @@
     content: "";
     position: absolute;
     inset: auto 0 0;
-    height: calc(var(--tray-space) + 18px + var(--composer-status-space, 0px));
+    height: calc(var(--tray-space) + 18px);
     border-radius: 0 0 16px 16px;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 4%, transparent);
     z-index: -1;
@@ -102,11 +102,10 @@
   &:has([data-workspace-summary], [data-composer-no-project]) {
     --model-space: clamp(160px, 47%, 300px);
   }
-  /* The card ends above the tray; the status line, when shown, sits under the tray. */
   &::before,
   [data-slot="composer-host"]::before,
   [data-slot="composer-host"]::after {
-    bottom: calc(var(--tray-space) + var(--composer-status-space, 0px)) !important;
+    bottom: var(--tray-space) !important;
   }
   [data-slot="composer-host"] {
     box-shadow: none !important;
@@ -228,7 +227,7 @@
   [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
     position: absolute;
     inset-inline-start: 0;
-    bottom: var(--composer-status-space, 0px);
+    bottom: 0;
     width: calc(100% - var(--model-space));
     z-index: 12;
   }

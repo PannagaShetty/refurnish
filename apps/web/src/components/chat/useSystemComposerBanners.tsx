@@ -253,6 +253,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         id: `server-version:${serverUpdateEnvironmentId}`,
         variant: updateFailed ? "error" : "default",
         group: "environment",
+        ...(updateFailed ? {} : { pillSlot: "update" as const }),
         icon: <ComposerServerUpdateIcon status={serverUpdateState.status} />,
         title:
           versionMismatchServerName !== null

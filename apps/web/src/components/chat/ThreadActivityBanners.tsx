@@ -51,6 +51,7 @@ export function extensionStatusBannerItem(
   return {
     id: "pi-extension-status",
     variant: "default",
+    passive: true,
     icon: <span>▸</span>,
     title: <output>{`Pi · ${statuses.map((status) => status.text).join(" · ")}`}</output>,
   };
