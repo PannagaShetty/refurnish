@@ -1,8 +1,15 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "~/classicIcons";
+import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel } from "../ui/menu";
+import {
+  EllipsisIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  SettingsIcon,
+} from "~/classicIcons";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
@@ -17,7 +24,7 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { T3Wordmark } from "../T3Wordmark";
+
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -66,7 +73,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   return (
     <div
       className={cn(
-        "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
+        "relative flex h-[var(--workspace-topbar-height)] min-w-0 flex-1 flex-row items-center",
         isElectron && "drag-region",
       )}
     >
@@ -79,8 +86,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
-        <div className="flex shrink-0 items-center gap-1">
-          <SidebarBrand onBackdrop={backdropVariant !== null} />
+        <div className="hidden shrink-0 items-center md:ml-[var(--workspace-titlebar-content-left)] md:flex">
           {isElectron ? (
             <div className="hidden items-center md:flex">
               <HistoryNavigationButton direction="back" onBackdrop={backdropVariant !== null} />
@@ -120,7 +126,7 @@ export function SidebarBrandWidthProbe({
       ref={observeWidth}
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
-        <SidebarBrandMark onBackdrop={false} />
+        <div className="w-22" />
         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
       </div>
     </div>
@@ -171,39 +177,6 @@ function HistoryNavigationButton({
   );
 }
 
-function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
-  const gt = useGT();
-  return (
-    <Link
-      aria-label={gt`T3 Code home`}
-      className={cn(
-        "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
-        onBackdrop ? "text-white" : "text-foreground",
-      )}
-      to="/"
-    >
-      <SidebarBrandMark onBackdrop={onBackdrop} />
-    </Link>
-  );
-}
-
-function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
-  return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
-      <span
-        className={cn(
-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-          onBackdrop ? "text-white/70" : "text-muted-foreground",
-        )}
-      >
-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-        {"Code"}
-      </span>
-    </span>
-  );
-}
-
 function SidebarUtilityItem({
   icon,
   label,
@@ -227,7 +200,11 @@ function SidebarUtilityItem({
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
+  machine,
+}: {
+  machine: string | undefined;
+}) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -286,6 +263,19 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
+          <SidebarMenuItem className="min-w-0 flex-1">
+            <SidebarMenuButton
+              aria-label={gt`Home`}
+              onClick={() => {
+                closeMobileSidebar();
+                void navigate({ to: "/" });
+              }}
+            >
+              <span className="truncate text-xs text-sidebar-muted-foreground">
+                {machine || gt`Home`}
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarUtilityItem
             icon={
               <>
@@ -301,27 +291,37 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Settings`}
             onClick={handleSettingsClick}
           />
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
-          ) : null}
+          {((pullRequestsSupported && !hiddenEntries.includes("pullRequests")) ||
+            (issuesSupported && !hiddenEntries.includes("issues")) ||
+            !hiddenEntries.includes("usage")) && (
+            <SidebarMenuItem className="shrink-0">
+              <Menu>
+                <MenuTrigger render={<SidebarMenuButton size="icon" aria-label={gt`More`} />}>
+                  <EllipsisIcon />
+                </MenuTrigger>
+                <MenuPopup align="end" side="top">
+                  {pullRequestsSupported && !hiddenEntries.includes("pullRequests") && (
+                    <MenuItem onClick={handlePullRequestsClick}>
+                      <PullRequestGlyph.pullRequest />
+                      <MenuItemLabel>{gt`Pull requests`}</MenuItemLabel>
+                    </MenuItem>
+                  )}
+                  {issuesSupported && !hiddenEntries.includes("issues") && (
+                    <MenuItem onClick={handleIssuesClick}>
+                      <IssueGlyph.issue />
+                      <MenuItemLabel>{gt`Issues`}</MenuItemLabel>
+                    </MenuItem>
+                  )}
+                  {!hiddenEntries.includes("usage") && (
+                    <MenuItem onClick={handleUsageClick}>
+                      <ChartNoAxesColumnIcon />
+                      <MenuItemLabel>{gt`Usage`}</MenuItemLabel>
+                    </MenuItem>
+                  )}
+                </MenuPopup>
+              </Menu>
+            </SidebarMenuItem>
+          )}
         </>
       )}
       <SidebarThreadUndoNotice />
@@ -333,7 +333,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron,
+  machine,
 }: {
+  machine: string | undefined;
   isElectron: boolean;
 }) {
   return (
@@ -344,7 +346,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarUpdateArchitectureWarning />
       </div>
       <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
+        <SidebarUtilityMenu machine={machine} />
       </div>
     </SidebarFooter>
   );

@@ -464,6 +464,11 @@ import {
 } from "./chat/useSystemComposerBanners";
 import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
 import { useLocalDispatchState } from "./chat/useLocalDispatchState";
+import {
+  composerThreadRequest,
+  useComposerThreadRequestAnswerable,
+  type ComposerThreadRequest,
+} from "./chat/ComposerThreadRequest";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
 import {
   isCompactCommandMessage,
@@ -2139,6 +2144,18 @@ export default function ChatView(props: ChatViewProps) {
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;
+  const canAnswerRequest = useComposerThreadRequestAnswerable(environmentId);
+  // Only move a card out of the timeline when the viewer can answer it here.
+  let pillRequest: ComposerThreadRequest | null = null;
+  if (composerMounted) {
+    for (const row of serverVisibleTurnItems) {
+      const candidate = composerThreadRequest(row);
+      if (candidate && canAnswerRequest(candidate)) {
+        pillRequest = candidate;
+        break;
+      }
+    }
+  }
   const providerSubagentModels = selectedProviderEntry?.models ?? EMPTY_PROVIDER_MODELS;
   // Providers can report dated model ids or aliases.
   const providerSubagentModelSlug = selectedProviderEntry
@@ -4163,6 +4180,7 @@ export default function ChatView(props: ChatViewProps) {
                       ? activePendingApproval?.requestId
                       : undefined
                   }
+                  composerRequestId={pillRequest?.item.id}
                   respondingRequestIds={respondingRequestIds}
                   onRespondToApproval={onRespondToApprovalStable}
                   canOperateThread={canOperateThread}
@@ -4499,6 +4517,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 activePendingApproval={activePendingApproval}
+                                threadRequest={pillRequest}
                                 onRespondToApproval={onRespondToApprovalStable}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}

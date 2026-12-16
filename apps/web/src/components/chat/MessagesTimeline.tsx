@@ -265,6 +265,8 @@ export interface MessagesTimelineHistoryControls {
 interface MessagesTimelineProps {
   pendingApprovals?: ReadonlyArray<PendingApproval>;
   composerApprovalId?: string | undefined;
+  /** The pending request currently shown in the activity pill. */
+  composerRequestId?: string | undefined;
   heldApprovalRequestIds?: ReadonlySet<string> | undefined;
   respondingRequestIds?: TimelineRowSharedState["respondingRequestIds"];
   canOperateThread?: boolean;
@@ -411,6 +413,7 @@ export function MessagesTimeline(props: MessagesTimelineProps) {
 const ConversationTimeline = memo(function ConversationTimeline({
   pendingApprovals = EMPTY_PENDING_APPROVALS,
   composerApprovalId,
+  composerRequestId,
   heldApprovalRequestIds,
   respondingRequestIds = EMPTY_RESPONDING_REQUEST_IDS,
   canOperateThread = false,
@@ -768,12 +771,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
     pendingApprovals.filter(isVisiblePendingApproval).map((approval) => approval.requestId),
   );
   const rawRows = useIncrementalTimelineRows(`${listIdentityKey}\0${workspaceRoot ?? ""}`, {
-    timelineEntries: composerApprovalId
-      ? timelineEntries.filter((entry) => {
-          const item = entry.kind === "work" ? entry.entry.projectedItem?.item : null;
-          return item?.type !== "approval_request" || item.requestId !== composerApprovalId;
-        })
-      : timelineEntries,
+    timelineEntries:
+      composerApprovalId || composerRequestId
+        ? timelineEntries.filter((entry) => {
+            if (entry.kind === "event") return entry.projectedItem.item.id !== composerRequestId;
+            const item = entry.kind === "work" ? entry.entry.projectedItem?.item : null;
+            return item?.type !== "approval_request" || item.requestId !== composerApprovalId;
+          })
+        : timelineEntries,
     pendingApprovalRequestIds,
     latestRun,
     runningRunId,

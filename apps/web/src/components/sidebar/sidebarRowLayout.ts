@@ -9,18 +9,22 @@ import {
 
 export * from "@t3tools/client-runtime/thread-row-layout";
 
-/**
- * The desktop sidebar's default card: icon, title and time on one line, and a second line only
- * when the thread has live details, such as running terminals, a pull request or another machine.
- * The provider shows in the hover card, not on every row. Saved layouts keep their own lines.
- */
+/** Only the default layout gets inbox rows. Saved layouts retain their original cards. */
 export const DESKTOP_DEFAULT_STORED_LAYOUT: NonNullable<
   Parameters<typeof resolveSharedSidebarRowLayout>[1]
 > = {
-  top: ["projectIcon", "title", "time"],
+  top: ["title", "time"],
   middle: [],
-  bottom: ["environment:wide", "spacer", "terminals", "subagents", "pullRequest", "issues"],
-  hidden: ["projectName", "branch:wide", "agents"],
+  bottom: [
+    "projectName",
+    "environment:wide",
+    "spacer",
+    "terminals",
+    "subagents",
+    "pullRequest",
+    "issues",
+  ],
+  hidden: ["projectIcon", "branch:wide", "agents"],
 };
 
 // These shadow the shared exports above, so the sidebar, its drafts and the layout editor all
@@ -38,6 +42,30 @@ export function storedSidebarRowLayout(layout: SidebarRowLayout): StoredSidebarR
 }
 
 export const DEFAULT_SIDEBAR_ROW_LAYOUT = resolveSidebarRowLayout({});
+
+// Rows ask on every render, and a layout object lives as long as its settings do.
+const inboxStyleByLayout = new WeakMap<SidebarRowLayout, boolean>();
+
+/**
+ * Whether a card row draws as an inbox row: a status mark, a 13px title and its time, then a 12px
+ * line with why the thread needs you, its project and another machine. Only the default layout
+ * does; a layout someone arranged keeps the card it was arranged in.
+ */
+export function sidebarRowUsesInboxStyle(layout: SidebarRowLayout): boolean {
+  let inbox = inboxStyleByLayout.get(layout);
+  if (inbox === undefined) {
+    inbox = isDefaultSidebarRowLayout(layout);
+    inboxStyleByLayout.set(layout, inbox);
+  }
+  return inbox;
+}
+
+/**
+ * An inbox row's height in rem: 7px of padding above and below an 18px title line and a 16px
+ * detail line 2px under it. Summed in px at the 16px default, so it grows with the interface font
+ * size like the row does. Lists that reserve room for rows, such as a draft beside them, read it.
+ */
+export const SIDEBAR_INBOX_ROW_HEIGHT_REM = (7 + 18 + 2 + 16 + 7) / 16;
 
 const SHARED_TEXT_CLASS_NAME = "min-w-0 max-w-max basis-0 grow-[100]";
 

@@ -1,0 +1,918 @@
+/* Muted rack and chip text sits on tinted surfaces. Keep it AA on light themes. */
+:root {
+  --classic-muted: var(--contrast-muted-foreground);
+}
+:root:not(.dark) {
+  --classic-muted: color-mix(
+    in oklab,
+    var(--contrast-muted-foreground) 85%,
+    var(--contrast-foreground)
+  );
+}
+/* Composer tray, based on redesign/all. Keep the native mobile and voice layouts. */
+[data-slot="composer-shell"]:has(
+    [data-chat-composer-mobile-collapsed="false"] [data-chat-composer-footer]
+  ):has([data-chat-composer-actions] > :is(button, span):last-child):not(
+    :has(
+      [data-chat-composer-actions] > div:not([data-chat-composer-controls], .absolute.bottom-full),
+      [data-chat-composer-top-drawer],
+      [data-chat-composer-validation],
+      [data-chat-composer-mobile-pending-actions]
+    )
+  ),
+[data-slot="composer-shell"]:has([data-chat-composer-top-drawer]):has(
+    [data-chat-composer-mobile-collapsed="false"]
+      [data-chat-composer-actions]
+      > div
+      button[type="submit"]
+  ):not(:has([data-chat-composer-validation], [data-chat-composer-mobile-pending-actions])) {
+  --tray-space: 35px;
+  /* One opaque backing across the workspace and model controls. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(var(--tray-space) + 18px);
+    border-radius: 0 0 16px 16px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 4%, transparent);
+    z-index: -1;
+    background: color-mix(in srgb, var(--background) 95%, var(--foreground));
+    pointer-events: none;
+  }
+  [data-slot="composer-context-strip"] {
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+  &:has([data-chat-composer-top-drawer]) {
+    &::after {
+      background: color-mix(
+        in srgb,
+        var(--chat-composer-glass-surface) 50%,
+        color-mix(in srgb, var(--background) 95%, var(--foreground))
+      );
+    }
+    [data-chat-composer-actions] {
+      background: transparent;
+      align-self: start;
+      min-height: 32px;
+    }
+    [data-chat-composer-main-surface] {
+      background: transparent !important;
+      backdrop-filter: none !important;
+    }
+    [data-chat-composer-main-surface]::after {
+      bottom: var(--tray-space) !important;
+    }
+    [data-chat-composer-surface]::before {
+      background: var(--chat-composer-glass-surface);
+      z-index: -1;
+    }
+    @container composer-surface (max-width: 410px) {
+      [data-chat-composer-surface] {
+        grid-template-rows: minmax(48px, auto) auto var(--tray-space);
+      }
+      [data-chat-composer-body] {
+        grid-column: 2/-1;
+      }
+      [data-chat-composer-actions] {
+        grid-area: 2/1/3/-1;
+        justify-self: end;
+        margin: 0 8px 8px;
+      }
+    }
+  }
+  --model-space: 100%;
+  &[data-context-row] {
+    --model-space: clamp(142px, 32%, 310px);
+  }
+  &[data-context-row]:has(
+      [data-slot="composer-context-strip"]:not([data-workspace-summary]) > :only-child
+    ):has([data-composer-shortcut="composer.effort"][data-slot="menu-trigger"]) {
+    --model-space: min(60%, 310px);
+  }
+  &:has([data-workspace-summary], [data-composer-no-project]) {
+    --model-space: clamp(160px, 47%, 300px);
+  }
+  &::before,
+  [data-slot="composer-host"]::before,
+  [data-slot="composer-host"]::after {
+    bottom: var(--tray-space) !important;
+  }
+  [data-slot="composer-host"] {
+    box-shadow: none !important;
+  }
+  [data-chat-composer-main-surface] {
+    padding: 0 !important;
+  }
+  [data-chat-composer-surface] {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(48px, auto) var(--tray-space);
+    align-items: start;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 var(--tray-space);
+      pointer-events: none;
+      border-radius: 16px;
+      box-shadow: var(--shadow-composer);
+    }
+    .dark &::before {
+      box-shadow: none;
+    }
+  }
+  [data-chat-composer-body] {
+    grid-area: 1/2;
+    min-width: 0;
+    padding: 14px 8px 14px 14px !important;
+  }
+  &:has([data-chat-composer-footer] > :not([data-chat-composer-actions]))
+    [data-chat-composer-body] {
+    padding-inline-start: 6px !important;
+  }
+  .composer-tiptap {
+    min-height: 28px !important;
+    line-height: 20px !important;
+  }
+  [data-chat-composer-body] div:has(> div > .composer-tiptap) > div:last-child:not(:first-child) {
+    line-height: 20px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  [data-chat-composer-footer] {
+    display: contents !important;
+    & > :not([data-chat-composer-actions]) {
+      grid-area: 1/1;
+      margin: 8px 0 0 4px !important;
+    }
+    & > :not([data-chat-composer-actions]) button {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+    }
+    & > :not([data-chat-composer-actions]) svg {
+      width: 18px;
+      height: 18px;
+      translate: none;
+    }
+  }
+  [data-chat-composer-actions] {
+    position: static !important;
+    grid-area: 1/3;
+    margin: 8px 14px 0 0;
+    gap: 0 !important;
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+    border-radius: 12px;
+    & > button,
+    & > span > button {
+      width: 32px !important;
+      height: 32px !important;
+      border-radius: 12px !important;
+      background-clip: padding-box !important;
+      border: 2px solid transparent !important;
+      box-shadow: none !important;
+      scale: 1 !important;
+      & > svg.lucide {
+        width: 14px;
+        height: 14px;
+      }
+    }
+  }
+  [data-chat-composer-controls="footer"] {
+    position: absolute !important;
+    inset-inline-end: 8px;
+    bottom: 0;
+    width: calc(var(--model-space) - 10px);
+    height: var(--tray-space);
+    gap: 0;
+    & button {
+      font-size: 12px !important;
+      height: 24px;
+    }
+  }
+  [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 0;
+    width: calc(100% - var(--model-space));
+    z-index: 12;
+  }
+  /* Give the prompt its full line. Keep the original tiles for upload,
+     error, and snapshot controls that need the extra room. */
+  --clip-bg: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  &:has([data-composer-attachments], [data-composer-multiline]) {
+    [data-chat-composer-body] {
+      display: flex;
+      flex-direction: column;
+      grid-area: 1/1/2/-1;
+      --composer-inline-gutter: 68px;
+      padding: 12px 0 9px !important;
+      gap: 6px;
+      &:not(:has([data-composer-attachments])) {
+        padding-bottom: 44px !important;
+      }
+    }
+    [data-composer-prompt] {
+      order: -1;
+      margin-inline: 10px;
+      margin-bottom: 3px;
+    }
+    /* The attach button already adds 6px to the body. Keep the chip row anchored. */
+    &:has([data-chat-composer-footer] > :not([data-chat-composer-actions])) [data-composer-prompt] {
+      margin-inline-start: 4px;
+    }
+
+    [data-composer-file-list] > div {
+      background: var(--clip-bg);
+      border-radius: 8px;
+      padding: 3px 4px 3px 7px;
+      font-size: 12px;
+      max-width: min(100%, 240px);
+    }
+    [data-chat-composer-footer] > :not([data-chat-composer-actions]) {
+      z-index: 1;
+      align-self: end;
+      margin: 0 0 8px 4px !important;
+    }
+    [data-chat-composer-actions] {
+      align-self: end;
+      z-index: 1;
+      margin: 0 14px 8px 0;
+    }
+  }
+  [data-chat-composer-expanded-image]:has([data-composer-image-name]) {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    width: max-content;
+    max-width: min(100%, 172px);
+    min-width: 0;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--clip-bg);
+    border-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+    & > button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      width: auto;
+      font-size: 12px;
+      color: var(--foreground);
+      border-radius: 5px;
+    }
+    & > button > span:first-child {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    [data-composer-image-name] {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    & > span:last-child {
+      position: static;
+      flex: none;
+    }
+    & > span:last-child button {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+      background: none;
+      color: var(--muted-foreground);
+      border-radius: 5px;
+      & svg {
+        width: 13px;
+        height: 13px;
+      }
+      &:hover {
+        background: color-mix(in srgb, var(--foreground) 10%, transparent);
+        color: var(--foreground);
+      }
+    }
+  }
+  /* Measure the filename throughout intake. Put progress over it without reflow. */
+  [data-chat-composer-expanded-image]:has([data-composer-image-name]):has(
+      > span.pointer-events-none.bottom-0
+    ) {
+    [data-composer-image-name] {
+      visibility: hidden;
+    }
+    > span.pointer-events-none.bottom-0 {
+      inset: 0 26px 0 31px;
+      display: flex;
+      align-items: center;
+      background: none;
+      padding: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      color: var(--classic-muted);
+    }
+  }
+  [data-chat-composer-body]:has([data-composer-attachments])
+    [data-composer-prompt]
+    div:only-child
+    > .composer-tiptap[aria-placeholder]:has(
+      > p:only-child > br.ProseMirror-trailingBreak:only-child
+    ):only-child {
+    position: relative;
+    &::before {
+      content: attr(aria-placeholder);
+      position: absolute;
+      inset-inline: 4px;
+      top: 4px;
+      pointer-events: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--muted-foreground);
+    }
+  }
+  /* Attachments use the same row and never occupy a cursor position. */
+  [data-composer-attachments] {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 80px 0 34px;
+    min-width: 0;
+    min-height: 30px;
+    align-items: center;
+    gap: 6px;
+    [data-composer-file-list],
+    [data-composer-queued-row],
+    [data-composer-media-row].flex-wrap {
+      display: contents;
+    }
+    [data-composer-media-row] {
+      margin: 0;
+    }
+    [data-composer-file-list] > div {
+      gap: 5px;
+      min-height: 30px;
+      border: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent);
+    }
+    [data-composer-file-list] > div > button:last-child {
+      width: 20px;
+      height: 20px;
+    }
+    [data-composer-file-list] > div > button:last-child svg {
+      width: 13px;
+      height: 13px;
+    }
+    [data-composer-recording] {
+      margin: 0;
+    }
+  }
+  &:has([data-chat-composer-top-drawer]) [data-composer-attachments] {
+    margin-right: 210px;
+  }
+  [data-composer-answer-actions] {
+    display: flex;
+    align-items: center;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+    & > button {
+      min-width: 32px;
+      height: 32px;
+      border-radius: 12px;
+      background-clip: padding-box;
+      border: 2px solid transparent;
+      box-shadow: none;
+    }
+    & > button:not([type="submit"]) svg {
+      width: 14px;
+      height: 14px;
+    }
+  }
+  [data-composer-answer-actions] ~ span > button {
+    width: 32px;
+    height: 32px;
+    border-radius: 12px;
+  }
+  [data-composer-recording] {
+    margin: 0;
+    width: 202px;
+    height: 30px;
+    padding: 2px;
+    gap: 6px;
+    background: var(--clip-bg);
+    color: var(--classic-muted);
+    border: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent);
+    border-radius: 8px;
+    & > button:first-of-type,
+    & > button:last-of-type {
+      height: 24px;
+      width: 24px;
+      background: none;
+      border-radius: 5px;
+      & svg {
+        width: 13px;
+        height: 13px;
+      }
+      &:hover {
+        background: color-mix(in srgb, var(--foreground) 10%, transparent);
+        color: var(--foreground);
+      }
+    }
+    & > button:first-of-type {
+      color: var(--foreground);
+    }
+    & > span {
+      height: 24px;
+    }
+    & > span > span {
+      max-height: 17px;
+    }
+    &:has(audio:not(:paused)) > span {
+      color: var(--message-action);
+    }
+  }
+  @container composer-surface (max-width:550px) {
+    [data-composer-recording] {
+      width: 168px;
+    }
+    [data-chat-composer-expanded-image]:has([data-composer-image-name]) {
+      max-width: min(100%, 140px);
+    }
+    [data-slot="composer-context-strip"] {
+      font-size: 12px;
+    }
+  }
+  @container composer-surface (max-width:330px) {
+    [data-chat-composer-controls="footer"],
+    [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
+      --model-space: 162px;
+    }
+  }
+  @container (max-width: 345px) {
+    [data-slot="composer-context-strip"] {
+      gap: 1px !important;
+    }
+    [data-slot="composer-context-strip"] a:has(.lucide-git-pull-request-arrow) > span > span {
+      display: none;
+    }
+  }
+  [data-slot="composer-context-strip"] {
+    height: var(--tray-space);
+    padding: 0 0 0 7px !important;
+    gap: 4px;
+    & > :only-child {
+      margin-inline-start: 0 !important;
+    }
+  }
+  &:has([data-slot="composer-context-strip"] [data-composer-shortcut="composer.mode"]) {
+    --model-space: 190px;
+    &:has(
+        [data-composer-shortcut="composer.effort"] > [data-composer-control-label]:only-of-type
+      ):has([data-composer-shortcut~="composer.workspace"]) {
+      --model-space: 162px;
+    }
+    --access-space: 97px;
+    &:has([data-composer-shortcut="composer.mode"][aria-label$="Auto-accept edits"]) {
+      --access-space: 140px;
+    }
+    &:has([data-composer-shortcut="composer.mode"][aria-label$="Auto"]) {
+      --access-space: 69px;
+    }
+    [data-chat-composer-controls="footer"] {
+      inset-inline-end: calc(5px + var(--access-space));
+    }
+    [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
+      width: calc(100% - var(--model-space) - var(--access-space));
+    }
+    [data-slot="composer-context-strip"] {
+      overflow: visible !important;
+      [data-composer-shortcut="composer.mode"] {
+        position: absolute !important;
+        inset-inline-end: calc(6px - var(--model-space) - var(--access-space));
+        max-width: var(--access-space);
+        font-size: 12px !important;
+        color: var(--foreground);
+        [data-composer-label] {
+          max-width: none !important;
+        }
+        [data-composer-label-motion] {
+          opacity: 1 !important;
+        }
+      }
+    }
+    @container composer-surface (max-width:504px) {
+      [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]),
+      [data-chat-composer-controls="footer"] {
+        --access-space: 28px;
+      }
+      [data-slot="composer-context-strip"]
+        [data-composer-shortcut="composer.mode"]
+        [data-composer-label] {
+        display: none;
+      }
+    }
+  }
+}
+[data-chat-composer-form]
+  [data-chat-provider-model-picker-label]
+  + span:has([data-composer-control-label]) {
+  margin-inline-start: 6px;
+}
+[data-slot="composer-context-strip"]
+  :is(
+    [data-orientation="vertical"],
+    [data-slot="separator"],
+    [role="separator"]
+  )[data-composer-context-control] {
+  display: none !important;
+}
+[data-slot="composer-context-strip"] > * {
+  margin-inline-start: 0 !important;
+  flex-grow: 0 !important;
+  flex-basis: auto !important;
+}
+
+@container (min-width: 500px) {
+  [data-slot="composer-context-strip"][data-compact]
+    :is([data-slot="combobox-trigger"], [data-slot="menu-trigger"])
+    [data-composer-label] {
+    max-width: clamp(80px, 19cqw, 180px) !important;
+  }
+  [data-slot="composer-context-strip"][data-compact]
+    :is([data-slot="combobox-trigger"], [data-slot="menu-trigger"])
+    [data-composer-label-motion] {
+    opacity: 1 !important;
+  }
+}
+@container (min-width: 610px) {
+  [data-slot="composer-context-strip"][data-compact] [data-composer-label] {
+    max-width: 15cqw !important;
+  }
+  [data-slot="composer-context-strip"][data-compact] [data-composer-label-motion] {
+    opacity: 1 !important;
+  }
+}
+/* Details keep their native placement, order and density. */
+[data-thread-details-panel]
+  [data-thread-details-card]:not(:has([data-details-stack])):has(
+    [data-thread-details-block]:not(:empty)
+  ) {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+[data-thread-details-card]:not(:has([data-details-stack])) div:has(> [data-thread-details-unit]) {
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+}
+[data-thread-details-card]:not(:has([data-details-stack])) [data-thread-details-unit] {
+  border: 0 !important;
+  min-width: 0;
+}
+[data-thread-details-card]:not(:has([data-details-stack])) [data-thread-details-unit] > section,
+[data-thread-details-card]:not(:has([data-details-stack])) [data-thread-details-block] > section {
+  border: 1px solid var(--border) !important;
+  border-radius: 14px;
+  padding: 4px !important;
+  background: var(--card);
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-block]
+  > section
+  + section {
+  margin-top: 6px;
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-unit]
+  section
+  > div:first-child:has(> h3) {
+  min-height: 28px;
+  margin-bottom: 0;
+  padding-inline: 12px 4px;
+}
+[data-thread-details-card]:not(:has([data-details-stack])) [data-thread-details-unit] section h3 {
+  font-size: 0.8125rem;
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-unit]
+  > section
+  > div:last-child,
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-block]
+  > section:not([data-thread-details-compact-rows])
+  > :is(ul, div):nth-child(2) {
+  background: var(--popover);
+  border-radius: 10px;
+  padding: 2px;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+/* The stock renderer splits workspace and git into consecutive sections. */
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-unit]:has(> section [data-thread-details-block]:not(:empty)):has(
+    + [data-thread-details-unit] > section [data-thread-details-block]:not(:empty)
+  )
+  > section {
+  border-bottom: 0 !important;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  padding-bottom: 0 !important;
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-unit]:has(> section [data-thread-details-block]:not(:empty))
+  + [data-thread-details-unit]
+  > section:has([data-thread-details-block]:not(:empty)) {
+  margin-top: -6px;
+  border-top: 0 !important;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  padding-top: 0 !important;
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-unit]:has(
+    + [data-thread-details-unit] > section [data-thread-details-block]:not(:empty)
+  )
+  > section
+  > div:last-child {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: none;
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-unit]:has(> section [data-thread-details-block]:not(:empty))
+  + [data-thread-details-unit]
+  > section
+  > div:last-child {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  [data-thread-details-block-id]
+  > button[aria-roledescription] {
+  inset-inline-start: 3px;
+  top: 5px;
+  height: 28px;
+}
+[data-thread-details-card]:not(:has([data-details-stack]))
+  section
+  [data-thread-details-block-id]
+  > button[aria-roledescription] {
+  inset-inline-start: -4px;
+  top: 0;
+}
+@media (pointer: fine) {
+  [data-thread-details-card]:not(:has([data-details-stack]))
+    [data-thread-details-unit]
+    > section
+    [data-thread-details-block]
+    :is(
+      [data-composer-context-control],
+      [data-toolbar-control],
+      [role="group"] > button,
+      button:has(> [data-slot="select-label"])
+    ) {
+    min-height: 28px !important;
+    height: auto !important;
+    padding-block: 0;
+  }
+  [data-thread-details-card]:not(:has([data-details-stack]))
+    [data-thread-details-unit]
+    > section
+    [data-thread-details-block]
+    [data-slot="select-icon"] {
+    width: 28px;
+  }
+}
+[data-slot="composer-shell"]
+  button:is(
+    [data-chat-provider-model-picker],
+    [data-composer-shortcut="composer.effort"],
+    [data-composer-shortcut="composer.mode"]
+  ):not(:hover, :active, :focus-visible, [data-popup-open], [aria-expanded="true"]) {
+  color: var(--classic-muted) !important;
+}
+
+[data-chat-composer-form]
+  > [data-slot="composer-banner-attachment"]:has([data-chat-composer-top-drawer]) {
+  --chat-composer-drawer-inset: 0px;
+}
+/* Keep the drawer midway between the original surface and the rack. */
+[data-chat-composer-top-drawer] {
+  &::before {
+    background: color-mix(
+      in srgb,
+      var(--chat-composer-attached-surface) 50%,
+      color-mix(in srgb, var(--background) 95%, var(--foreground))
+    ) !important;
+    border: 0 !important;
+    border-radius: 16px 16px 0 0;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 4%, transparent) !important;
+    mask: none !important;
+    backdrop-filter: none !important;
+  }
+}
+[data-slot="composer-context-strip"]:has([data-composer-shortcut~="composer.workspace"]) {
+  [data-composer-shortcut~="composer.workspace"] [data-composer-label] {
+    display: none;
+  }
+  [data-composer-shortcut~="composer.workspace"] {
+    flex: none;
+    width: 26px;
+    min-width: 26px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    & > span:has(> svg) {
+      margin: 0 !important;
+    }
+    & svg {
+      margin: 0 !important;
+      width: 12px;
+      height: 12px;
+    }
+  }
+  > div:has([data-composer-shortcut~="composer.workspace"]) {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  > div:has([data-slot="combobox-trigger"]) {
+    flex-grow: 1 !important;
+    justify-content: flex-start;
+  }
+  [data-composer-shortcut~="composer.host"] [data-composer-label] {
+    max-width: 130px !important;
+  }
+  [data-slot="combobox-trigger"] [data-composer-label] {
+    font-size: 12px;
+    max-width: 240px !important;
+  }
+  [data-composer-label-motion] {
+    opacity: 1 !important;
+  }
+}
+@container composer-surface (max-width:615px) {
+  [data-slot="composer-context-strip"]
+    [data-composer-shortcut~="composer.host"]
+    [data-composer-label] {
+    display: none;
+  }
+}
+[data-slot="toast-viewport"] [data-compact-confirmation] {
+  width: max-content;
+  max-width: 100%;
+  border-radius: 12px;
+  box-shadow:
+    0 3px 14px #0002,
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent);
+  > div:has(> [data-slot="toast-close"]) {
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+  }
+  [data-slot="toast-close"] {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  [data-slot="toast-close"]:hover {
+    background: var(--accent);
+    color: var(--foreground);
+  }
+  > div:has([data-slot="toast-title"]) {
+    padding: 8px 11px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  &[data-position*="center"] {
+    margin-inline: auto;
+  }
+  [data-slot="toast-title"] {
+    font-weight: 450;
+  }
+  [data-slot="toast-icon"] svg {
+    width: 14px;
+  }
+}
+
+/* Only passive update progress below a new thread. Keep the details popover. */
+[data-composer-banner-stack]:not([data-slot]):has(
+    [data-slot="composer-banner-icon"] .lucide-download
+  ):not(:has([data-slot="composer-banner-actions"])) {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  [data-slot="composer-banner"] {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--muted-foreground);
+  }
+  [data-slot="composer-banner-content"] > .w-0 {
+    width: auto;
+  }
+}
+
+@container composer-surface (max-width:530px) {
+  [data-slot="composer-context-strip"] a:has(.lucide-git-pull-request-arrow) > span > span {
+    display: none;
+  }
+}
+
+@container composer-surface (min-width:421px) and (max-width:504px) {
+  [data-slot="composer-shell"]:has([data-composer-no-project])
+    [data-slot="composer-host"]
+    + :has([data-slot="composer-context-strip"]),
+  [data-slot="composer-shell"]:has([data-composer-no-project])
+    [data-chat-composer-controls="footer"] {
+    --access-space: 97px !important;
+  }
+  [data-slot="composer-context-strip"]:has([data-composer-no-project])
+    [data-composer-shortcut="composer.mode"]
+    [data-composer-label] {
+    display: block !important;
+  }
+}
+
+@container composer-surface (min-width:336px) {
+  [data-composer-no-project] [data-composer-label] {
+    max-width: none !important;
+    font-size: 12px;
+  }
+  [data-composer-no-project] [data-composer-label-motion] {
+    opacity: 1 !important;
+  }
+}
+
+[data-chat-composer-controls="footer"]
+  [data-composer-shortcut="composer.effort"]:has(
+    [data-composer-control-label] + [data-composer-control-label]
+  ) {
+  column-gap: 0;
+  > svg {
+    margin-inline-end: 4px;
+  }
+  [data-composer-control-label] + [data-composer-control-label]::before {
+    content: " ";
+    white-space: pre;
+  }
+}
+
+/* Reveal the content once the expanding pill has room for it. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-activity="frame"][data-expanded="true"]
+    :is([data-activity="question"], [data-activity="details"]) {
+    animation: classic-pill-reveal 105ms 125ms ease-out backwards;
+  }
+  @keyframes classic-pill-reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+[data-inbox-tools]:not([data-searching]):not(
+    :has([data-inbox-search]:focus-within, [data-inbox-search] button[aria-expanded="true"])
+  )
+  [data-inbox-search] {
+  position: relative;
+  flex: none;
+  width: 2rem;
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  button {
+    display: none;
+  }
+}
+[data-inbox-tools]:is(
+  [data-searching],
+  :has([data-inbox-search]:focus-within, [data-inbox-search] button[aria-expanded="true"])
+) {
+  position: absolute;
+  inset-inline: var(--workspace-titlebar-content-left, 2.75rem) 0.5rem;
+  background: var(--sidebar);
+  > :not([data-inbox-search]) {
+    display: none;
+  }
+}
+[data-row-style="inbox"] {
+  --sidebar-row-content-inset: 0.5rem;
+}

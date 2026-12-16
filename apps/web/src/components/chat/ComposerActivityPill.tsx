@@ -40,6 +40,11 @@ import { AgentElapsed } from "./AgentElapsed";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { ComposerDictationLevel } from "./ComposerSpeechButton";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import {
+  ComposerThreadRequestView,
+  ComposerThreadRequestIcon,
+  composerThreadRequestLabel,
+} from "./ComposerThreadRequest";
 import { toSubagentElapsedInput } from "./threadSubagentsPanel.logic";
 import { stepLabel } from "./turnDetailAnnouncement";
 import "./ComposerActivityPill.css";
@@ -124,17 +129,43 @@ function measurePill(content: HTMLDivElement | null) {
 
 export function ComposerActivityPill({
   activity,
-  approval,
-  question,
-  voice,
+  approval: approvalRequest,
+  question: questionRequest,
+  card = null,
+  voice: voiceInput,
+  parked = false,
 }: {
   activity: ComposerActivity | undefined;
   approval: ComponentProps<typeof PendingApprovalCard> | null;
   question: ComponentProps<typeof ComposerPendingUserInputPanel> | null;
+  /** A request this viewer can answer here; the timeline leaves it to the pill. */
+  card?: ComponentProps<typeof ComposerThreadRequestView> | null;
   voice: { ownerKey: string; live: boolean } | null;
+  /** Hidden while the composer menu covers it, but still mounted to preserve partially filled requests. */
+  parked?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const voice = parked ? null : voiceInput;
+  // One request shows at a time. A question or approval keeps its place when a card arrives;
+  // focusing the card keeps it in front. The other stays one click away.
+  const [cardPick, setCardPick] = useState<{ id: string; view: "card" | "other" } | null>(null);
+  const other = questionRequest ?? approvalRequest;
+  const cardView = card
+    ? cardPick?.id === card.request.key
+      ? cardPick.view
+      : other
+        ? "other"
+        : "card"
+    : null;
+  const cardShown = card && (cardView === "card" || !other) ? card : null;
+  const pickCard = (view: "card" | "other") => {
+    if (card && (cardPick?.id !== card.request.key || cardPick.view !== view)) {
+      setCardPick({ id: card.request.key, view });
+    }
+  };
+  const question = cardShown ? null : questionRequest;
+  const approval = cardShown ? null : approvalRequest;
   const hidden = useHiddenThreadKeys();
   const source = activity?.agents;
   const runId = activity?.runId;
@@ -166,9 +197,19 @@ export function ComposerActivityPill({
   const totals = changes?.totals.count ? changes.totals : null;
   const request = question?.pendingUserInputs[0];
   const questionId = request && question ? request.requestId + "-" + question.questionIndex : null;
-  const key = questionId ?? approval?.approval.requestId ?? attention?.id ?? runId ?? "active";
+  const key =
+    questionId ??
+    cardShown?.request.key ??
+    approval?.approval.requestId ??
+    attention?.id ??
+    runId ??
+    "active";
   const [toggle, setToggle] = useState<{ key: string; open: boolean } | null>(null);
-  const expanded = toggle?.key === key ? toggle.open : !!questionId || !!attention;
+  // Switching between a card and an approval keeps the pill open.
+  const expanded =
+    toggle?.key === key
+      ? toggle.open
+      : !!questionId || !!cardShown || !!attention || (!!approval && !!card);
   const background = work?.background;
   const current =
     activity?.working && runId
@@ -202,12 +243,26 @@ export function ComposerActivityPill({
               : null;
   // Keep short tool bursts in details. Only promote a step that has stayed put.
   const step =
-    activity?.working && !command && !activity.compacting && !approval && !attention && !question
+    activity?.working &&
+    !command &&
+    !activity.compacting &&
+    !approval &&
+    !attention &&
+    !question &&
+    !cardShown
       ? (task ?? (current ? null : activity.startup))
       : null;
   const detail =
-    !!approval || !!step || !!question || !!status || !!command || agents.length > 0 || !!totals;
-  const open = expanded && detail && (!voice || (!!attention && !question));
+    !!approval ||
+    !!cardShown ||
+    !!step ||
+    !!question ||
+    !!status ||
+    !!command ||
+    agents.length > 0 ||
+    !!totals;
+  const open =
+    !parked && expanded && detail && (!voice || (!!attention && !question && !cardShown));
   // Only celebrate a turn observed live. Opening old threads must not resurface old results.
   const liveRun = useRef<RunId | null>(null);
   const [recent, setRecent] = useState<RunId | null>(null);
@@ -240,20 +295,22 @@ export function ComposerActivityPill({
     runningAgents > 0 && !current ? waitingOnSubagentsLabel(runningAgents, m) : gt`Working`;
   const fileLabel =
     totals?.count === 1 ? gt`1 file changed` : gt`${{ count: totals?.count ?? 0 }} files changed`;
-  const label = question
-    ? gt`Question waiting`
-    : done
-      ? totals
-        ? fileLabel
-        : agents.length === 1
-          ? gt`1 agent`
-          : gt`${{ count: agents.length }} agents`
-      : ((approval ? m(approvalTitle(approval.approval)) : null) ??
-        attention?.title ??
-        (background ? null : work?.title) ??
-        (activity?.compacting ? task : null) ??
-        (backgroundOnly ? background.summary : fallback));
-  const summary = !!question || working || done;
+  const label = cardShown
+    ? composerThreadRequestLabel(cardShown.request, m)
+    : question
+      ? gt`Question waiting`
+      : done
+        ? totals
+          ? fileLabel
+          : agents.length === 1
+            ? gt`1 agent`
+            : gt`${{ count: agents.length }} agents`
+        : ((approval ? m(approvalTitle(approval.approval)) : null) ??
+          attention?.title ??
+          (background ? null : work?.title) ??
+          (activity?.compacting ? task : null) ??
+          (backgroundOnly ? background.summary : fallback));
+  const summary = !!question || !!cardShown || working || done;
   const prompt = question && request?.questions[question.questionIndex];
   const compactQuestion =
     prompt &&
@@ -265,16 +322,17 @@ export function ComposerActivityPill({
   return (
     <div
       data-activity="anchor"
-      data-reserve-space={summary || !!voice || undefined}
+      data-reserve-space={(!parked && (summary || !!voice)) || undefined}
       data-chat-composer-dictation-pill={voice ? "true" : undefined}
+      style={parked ? { display: "none" } : undefined}
     >
-      <div data-activity="frame" data-expanded={open} inert={!visible}>
+      <div data-activity="frame" data-expanded={open} inert={!visible || parked}>
         <div
           ref={measurePill}
           data-activity="inner"
           style={{
             width: open
-              ? approval || attention || (question && !compactQuestion)
+              ? approval || attention || cardShown || (question && !compactQuestion)
                 ? "min(460px,100cqi)"
                 : background || command
                   ? "min(352px,100cqi)"
@@ -282,15 +340,29 @@ export function ComposerActivityPill({
               : "max-content",
           }}
         >
-          {question ? (
-            <div hidden={!open} data-activity="question">
-              <ComposerPendingUserInputPanel {...question} pillCollapsed={!open} />
+          {card && (
+            // Mounted while hidden, so a collapsed pill or a question in front keeps what was typed.
+            <div
+              key={card.request.key}
+              hidden={!open || !cardShown}
+              data-activity="question"
+              onFocus={() => pickCard("card")}
+            >
+              <ComposerThreadRequestView {...card} />
+            </div>
+          )}
+          {questionRequest ? (
+            <div hidden={!open || !!cardShown} data-activity="question">
+              <ComposerPendingUserInputPanel
+                {...questionRequest}
+                pillCollapsed={!open || !!cardShown}
+              />
             </div>
           ) : approval && open ? (
             <div data-activity="question">
               <PendingApprovalCard {...approval} inPill />
             </div>
-          ) : open ? (
+          ) : open && !cardShown ? (
             <div data-activity="details">
               <ThreadNow attention={attention} work={background ? null : work} goal={null} />
               {step && (
@@ -406,6 +478,32 @@ export function ComposerActivityPill({
               )}
             </div>
           ) : null}
+          {open && card && other && (
+            <div data-activity="details">
+              <button
+                type="button"
+                data-activity="row"
+                onClick={() => pickCard(cardShown ? "other" : "card")}
+              >
+                {!cardShown ? (
+                  <ComposerThreadRequestIcon request={card.request} />
+                ) : questionRequest ? (
+                  <MessageCircleQuestionMarkIcon />
+                ) : (
+                  <ShieldIcon />
+                )}
+                <span className="truncate">
+                  {!cardShown
+                    ? composerThreadRequestLabel(card.request, m)
+                    : questionRequest
+                      ? gt`Question waiting`
+                      : approvalRequest
+                        ? m(approvalTitle(approvalRequest.approval))
+                        : null}
+                </span>
+              </button>
+            </div>
+          )}
           <div data-activity="summary" data-paired={paired && !!scroll ? "" : undefined}>
             {voice ? (
               voice.live ? (
@@ -430,7 +528,9 @@ export function ComposerActivityPill({
                 }
                 onClick={() => setToggle({ key, open: !open })}
               >
-                {question ? (
+                {cardShown ? (
+                  <ComposerThreadRequestIcon request={cardShown.request} className="text-warning" />
+                ) : question ? (
                   <MessageCircleQuestionMarkIcon className="text-warning" />
                 ) : done ? (
                   totals ? (
@@ -447,7 +547,7 @@ export function ComposerActivityPill({
                 )}
                 <span
                   key={typeof label === "string" ? label : status?.id}
-                  aria-live={attention || approval ? "polite" : undefined}
+                  aria-live={attention || approval || cardShown ? "polite" : undefined}
                   className="max-w-72 truncate"
                 >
                   {step && !open && label === fallback ? (
@@ -457,6 +557,7 @@ export function ComposerActivityPill({
                   )}
                 </span>
                 {!question &&
+                  !cardShown &&
                   (done && totals ? (
                     <Diff totals={totals} />
                   ) : working &&

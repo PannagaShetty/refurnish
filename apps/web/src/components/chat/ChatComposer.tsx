@@ -301,6 +301,7 @@ import {
 import { usePendingUserInputDraft } from "./usePendingThreadRequests";
 import type { TimelineRowSharedState } from "./timelineRowContext";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
+import type { ComposerThreadRequest } from "./ComposerThreadRequest";
 import {
   composerRunsDraftLocally,
   resolveComposerDispatchMode,
@@ -502,6 +503,8 @@ export interface ChatComposerProps {
 
   onRespondToApproval?: TimelineRowSharedState["onRespondToApproval"];
   activePendingApproval: PendingApproval | null;
+  /** A pending thread request the activity pill answers; the timeline leaves it out. */
+  threadRequest?: ComposerThreadRequest | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   pendingUserInputs: PendingUserInput[];
@@ -2611,6 +2614,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           : null
       }
       voice={voice}
+      card={props.threadRequest ? { environmentId, request: props.threadRequest } : null}
+      parked={composerSuggestionsVisible}
       question={
         questionRequest
           ? {
@@ -4754,11 +4759,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-form="true"
       {...threadContextDropTargetProps()}
     >
-      {composerSuggestionsVisible ? null : activityHost ? (
-        createPortal(activityPill, activityHost)
-      ) : (
-        <div className="relative">{activityPill}</div>
-      )}
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
@@ -5227,6 +5227,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Outside the form: React events bubble through portals into the composer's form handlers.
   return (
     <>
+      {composerSuggestionsVisible && !props.threadRequest ? null : activityHost ? (
+        createPortal(activityPill, activityHost)
+      ) : (
+        <div className="relative">{activityPill}</div>
+      )}
       {composerForm}
       {addProviderRequest ? (
         <Suspense fallback={null}>

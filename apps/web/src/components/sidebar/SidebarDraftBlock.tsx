@@ -37,13 +37,19 @@ import {
   sidebarCardHeightRem,
 } from "./SidebarThreadRow";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
+import {
+  sidebarRowUsesInboxStyle,
+  SIDEBAR_INBOX_ROW_HEIGHT_REM,
+  resolveSidebarRowLines,
+  type SidebarRowLayout,
+} from "./sidebarRowLayout";
 
 /**
  * As tall as a thread card with something for every item on the layout, but never shorter than the
  * draft's own two lines (header and preview).
  */
 function draftCardHeightRem(layout: SidebarRowLayout): number {
+  if (sidebarRowUsesInboxStyle(layout)) return SIDEBAR_INBOX_ROW_HEIGHT_REM;
   const titleLine =
     (["top", "middle", "bottom"] as const).find((line) =>
       layout[line].some((token) => token.id === "title"),
