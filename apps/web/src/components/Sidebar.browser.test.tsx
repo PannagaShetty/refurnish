@@ -859,15 +859,15 @@ function overflowingParts(card: HTMLElement) {
 describe("sidebar thread card layout", () => {
   const states = ["plain", "long", "linked", "working", "pinned"] as const;
   const RUNNING_TERMINALS = ["term-1"];
-  // Heights per thread state, in the order above, including the li's py-0.5.
+  // Inbox rows have no outer padding. Custom cards include the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [40, 40, 58, 40, 40] },
+    { name: "default", layout: {}, heights: [50, 50, 50, 50, 50] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [40, 40, 58, 40, 40],
+      heights: [50, 50, 50, 50, 50],
     },
     {
       name: "everything on one line",
@@ -1181,7 +1181,8 @@ describe("sidebar thread card layout", () => {
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;
       expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(heights[index]);
-      expect(reserved + 4, `${state} reserved`).toBe(
+      const inbox = Object.keys(layout).length === 0;
+      expect(reserved + (inbox ? 0 : 4), `${state} reserved`).toBe(
         ("reserved" in row ? row.reserved : heights)[index],
       );
       expect(overflowingParts(card), state).toEqual([]);
@@ -1217,7 +1218,10 @@ describe("sidebar thread card layout", () => {
         const inlineTime = card.querySelector(":scope > div:first-child > .tabular-nums");
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
       }
-      if (state === "working") {
+      if (state === "working" && inbox) {
+        const detail = card.lastElementChild!.lastElementChild!;
+        expect(detail.textContent).toContain("Working");
+      } else if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
         const timeLine =
           (["middle", "bottom"] as const).find(

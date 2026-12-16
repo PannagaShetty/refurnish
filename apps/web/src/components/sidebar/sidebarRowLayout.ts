@@ -6,6 +6,7 @@ import {
   type SidebarRowToken,
   type StoredSidebarRowLayout,
 } from "@t3tools/client-runtime/thread-row-layout";
+import { SIDEBAR_ROW_LINES } from "@t3tools/shared/sidebarRowLayout";
 
 export * from "@t3tools/client-runtime/thread-row-layout";
 
@@ -27,10 +28,21 @@ export const DESKTOP_DEFAULT_STORED_LAYOUT: NonNullable<
   hidden: ["projectIcon", "branch:wide", "agents"],
 };
 
-// These shadow the shared exports above, so the sidebar, its drafts and the layout editor all
-// read the desktop default.
+// Older saved layouts can omit items. Keep their original fallback positions so a missing
+// project name doesn't create a new line and a missing project icon doesn't disappear.
+const savedCardDefaults: typeof DESKTOP_DEFAULT_STORED_LAYOUT = {
+  top: ["projectIcon", "title", "time"],
+  middle: [],
+  bottom: ["environment:wide", "spacer", "terminals", "subagents", "pullRequest", "issues"],
+  hidden: ["projectName", "branch:wide", "agents"],
+};
+
 export function resolveSidebarRowLayout(stored: StoredSidebarRowLayout): SidebarRowLayout {
-  return resolveSharedSidebarRowLayout(stored, DESKTOP_DEFAULT_STORED_LAYOUT);
+  const saved = SIDEBAR_ROW_LINES.some((line) => (stored[line]?.length ?? 0) > 0);
+  return resolveSharedSidebarRowLayout(
+    stored,
+    saved ? savedCardDefaults : DESKTOP_DEFAULT_STORED_LAYOUT,
+  );
 }
 
 export function isDefaultSidebarRowLayout(layout: SidebarRowLayout) {
