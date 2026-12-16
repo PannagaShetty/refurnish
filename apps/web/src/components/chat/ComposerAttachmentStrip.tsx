@@ -10,7 +10,6 @@ import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
-  ChevronUpIcon,
   CircleAlertIcon,
   FileIcon,
   FolderIcon,
@@ -825,12 +824,150 @@ export function ComposerQueuedAttachmentRow({
 }
 
 const CHIP_SELECTOR = "[data-composer-chip]";
-const CHIP_HIDDEN = "data-composer-chip-folded";
+/** Mouse travel before a press on the row becomes a pan instead of a click. */
+const PAN_THRESHOLD_PX = 4;
+
+function topLevelChips(row: HTMLElement): HTMLElement[] {
+  return Array.from(row.querySelectorAll<HTMLElement>(CHIP_SELECTOR)).filter(
+    (chip) => chip.parentElement?.closest(CHIP_SELECTOR) === null,
+  );
+}
 
 /**
- * What the person added to the prompt: one row of chips above the text. Chips that would start a
- * second row fold into a "+N" chip, which opens every chip; the person's last focus stays usable
- * because folded chips leave the tab order with their layout.
+ * Keeps the chip row to one line that pans sideways: marks which edges have more chips so the
+ * stylesheet can fade them, scrolls a focused or newly added chip clear of the fade, maps a
+ * vertical wheel to the row, and lets a mouse drag pan it. Returns the cleanup for the ref.
+ */
+function attachChipRow(row: HTMLDivElement | null): (() => void) | undefined {
+  if (!row) return undefined;
+  const view = row.ownerDocument.defaultView ?? window;
+  let frame: number | null = null;
+  const overflow = () => row.scrollWidth - row.clientWidth;
+  const markEdges = () => {
+    frame = null;
+    const max = overflow();
+    // scrollLeft runs negative from the start edge in a right-to-left row.
+    const travelled = Math.abs(row.scrollLeft);
+    row.toggleAttribute("data-more-before", max > 1 && travelled > 1);
+    row.toggleAttribute("data-more-after", max > 1 && travelled < max - 1);
+  };
+  const scheduleEdges = () => {
+    if (frame === null) frame = view.requestAnimationFrame(markEdges);
+  };
+  const reveal = (target: Element) => {
+    if (overflow() <= 1) return;
+    const fade = Number.parseFloat(view.getComputedStyle(row).getPropertyValue("--chip-fade")) || 0;
+    const bounds = row.getBoundingClientRect();
+    const box = target.getBoundingClientRect();
+    if (box.left < bounds.left + fade) row.scrollLeft -= bounds.left + fade - box.left;
+    else if (box.right > bounds.right - fade) row.scrollLeft += box.right - (bounds.right - fade);
+  };
+
+  let chips: HTMLElement[] | null = null;
+  let stopObservingSize = () => {};
+  const observeChips = () => {
+    const next = topLevelChips(row);
+    const known = chips ?? [];
+    const added = chips === null ? [] : next.filter((chip) => !known.includes(chip));
+    if (chips !== null && added.length === 0 && next.length === chips.length) return added;
+    chips = next;
+    stopObservingSize();
+    // A chip widens when its remove button shows, so chips are watched as well as the row.
+    stopObservingSize = observeResize([row, ...chips], scheduleEdges);
+    return added;
+  };
+  observeChips();
+  markEdges();
+
+  const mutations = new MutationObserver(() => {
+    const added = observeChips();
+    scheduleEdges();
+    // Show what was just attached, even when the row had been panned away from it.
+    const newest = added.at(-1);
+    if (newest) reveal(newest);
+  });
+  mutations.observe(row, { childList: true, subtree: true });
+
+  const onFocusIn = (event: FocusEvent) => {
+    if (!(event.target instanceof Element)) return;
+    reveal(event.target.closest(CHIP_SELECTOR) ?? event.target);
+  };
+  // A mouse wheel only scrolls vertically; turn that into panning while the row has more.
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    if (overflow() <= 1) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? row.clientWidth : 1;
+    const direction = view.getComputedStyle(row).direction === "rtl" ? -1 : 1;
+    const before = row.scrollLeft;
+    row.scrollLeft += event.deltaY * unit * direction;
+    if (row.scrollLeft !== before) event.preventDefault();
+  };
+
+  let press: { id: number; x: number; scrollLeft: number; panning: boolean } | null = null;
+  const swallowClick = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse" || event.button !== 0 || overflow() <= 1) return;
+    press = { id: event.pointerId, x: event.clientX, scrollLeft: row.scrollLeft, panning: false };
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (!press || event.pointerId !== press.id) return;
+    const dx = event.clientX - press.x;
+    if (!press.panning) {
+      if (Math.abs(dx) < PAN_THRESHOLD_PX) return;
+      press.panning = true;
+      row.setPointerCapture(event.pointerId);
+      row.setAttribute("data-panning", "");
+    }
+    row.scrollLeft = press.scrollLeft - dx;
+  };
+  const endPress = (event: PointerEvent) => {
+    if (!press || event.pointerId !== press.id) return;
+    const panned = press.panning;
+    press = null;
+    if (!panned) return;
+    row.removeAttribute("data-panning");
+    if (row.hasPointerCapture(event.pointerId)) row.releasePointerCapture(event.pointerId);
+    // The release would otherwise click the chip the pan started on.
+    row.addEventListener("click", swallowClick, { capture: true, once: true });
+    view.setTimeout(() => row.removeEventListener("click", swallowClick, { capture: true }), 0);
+  };
+  // A thumbnail's native image drag would take the press away from the pan.
+  const onDragStart = (event: DragEvent) => {
+    if (overflow() > 1) event.preventDefault();
+  };
+
+  row.addEventListener("scroll", scheduleEdges, { passive: true });
+  row.addEventListener("focusin", onFocusIn);
+  row.addEventListener("wheel", onWheel, { passive: false });
+  row.addEventListener("pointerdown", onPointerDown);
+  row.addEventListener("pointermove", onPointerMove);
+  row.addEventListener("pointerup", endPress);
+  row.addEventListener("pointercancel", endPress);
+  row.addEventListener("dragstart", onDragStart);
+  return () => {
+    if (frame !== null) view.cancelAnimationFrame(frame);
+    stopObservingSize();
+    mutations.disconnect();
+    row.removeEventListener("scroll", scheduleEdges);
+    row.removeEventListener("focusin", onFocusIn);
+    row.removeEventListener("wheel", onWheel);
+    row.removeEventListener("pointerdown", onPointerDown);
+    row.removeEventListener("pointermove", onPointerMove);
+    row.removeEventListener("pointerup", endPress);
+    row.removeEventListener("pointercancel", endPress);
+    row.removeEventListener("dragstart", onDragStart);
+    row.removeEventListener("click", swallowClick, { capture: true });
+  };
+}
+
+/**
+ * What the person added to the prompt: one row of chips that never wraps. In the classic composer
+ * it sits in the controls row between the + button and the actions; chips that do not fit pan
+ * sideways (trackpad, shift or plain wheel, mouse drag, keyboard focus) with a fade at the edge
+ * that has more.
  */
 export function ComposerAttachmentZone({
   children,
@@ -839,82 +976,9 @@ export function ComposerAttachmentZone({
   readonly children: ReactNode;
   readonly inert?: boolean | undefined;
 }) {
-  const gt = useGT();
-  const [zone, setZone] = useState<HTMLDivElement | null>(null);
-  const [folded, setFolded] = useState(0);
-  const [expanded, setExpanded] = useState(false);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures which chips fit the first row in the DOM via ResizeObserver and MutationObserver
-  useLayoutEffect(() => {
-    if (!zone) return;
-    const measure = () => {
-      const chips = Array.from(zone.querySelectorAll<HTMLElement>(CHIP_SELECTOR)).filter(
-        (chip) => chip.parentElement?.closest(CHIP_SELECTOR) === null,
-      );
-      const toggle = zone.querySelector<HTMLElement>("[data-composer-chip-toggle]");
-      for (const chip of chips) chip.removeAttribute(CHIP_HIDDEN);
-      if (chips.length === 0 || !toggle) {
-        setFolded(0);
-        return;
-      }
-      toggle.hidden = true;
-      const firstTop = chips[0]!.offsetTop;
-      let fit = chips.findIndex((chip) => chip.offsetTop !== firstTop);
-      if (fit === -1) {
-        setFolded(0);
-        return;
-      }
-      toggle.hidden = false;
-      if (expanded) {
-        setFolded(chips.length - fit);
-        return;
-      }
-      for (const chip of chips.slice(fit)) chip.setAttribute(CHIP_HIDDEN, "");
-      while (fit > 1 && toggle.offsetTop !== firstTop) {
-        fit -= 1;
-        chips[fit]!.setAttribute(CHIP_HIDDEN, "");
-      }
-      setFolded(chips.length - fit);
-    };
-    measure();
-    const stopObserving = observeResize([zone], measure);
-    const mutations = new MutationObserver(measure);
-    mutations.observe(zone, { childList: true, subtree: true });
-    return () => {
-      stopObserving();
-      mutations.disconnect();
-    };
-  }, [zone, expanded]);
-
   return (
-    <div
-      ref={setZone}
-      data-composer-attachments=""
-      data-expanded={expanded || undefined}
-      inert={inert || undefined}
-    >
+    <div ref={attachChipRow} data-composer-attachments="" inert={inert || undefined}>
       {children}
-      <button
-        type="button"
-        data-composer-chip-toggle=""
-        hidden={folded === 0}
-        aria-expanded={expanded}
-        aria-label={
-          expanded
-            ? gt`Show fewer attachments`
-            : gt`${plural(
-                { count: folded },
-                {
-                  one: part`Show ${{ count: folded }} more attachment`,
-                  other: part`Show ${{ count: folded }} more attachments`,
-                },
-              )}`
-        }
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {expanded ? <ChevronUpIcon aria-hidden="true" /> : `+${folded}`}
-      </button>
     </div>
   );
 }

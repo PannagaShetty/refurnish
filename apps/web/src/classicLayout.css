@@ -232,10 +232,8 @@
     width: calc(100% - var(--model-space));
     z-index: 12;
   }
-  /* Give the prompt its full line. With attachments, their chips take the top of the card, the
-     prompt runs the card's full width under them, and the + button and actions keep the last
-     row. Order and margins are !important so a saved theme that still carries the earlier tray
-     layout cannot put the prompt above the chips or squeeze it. */
+  /* Give the prompt the card's full line once it wraps or has attachments. The + button and the
+     actions keep the bottom row; attachment chips sit in that row between them. */
   &:has([data-composer-attachments], [data-composer-multiline]) {
     [data-chat-composer-body] {
       display: flex;
@@ -244,13 +242,8 @@
       --composer-inline-gutter: 68px;
       padding: 12px 0 44px !important;
       gap: 6px;
-      /* Repeated so this outranks the same rule in an older saved theme, which kept 9px here. */
-      &[data-chat-composer-body][data-chat-composer-body]:has([data-composer-attachments]) {
-        padding-bottom: 44px !important;
-      }
     }
     [data-composer-prompt] {
-      order: 0 !important;
       margin-inline: 10px;
       margin-bottom: 3px;
     }
@@ -288,13 +281,57 @@
       color: var(--muted-foreground);
     }
   }
-  /* Attachment chips (ComposerAttachmentStrip.css) span the card above the prompt. */
-  [data-composer-attachments] {
-    order: 0 !important;
-    margin: 0 10px !important;
+  /* With attachments the body shares the card's columns (subgrid): the prompt spans them all on
+     top, and the chip row (ComposerAttachmentStrip.css) takes the middle column of the bottom
+     row, the space the + button and the actions leave, so chips can never run under either.
+     9px under the 30px row centers it on the 32px buttons. Display, rows, wrapping and margins
+     are !important because a saved theme that carries the earlier tray layout sets them too. */
+  &:has([data-composer-attachments]) [data-chat-composer-body] {
+    display: grid !important;
+    grid-template-columns: subgrid;
+    grid-template-rows: auto 30px;
+    align-content: end;
+    row-gap: 6px;
+    padding-bottom: 9px !important;
+    & > * {
+      grid-column: 1 / -1;
+    }
+    & > [data-composer-prompt] {
+      grid-row: 1 !important;
+    }
+    & > [data-composer-attachments] {
+      grid-area: 2 / 2 !important;
+      flex-wrap: nowrap !important;
+      height: 30px;
+      margin: 0 6px !important;
+    }
   }
-  &:has([data-chat-composer-top-drawer]) [data-composer-attachments] {
-    margin-right: 210px !important;
+  /* No + button: keep the first chip off the card's rounded edge. */
+  &:not(:has([data-chat-composer-footer] > :not([data-chat-composer-actions])))
+    [data-chat-composer-body]
+    > [data-composer-attachments] {
+    margin-inline-start: 10px !important;
+  }
+  /* The earlier tray layout drew file chips with a border and its own padding; keep the chip. */
+  [data-composer-attachments] [data-composer-file-list] > [data-composer-chip] {
+    gap: 2px;
+    min-height: 0;
+    max-width: 100%;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 12px;
+    background: var(--chip-fill);
+    &[data-composer-chip-stale] {
+      background: transparent;
+    }
+    &:is(:hover, :focus-within) {
+      background: var(--chip-fill-hover);
+    }
+    &[data-composer-chip-kind="voice"] {
+      padding: 0;
+      background: transparent;
+    }
   }
   [data-composer-answer-actions] {
     display: flex;

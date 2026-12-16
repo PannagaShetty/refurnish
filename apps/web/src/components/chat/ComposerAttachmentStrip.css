@@ -1,18 +1,55 @@
 /* What the person added (images, snapshots, videos, files, voice clips, a queued message's
-   attachments): one row of neutral chips above the prompt, inside the composer surface. Same
-   chrome as the activity pill: a 5% foreground fill, 8% on hover or focus, a 1px neutral inset
-   ring for keyboard focus, and no accent. Remove shows on hover and focus. */
+   attachments): one row of neutral chips inside the composer surface. The classic composer puts
+   the row between the + button and the actions (classicLayout.css). Same chrome as the activity
+   pill: a 5% foreground fill, 8% on hover or focus, a 1px neutral inset ring for keyboard focus,
+   and no accent. Remove shows on hover and focus.
+   The row never wraps. Chips that do not fit pan sideways under a fade at the edge that has more;
+   ComposerAttachmentZone marks those edges and handles wheel, drag and focus. */
 [data-composer-attachments] {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
   margin-bottom: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--chip-fade);
   --chip-fill: color-mix(in srgb, var(--foreground) 5%, transparent);
   --chip-fill-hover: color-mix(in srgb, var(--foreground) 8%, transparent);
   --chip-ring: color-mix(in srgb, var(--foreground) 45%, transparent);
   --chip-name-width: 150px;
+  --chip-fade: 20px;
+  --chip-fade-before: 0px;
+  --chip-fade-after: 0px;
+  --chip-fade-direction: to right;
+}
+[data-composer-attachments]::-webkit-scrollbar {
+  display: none;
+}
+[data-composer-attachments]:dir(rtl) {
+  --chip-fade-direction: to left;
+}
+[data-composer-attachments][data-more-before] {
+  --chip-fade-before: var(--chip-fade);
+}
+[data-composer-attachments][data-more-after] {
+  --chip-fade-after: var(--chip-fade);
+}
+[data-composer-attachments]:is([data-more-before], [data-more-after]) {
+  mask-image: linear-gradient(
+    var(--chip-fade-direction),
+    transparent,
+    #000 var(--chip-fade-before),
+    #000 calc(100% - var(--chip-fade-after)),
+    transparent
+  );
+}
+[data-composer-attachments][data-panning] {
+  cursor: grabbing;
+  user-select: none;
 }
 [data-composer-attachments]
   :is([data-composer-media-row], [data-composer-file-list], [data-composer-queued-row]) {
@@ -33,9 +70,6 @@
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
-}
-[data-composer-chip][data-composer-chip-folded] {
-  display: none;
 }
 [data-composer-chip]:is(:hover, :focus-within) {
   background: var(--chip-fill-hover);
@@ -186,6 +220,7 @@
   background: transparent;
 }
 [data-composer-attachments] [data-composer-recording] {
+  flex: none;
   margin: 0;
   width: 202px;
   height: 30px;
@@ -232,40 +267,6 @@
   outline: 1px solid transparent;
   box-shadow: inset 0 0 0 1px var(--chip-ring);
 }
-/* The fold: "+N" ends the row; opened, every chip wraps and a chevron folds them again. */
-[data-composer-chip-toggle] {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  height: 30px;
-  padding-inline: 9px;
-  border-radius: 10px;
-  background: var(--chip-fill);
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-[data-composer-chip-toggle][hidden] {
-  display: none;
-}
-[data-composer-chip-toggle]:hover {
-  background: var(--chip-fill-hover);
-  color: var(--foreground);
-}
-[data-composer-chip-toggle]:focus-visible {
-  outline: 1px solid transparent;
-  outline-offset: -1px;
-  background: var(--chip-fill-hover);
-  box-shadow: inset 0 0 0 1px var(--chip-ring);
-}
-[data-composer-chip-toggle] svg {
-  width: 13px;
-  height: 13px;
-}
 @container composer-surface (max-width: 550px) {
   [data-composer-attachments] {
     --chip-name-width: 90px;
@@ -275,8 +276,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-composer-chip],
-  [data-composer-chip-toggle] {
+  [data-composer-chip] {
     transition:
       background-color 120ms ease,
       box-shadow 120ms ease;
