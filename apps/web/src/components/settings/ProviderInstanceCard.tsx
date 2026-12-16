@@ -4,6 +4,7 @@ import { Spinner } from "~/components/ui/spinner";
 import {
   AlertTriangleIcon,
   CheckIcon,
+  ChevronRightIcon,
   ArrowUpCircleIcon,
   CopyIcon,
   DownloadIcon,
@@ -770,6 +771,8 @@ interface ProviderInstanceCardProps {
   readonly liveProvider: ServerProvider | undefined;
   readonly mode: "list" | "editor";
   readonly selected?: boolean | undefined;
+  /** In list mode, the row opens the provider as its own step instead of selecting it. */
+  readonly opensStep?: boolean | undefined;
   readonly onSelect?: (() => void) | undefined;
   readonly readOnly?: boolean | undefined;
   readonly canWriteSettings?: boolean;
@@ -844,6 +847,7 @@ export function ProviderInstanceCard({
   liveProvider,
   mode,
   selected = false,
+  opensStep = false,
   onSelect,
   readOnly = false,
   canWriteSettings = true,
@@ -1247,8 +1251,12 @@ export function ProviderInstanceCard({
             type="button"
             className="pointer-events-auto absolute inset-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={onSelect}
-            aria-label={gt`Select ${{ provider: displayName }}`}
-            aria-pressed={selected}
+            aria-label={
+              opensStep
+                ? gt`Open ${{ provider: displayName }}`
+                : gt`Select ${{ provider: displayName }}`
+            }
+            aria-pressed={opensStep ? undefined : selected}
           />
           {titleIconNode}
           <span className="min-w-0 flex-1">
@@ -1314,6 +1322,12 @@ export function ProviderInstanceCard({
               aria-label={gt`Enable ${{ provider: displayName }}`}
             />
           </ManagedControl>
+          {opensStep ? (
+            <ChevronRightIcon
+              aria-hidden
+              className="pointer-events-none! size-3.5 shrink-0 text-muted-foreground"
+            />
+          ) : null}
         </span>
       </div>
     );

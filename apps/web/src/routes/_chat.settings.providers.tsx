@@ -12,6 +12,7 @@ const decodeProviderInstanceId = Schema.decodeUnknownOption(ProviderInstanceId);
 
 function SettingsProvidersRoute() {
   const target = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { environment, scope } = useSettingsScope();
   const gt = useGT();
   if (!environment) {
@@ -35,6 +36,13 @@ function SettingsProvidersRoute() {
           : []
       }
       scoped
+      onOpenInstance={(instanceId) =>
+        void navigate({
+          search: (previous) => ({ ...previous, instanceId }),
+          hash: "",
+          state: { settingsFromList: true },
+        })
+      }
     />
   );
 }

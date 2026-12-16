@@ -1230,7 +1230,7 @@ it.each(["sidebar", "palette", "draft"] as const)(
       // AppRoot brings its own router.
       router: false,
     });
-    // The settings list has its own composer editor, the prompt font preview.
+    // The Appearance page has its own composer editor, the prompt font preview.
     const editor = page.getByRole("textbox", { name: /^Message / });
     const search = page.getByRole("textbox", { name: "Search settings" });
     const crash = page.getByText("Something went wrong.");
@@ -1252,6 +1252,19 @@ it.each(["sidebar", "palette", "draft"] as const)(
       await expect.element(search).toBeVisible();
       expect(router.state.location.pathname).toBe("/settings");
     };
+    const openAppearance = async () => {
+      await userEvent.click(page.getByRole("button", { name: /^Appearance/ }));
+      await vi.waitFor(
+        () => expect(document.querySelector('[aria-label="Prompt font preview"]')).not.toBeNull(),
+        { timeout: 10_000 },
+      );
+      await expect.element(crash).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/settings/appearance");
+      // Esc goes back one step, to the list.
+      await userEvent.keyboard("{Escape}");
+      await expect.element(search).toBeVisible();
+      expect(router.state.location.pathname).toBe("/settings");
+    };
     const leaveSettings = async () => {
       await userEvent.keyboard("{Escape}");
       await expect.element(search).not.toBeInTheDocument();
@@ -1259,14 +1272,11 @@ it.each(["sidebar", "palette", "draft"] as const)(
     };
 
     await openSettings();
-    // The list keeps the preview in a hidden row until a search matches it.
-    await vi.waitFor(
-      () => expect(document.querySelector('[aria-label="Prompt font preview"]')).not.toBeNull(),
-      { timeout: 10_000 },
-    );
+    await openAppearance();
     await leaveSettings();
-    // With its pages loaded, the list now mounts the preview editor in the navigation's render.
+    // With its page loaded, Appearance now mounts the preview editor in the navigation's render.
     await openSettings();
+    await openAppearance();
     await leaveSettings();
 
     await expect.element(crash).not.toBeInTheDocument();

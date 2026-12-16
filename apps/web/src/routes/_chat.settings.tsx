@@ -3,13 +3,22 @@ import {
   Outlet,
   createFileRoute,
   useLocation,
+  useMatches,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
-import { ArrowLeftIcon, RotateCcwIcon, XIcon } from "~/classicIcons";
+import { ChevronLeftIcon, RotateCcwIcon, XIcon } from "~/classicIcons";
 import { Button } from "../components/ui/button";
 import { closeOpenPopups } from "../components/ui/open-popups";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
@@ -156,15 +165,16 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
 }
 
 // Detail pages linked from another page go back to it.
-const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
+const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, "/settings" | SettingsPath>> = {
   "/settings/diagnostics": "/settings/maintenance",
   "/settings/open-source-licenses": "/settings/about",
 };
 
 /**
  * Settings is one narrow column in the main pane, over the thread it opened from; the app
- * sidebar stays. `/settings` is the list (a search field over the everyday settings); every
- * other settings route is its page in the same column, behind a back arrow.
+ * sidebar stays. `/settings` is the list (a search field over one row per page); every other
+ * settings route is its page in the same column, one step in, behind a back step. A provider
+ * opened from the providers list is one more step in.
  */
 function SettingsContentLayout() {
   const gt = useGT();
@@ -197,6 +207,18 @@ function SettingsContentLayout() {
       (document.activeElement instanceof HTMLElement ? document.activeElement : null),
   );
   const pageLabel = settingsPageLabel(normalizedPathname);
+  // A provider opened from the providers list: its own step, which goes back to that list.
+  const providerInstanceId = useMatches({
+    select: (matches) => {
+      const match = matches.at(-1);
+      return match?.routeId === "/_chat/settings/providers" ? match.search.instanceId : undefined;
+    },
+  });
+  const parentPath = providerInstanceId
+    ? "/settings/providers"
+    : (SETTINGS_DETAIL_PAGE_PARENTS[normalizedPathname] ?? "/settings");
+  const backLabel =
+    parentPath === "/settings" ? m(SETTINGS_LABEL) : m(settingsPageLabel(parentPath) ?? "");
 
   const leaveSettings = () => {
     // Closing unmounts a focused field without a blur; blur first so commit-on-blur rows commit.
@@ -215,11 +237,17 @@ function SettingsContentLayout() {
       router.history.back();
       return;
     }
-    void navigate({
-      to: SETTINGS_DETAIL_PAGE_PARENTS[normalizedPathname] ?? "/settings",
-      hash: "",
-      replace: true,
-    });
+    if (providerInstanceId) {
+      void navigate({
+        from: "/settings/providers",
+        to: "/settings/providers",
+        search: (previous) => ({ ...previous, instanceId: undefined }),
+        hash: "",
+        replace: true,
+      });
+      return;
+    }
+    void navigate({ to: parentPath, hash: "", replace: true });
   };
   const focusSearch = () => {
     if (isList) {
@@ -236,6 +264,8 @@ function SettingsContentLayout() {
     closeOpenPopups();
     paneRef.current?.focus({ preventScroll: true });
   }, []);
+
+  const stepKey = `${normalizedPathname}:${providerInstanceId ?? ""}`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the search field once the list renders after a search shortcut on a page
   useEffect(() => {
@@ -260,16 +290,16 @@ function SettingsContentLayout() {
     [router],
   );
 
-  // Esc steps back to where she was: out of a search, back to the list from a page opened
-  // there, else out of settings. It observes after every other scope, so menus, dialogs and
-  // fields that use Esc keep it.
+  // Esc goes back one step: out of a search, from a page to the step it came from, and from the
+  // list out of settings. It observes after every other scope, so menus, dialogs and fields that
+  // use Esc keep it.
   const onEscape = useEffectEvent(() => {
     if (isList && query) {
       setQuery("");
       return;
     }
-    if (!isList && router.state.location.state.__TSR_index > openIndex) {
-      router.history.back();
+    if (!isList) {
+      goBack();
       return;
     }
     leaveSettings();
@@ -342,10 +372,25 @@ function SettingsContentLayout() {
       data-settings-pane=""
       className="absolute inset-0 z-40 flex min-h-0 flex-col bg-background text-foreground outline-none"
     >
+      <FocusPaneOnStep key={stepKey} paneRef={paneRef} />
       <WorkspacePageHeader electron={isElectron}>
-        <h1 data-settings-pane-title="" className="min-w-0 flex-1 truncate">
-          {m(SETTINGS_LABEL)}
-        </h1>
+        {isList ? (
+          <h1 data-settings-pane-title="" className="min-w-0 flex-1 truncate">
+            {m(SETTINGS_LABEL)}
+          </h1>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center">
+            <button
+              type="button"
+              data-settings-page-back=""
+              aria-label={gt`Back to ${{ page: backLabel }}`}
+              onClick={goBack}
+            >
+              <ChevronLeftIcon aria-hidden />
+              <span>{backLabel}</span>
+            </button>
+          </div>
+        )}
         <SharedTooltipTrigger
           render={
             <Button
@@ -366,31 +411,19 @@ function SettingsContentLayout() {
         <SettingsList query={query} onQueryChange={setQuery} searchInputRef={searchInputRef} />
       ) : (
         <>
-          <div className="mx-auto w-full max-w-2xl shrink-0 px-4 sm:px-5">
-            <div data-settings-page-header="">
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={gt`Back`}
-                    data-settings-page-back=""
-                    onClick={goBack}
+          {/* A provider's own step is titled by its first section. */}
+          {providerInstanceId ? null : (
+            <div className="mx-auto w-full max-w-2xl shrink-0 px-4 sm:px-5">
+              <div data-settings-page-header="">
+                <h2>{pageLabel ? m(pageLabel) : null}</h2>
+                {normalizedPathname === "/settings/general" ? (
+                  <RestoreDeviceDefaultsButton
+                    onRestored={() => setRestoreSignal((value) => value + 1)}
                   />
-                }
-                label={gt`Back`}
-                side="bottom"
-              >
-                <ArrowLeftIcon />
-              </SharedTooltipTrigger>
-              <h2>{pageLabel ? m(pageLabel) : null}</h2>
-              {normalizedPathname === "/settings/general" ? (
-                <RestoreDeviceDefaultsButton
-                  onRestored={() => setRestoreSignal((value) => value + 1)}
-                />
-              ) : null}
+                ) : null}
+              </div>
             </div>
-          </div>
+          )}
           <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
             <SettingsScopeBoundary pathname={pathname}>
               <Outlet />
@@ -402,9 +435,25 @@ function SettingsContentLayout() {
   );
 }
 
-// Layers inside the pane that own their keys.
+/**
+ * A step replaces the one that held focus. Focus the pane, as on open, before focus recovery
+ * picks a control on the new step: that control would show its tooltip, which takes the next Esc.
+ */
+function FocusPaneOnStep({ paneRef }: { paneRef: RefObject<HTMLDivElement | null> }) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves focus lost with the previous step to the pane in the commit that removed it
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) {
+      paneRef.current?.focus({ preventScroll: true });
+    }
+  }, [paneRef]);
+  return null;
+}
+
+// Layers inside the pane that own their keys. A trigger owns them while its menu, picker or
+// popover is expanded; a focused control showing only its tooltip does not.
 const PANE_KEY_OWNER_SELECTOR =
-  '[role="dialog"]:not([data-app-modal]), [role="alertdialog"], [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal]), [role="menu"], [role="listbox"], [data-popup-open], [data-context-menu="true"], [data-keybinding-capture]';
+  '[role="dialog"]:not([data-app-modal]), [role="alertdialog"], [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal]), [role="menu"], [role="listbox"], [data-popup-open][aria-expanded="true"], [data-context-menu="true"], [data-keybinding-capture]';
 
 function blurFocusedWithin(container: HTMLElement | null) {
   const focused = document.activeElement;

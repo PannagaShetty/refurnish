@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, useGT, useMessages, part, plural, type Msg } from "gt-react";
+import { useGT, useMessages, part, plural } from "gt-react";
 import {
   lazy,
   Suspense,
@@ -15,28 +14,27 @@ import {
 } from "react";
 import { ChevronRightIcon, CircleAlertIcon, SearchIcon, XIcon } from "~/classicIcons";
 
-import { dispatchCommandPalette } from "../../commandPaletteStore";
-import { useTheme } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
-import { providersIgnoringCheckedAtAtom } from "../../state/server";
-import { getThemeDefinition } from "../../themePalette";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
-import { STANDARD_THEME_CARDS } from "./ThemePreviewCircles";
 import {
   searchSettings,
   revealSettingsSearchTarget,
-  settingsForThisPlatform,
+  settingsNavGroups,
+  SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
-  useSearchableSetting,
   type SettingsPath,
   type SettingsSearchItem,
-  type SettingsSearchItemId,
 } from "./settingsSearch";
-import { useAvailableSettingsSearchItems } from "./useAvailableSettingsSearchItems";
+import { SETTINGS_PAGE_SUMMARIES } from "./settingsPageSummaries";
+import {
+  useAvailableSettingsSearchItems,
+  useHasMcpGatewayEnvironment,
+  useHasSecretProvidersEnvironment,
+} from "./useAvailableSettingsSearchItems";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import "./SettingsColumn.css";
 
@@ -108,23 +106,6 @@ const ROW_PAGES: Partial<Record<SettingsPath, ComponentType>> = {
   ),
 };
 
-/** The few settings people change often, shown before typing. */
-const HOME_GROUPS: ReadonlyArray<{
-  readonly label: Msg | string;
-  readonly path?: SettingsPath;
-  readonly ids?: ReadonlyArray<SettingsSearchItemId>;
-}> = [
-  { label: msg("Appearance"), path: "/settings/appearance", ids: ["color-scheme", "chat-width"] },
-  {
-    label: msg({ context: "settings list label for new thread defaults" })`Threads`,
-    path: "/settings/threads",
-    ids: ["default-model", "default-permissions"],
-  },
-  { label: msg("General"), path: "/settings/general", ids: ["thread-notifications"] },
-  { label: msg("Agents and environments") },
-];
-const HOME_SETTING_COUNT = 8;
-
 function useOpenSettingsPage() {
   const navigate = useNavigate();
   return ({ to, hash }: { readonly to: SettingsPath; readonly hash?: string }) => {
@@ -138,7 +119,7 @@ function useOpenSettingsPage() {
   };
 }
 
-/** The settings list: a search field over the everyday settings, or over what it finds. */
+/** The settings list: a search field over the settings pages, or over what it finds. */
 export function SettingsList({
   query,
   onQueryChange,
@@ -222,17 +203,18 @@ const FOLDED_SELECTOR = '[hidden], [data-slot="collapsible-panel"]:not([data-ope
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';
 
+/** Before typing: one row per page, in the order the old navigation had, each with its state. */
 function SettingsHome() {
   const gt = useGT();
   const m = useMessages();
   const { scope } = useSettingsScope();
-  const items = settingsForThisPlatform(useAvailableSettingsSearchItems());
-  // Rounded, since availability moves it by a few.
-  const more = Math.max(0, Math.round((items.length - HOME_SETTING_COUNT) / 10) * 10);
   const openPage = useOpenSettingsPage();
   const navigate = useNavigate();
-  const searchableSetting = useSearchableSetting();
   const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
+  const groups = settingsNavGroups(
+    useHasSecretProvidersEnvironment(),
+    useHasMcpGatewayEnvironment(),
+  );
 
   return (
     <div data-settings-list="home" className="flex flex-col">
@@ -270,34 +252,23 @@ function SettingsHome() {
           />
         );
       })}
-      {HOME_GROUPS.map(({ label, path, ids }) => (
-        <section key={m(label)} aria-label={m(label)}>
-          <h2 data-settings-list-label="">{m(label)}</h2>
-          {path && ids ? (
-            <PageRows
-              path={path}
-              items={ids.map((id) => ({ ...searchableSetting(id), to: path }))}
-            />
-          ) : null}
-          {path === "/settings/appearance" ? <ThemeRow /> : null}
-          {path === undefined ? (
-            <>
-              <ProvidersRow onOpen={() => openPage({ to: "/settings/providers" })} />
-              <SettingsLinkRow
-                title={m(SETTINGS_SECTION_LABELS["/settings/connections"])}
-                value={<EnvironmentsValue />}
-                onOpen={() => openPage({ to: "/settings/connections" })}
-                prefetch="/settings/connections"
-              />
-            </>
-          ) : null}
-        </section>
-      ))}
-      <p data-settings-list-more="">
-        {more > 0
-          ? gt`About ${{ more }} more. Type a word to find one.`
-          : gt`Type a word to find a setting.`}
-      </p>
+      <nav aria-label={gt`Settings pages`} className="flex flex-col">
+        {groups.map((group) =>
+          group.paths.length > 0 ? (
+            <div key={group.heading} data-settings-list-group="">
+              {group.paths.map((path) => (
+                <SettingsLinkRow
+                  key={path}
+                  title={m(SETTINGS_NAV_LABELS[path])}
+                  value={<SettingsPageSummary path={path} />}
+                  onOpen={() => openPage({ to: path })}
+                  prefetch={path}
+                />
+              ))}
+            </div>
+          ) : null,
+        )}
+      </nav>
       <div data-settings-list-account="">
         <Suspense fallback={null}>
           <T3ConnectSidebarSignIn />
@@ -310,80 +281,33 @@ function SettingsHome() {
   );
 }
 
-/** Opens the command palette's theme list, the app's compact theme picker. */
-function ThemeRow() {
-  const gt = useGT();
-  const { theme, themeHalves, resolvedTheme } = useTheme();
-  const current = themeHalves?.[resolvedTheme] ?? getThemeDefinition(theme)?.id ?? null;
-  const label =
-    (current === null ? null : getThemeDefinition(current)?.label) ??
-    STANDARD_THEME_CARDS[0]?.label ??
-    "";
-  return (
-    <SettingsLinkRow
-      title={gt`Themes`}
-      value={label}
-      ariaLabel={gt`Change theme, ${{ label }}`}
-      onOpen={() => dispatchCommandPalette({ _tag: "OpenChangeTheme" })}
-      trailing="menu"
-    />
-  );
-}
-
-function ProvidersRow({ onOpen }: { onOpen: () => void }) {
+function SettingsPageSummary({ path }: { path: SettingsPath }) {
   const m = useMessages();
-  const { environment } = useSettingsScope();
-  return (
-    <SettingsLinkRow
-      title={m(SETTINGS_SECTION_LABELS["/settings/providers"])}
-      value={environment ? <ProvidersValue environmentId={environment.environmentId} /> : undefined}
-      onOpen={onOpen}
-      prefetch="/settings/providers"
-    />
-  );
+  const Summary = SETTINGS_PAGE_SUMMARIES[path];
+  return typeof Summary === "string" ? <>{m(Summary)}</> : <Summary />;
 }
 
-function ProvidersValue({ environmentId }: { environmentId: EnvironmentId }) {
-  const gt = useGT();
-  const providers = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
-  if (providers.length === 0) return null;
-  const on = providers.filter((provider) => provider.enabled).length;
-  return <>{gt`${{ on }} of ${{ total: providers.length }} on`}</>;
-}
-
-function EnvironmentsValue() {
-  const { environment, environments } = useSettingsScope();
-  const gt = useGT();
-  if (environments.length > 1) return <>{gt`${{ count: environments.length }} connected`}</>;
-  return <>{environment?.label ?? null}</>;
-}
-
-/** A row that opens a page or picker. */
+/** A row that opens a page. */
 function SettingsLinkRow({
   icon,
   title,
   detail,
   value,
-  ariaLabel,
   onOpen,
   prefetch,
-  trailing = "page",
 }: {
   icon?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
   value?: ReactNode;
-  ariaLabel?: string;
   onOpen: () => void;
   prefetch?: SettingsPath;
-  trailing?: "page" | "menu";
 }) {
   const preloadSection = useSettingsSectionPrefetch();
   return (
     <button
       type="button"
       data-settings-list-link=""
-      aria-label={ariaLabel}
       onClick={onOpen}
       onPointerEnter={prefetch ? () => preloadSection(prefetch) : undefined}
       onFocus={prefetch ? () => preloadSection(prefetch) : undefined}
@@ -394,11 +318,7 @@ function SettingsLinkRow({
         {detail ? <small>{detail}</small> : null}
       </span>
       {value ? <span data-settings-list-link-value="">{value}</span> : null}
-      <ChevronRightIcon
-        aria-hidden
-        data-settings-list-link-chevron={trailing}
-        className={cn(trailing === "menu" && "rotate-90")}
-      />
+      <ChevronRightIcon aria-hidden data-settings-list-link-chevron="" />
     </button>
   );
 }
