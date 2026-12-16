@@ -1,4 +1,10 @@
-import { type AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import {
+  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
+  type AssistantCitation,
+  EnvironmentId,
+  MessageId,
+  ThreadId,
+} from "@t3tools/contracts";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,
@@ -101,7 +107,7 @@ vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   Link: (({ children }: { children: ReactNode }) => <a>{children}</a>) as never,
 }));
 
-import { AssistantCitationChip } from "./AssistantCitationChip";
+import { AssistantCitationQuote } from "./AssistantCitationChip";
 
 const citation = {
   version: 1 as const,
@@ -129,17 +135,39 @@ function setup() {
   return { sourceAnchor, [Symbol.dispose]: () => source.remove() };
 }
 
+type QuoteHandlers = {
+  onSave?: (comment: string) => boolean;
+  onSubmit?: (comment: string) => void;
+  onEscape?: () => void;
+  onDiscard?: () => void;
+};
+
 function mount(
   sourceAnchor: AssistantCitationSourceAnchor | undefined,
-  onSave: () => boolean,
-  chipCitation: AssistantCitation = citation,
+  handlers: QuoteHandlers,
+  quoteCitation: AssistantCitation = citation,
 ) {
   function Composer() {
-    const [open, setOpen] = useState(true);
+    const [current, setCurrent] = useState(quoteCitation);
+    const [active, setActive] = useState(true);
     return (
-      <AssistantCitationChip
-        citation={chipCitation}
-        commentEditor={{ open, sourceAnchor, onOpenChange: setOpen, onSave }}
+      <AssistantCitationQuote
+        citation={current}
+        onRemove={() => {}}
+        comment={{
+          active,
+          sourceAnchor,
+          focusRequest: 1,
+          onActiveChange: (next) => setActive(next),
+          onSave: (comment) => {
+            const saved = handlers.onSave?.(comment) ?? true;
+            if (saved) setCurrent((value) => withAssistantCitationComment(value, comment));
+            return saved;
+          },
+          onSubmit: handlers.onSubmit ?? (() => {}),
+          onEscape: handlers.onEscape ?? (() => {}),
+          onDiscard: handlers.onDiscard ?? (() => {}),
+        }}
       />
     );
   }
@@ -179,27 +207,26 @@ async function clickButton(label: string) {
 }
 
 describe("citation comment source disappearance", () => {
-  it("keeps a draft open and unsaved when the cited row unmounts mid-typing", async () => {
+  it("keeps the comment and keeps saving when the cited row unmounts mid-typing", async () => {
     using source = setup();
     const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, onSave);
+    await using _screen = await mount(source.sourceAnchor, { onSave });
+    expect(document.activeElement).toBe(textarea());
     await typeComment("if it's a good bug rep");
     await removeSource();
 
-    expect(onSave).not.toHaveBeenCalled();
     expect(textarea()?.value).toBe("if it's a good bug rep");
 
     await typeComment("if it's a good bug report");
-    await clickButton("Save");
-    expect(onSave).toHaveBeenCalledExactlyOnceWith("if it's a good bug report");
+    expect(onSave).toHaveBeenLastCalledWith("if it's a good bug report");
   });
 });
 
 describe("citation comment Enter shortcuts", () => {
-  it("does not save on Alt+Enter or Ctrl+Alt+Enter", async () => {
+  it("does not leave on Alt+Enter or Ctrl+Alt+Enter", async () => {
     using source = setup();
-    const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, onSave);
+    const onSubmit = vi.fn();
+    await using _screen = await mount(source.sourceAnchor, { onSubmit });
     await typeComment("draft");
 
     const press = (init: KeyboardEventInit) =>
@@ -210,10 +237,10 @@ describe("citation comment Enter shortcuts", () => {
       });
     await press({ altKey: true });
     await press({ altKey: true, ctrlKey: true });
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
 
     await press({});
-    expect(onSave).toHaveBeenCalledExactlyOnceWith("draft");
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith("draft");
   });
 });
 
@@ -225,10 +252,25 @@ describe("citation comment discard confirmation", () => {
       );
     });
 
-  it("asks before Escape or Cancel discards a typed comment", async () => {
+  it("leaves on Escape once the comment is saved", async () => {
     using source = setup();
-    const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, onSave);
+    const onEscape = vi.fn();
+    await using _screen = await mount(source.sourceAnchor, { onEscape });
+    await typeComment("Check the second source");
+    await pressEscape(textarea()!);
+    expect(onEscape).toHaveBeenCalledOnce();
+    expect(textarea()?.value).toBe("Check the second source");
+  });
+
+  it("asks before Escape drops a comment that could not be saved", async () => {
+    using source = setup();
+    const onEscape = vi.fn();
+    const onDiscard = vi.fn();
+    await using _screen = await mount(source.sourceAnchor, {
+      onSave: () => false,
+      onEscape,
+      onDiscard,
+    });
     await typeComment("Check the second source");
     textarea()!.focus();
     textarea()!.setSelectionRange(2, 8);
@@ -241,14 +283,25 @@ describe("citation comment discard confirmation", () => {
     expect(document.activeElement).toBe(textarea());
     expect([textarea()!.selectionStart, textarea()!.selectionEnd]).toEqual([2, 8]);
 
-    await clickButton("Cancel");
+    await pressEscape(textarea()!);
     await clickButton("Keep editing");
     expect(document.activeElement).toBe(textarea());
 
-    await clickButton("Cancel");
+    await pressEscape(textarea()!);
     await clickButton("Discard");
-    expect(textarea()).toBeNull();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(textarea()?.value).toBe("");
+    expect(onDiscard).toHaveBeenCalledOnce();
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
+  it("does not save a comment past the length limit and says so", async () => {
+    using source = setup();
+    const onSave = vi.fn(() => true);
+    await using _screen = await mount(source.sourceAnchor, { onSave });
+    const tooLong = "x".repeat(ASSISTANT_CITATION_MAX_COMMENT_LENGTH + 1);
+    await typeComment(tooLong);
+    expect(onSave).not.toHaveBeenCalledWith(tooLong);
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("characters");
   });
 });
 
@@ -401,7 +454,7 @@ describe("citation comment voice persistence across thread switches", () => {
     expect(storedPrompts["thread-b"]).toBe("Thread B draft");
   });
 
-  it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Cancel and Escape discard dictation", async () => {
+  it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Escape discards dictation", async () => {
     using source = setup();
     chooseAudioDestination({
       kind: "environment",
@@ -443,11 +496,13 @@ describe("citation comment voice persistence across thread switches", () => {
         editorRef={editorRef}
       />,
     );
-    expect(textarea()).toBeNull();
+    // The quote and its comment stay in the hidden thread's prompt, so the transcript lands in it.
+    expect(textarea()).not.toBeNull();
     await finishFirst("saved in background");
     await vi.waitFor(() => expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved));
+    expect(textarea()?.value).toBe("Prefix saved in background");
 
-    // Clicking Cancel while transcribing cancels instead of committing in the background.
+    // Escape while transcribing cancels instead of writing the transcript.
     const finishCancelled = deferTranscript();
     await screen.rerender(
       <CitationVoiceHarness
@@ -457,36 +512,16 @@ describe("citation comment voice persistence across thread switches", () => {
         editorRef={editorRef}
       />,
     );
-    const editTrigger = document.querySelector<HTMLButtonElement>(
-      'button[data-citation-comment-trigger="true"]',
-    )!;
-    await act(async () => editTrigger.click());
-    expect(textarea()?.value).toBe("Prefix saved in background");
+    await act(async () => textarea()!.focus());
     await startDictation();
     await stopDictation();
-    await clickButton("Cancel");
-    expect(textarea()).toBeNull();
-    await finishCancelled("must not be written");
-    expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved);
-
-    // Pressing Escape on the popover after focus leaves the textarea also cancels dictation.
-    const finishEscaped = deferTranscript();
-    await act(async () => editTrigger.click());
-    await startDictation();
-    const outsideButton = [...document.querySelectorAll("button")].find(
-      (element) => element.textContent?.trim() === "Outside",
-    )!;
     await act(async () => {
-      outsideButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-      outsideButton.focus();
-    });
-    await act(async () => {
-      outsideButton.dispatchEvent(
+      textarea()!.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
       );
     });
-    expect(textarea()).toBeNull();
-    await finishEscaped("must not be written after escape");
+    await finishCancelled("must not be written");
     expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved);
+    expect(textarea()?.value).toBe("Prefix saved in background");
   });
 });

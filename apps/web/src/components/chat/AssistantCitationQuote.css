@@ -1,0 +1,218 @@
+/* Citations as quote lines. In the composer a quote sits inside the prompt with its comment
+   under it as prompt text; a sent message shows the same quote. No accent color anywhere. */
+
+/* The quote fills its line, so the space Cite leaves after it hangs at the line end and the
+   prompt continues below. Stacked quotes follow each other without blank lines. */
+.composer-tiptap span.react-renderer.composer-citation-node {
+  display: inline-flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  vertical-align: top;
+}
+
+[data-citation-quote="item"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-block: 2px 4px;
+}
+
+[data-citation-quote="line"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding-block: 3px;
+  padding-inline: 11px 4px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+  border-start-end-radius: 9px;
+  border-end-end-radius: 9px;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+[data-citation-quote="line"]:is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+[data-citation-quote="line"]:has([data-citation-quote="source"]:focus-visible),
+a[data-citation-quote="line"]:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 32%, transparent);
+}
+
+[data-citation-quote="source"] {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+}
+
+[data-citation-quote="text"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+[data-citation-quote="remove"] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-block: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  visibility: hidden;
+}
+[data-citation-quote="line"]:is(:hover, :focus-within) [data-citation-quote="remove"] {
+  visibility: visible;
+}
+@media (hover: none) {
+  [data-citation-quote="remove"] {
+    visibility: visible;
+  }
+}
+[data-citation-quote="remove"]:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+[data-citation-quote="remove"] svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.25;
+}
+
+/* The comment reads like the prompt: same type, no field chrome. */
+[data-citation-quote="comment"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 2px;
+}
+[data-citation-quote="comment-row"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+[data-citation-quote="comment-row"] > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+[data-citation-quote="comment-field"] {
+  display: block;
+  width: 100%;
+  min-height: 1lh;
+  max-height: 10lh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  line-height: inherit;
+  resize: none;
+  outline: none;
+  overflow-y: auto;
+  field-sizing: content;
+  user-select: text;
+  -webkit-user-select: text;
+}
+[data-citation-quote="comment-field"]::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+/* An empty comment takes no room until it is focused; it stays in the tab order. */
+[data-citation-quote="comment"][data-empty]:not([data-active]) {
+  padding-top: 0;
+}
+[data-citation-quote="comment"][data-empty]:not([data-active])
+  [data-citation-quote="comment-field"] {
+  height: 0;
+  min-height: 0;
+  opacity: 0;
+}
+[data-citation-quote="comment-controls"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-block: -3px;
+}
+[data-citation-quote="comment-error"] {
+  display: block;
+  padding-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--destructive);
+}
+[data-citation-quote="comment-confirm"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+}
+[data-citation-quote="comment-confirm"] > [role="status"] {
+  margin-inline-end: 4px;
+}
+[data-citation-quote="comment-action"] {
+  height: 24px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+[data-citation-quote="comment-action"]:first-of-type {
+  color: var(--destructive);
+}
+[data-citation-quote="comment-action"]:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+[data-citation-quote="comment-action"]:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 32%, transparent);
+}
+
+/* In a sent message the whole quote is the link to its source; the comment follows as text. */
+a[data-citation-quote="line"] {
+  display: block;
+  padding-inline-end: 8px;
+  text-decoration: none;
+}
+[data-citation-quote="sent-comment"] {
+  display: block;
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-citation-quote="line"],
+  [data-citation-quote="remove"] {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+}

@@ -1,18 +1,9 @@
 import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
-import {
-  use,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type Ref,
-  type RefObject,
-} from "react";
+import { use, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { isMacPlatform } from "~/lib/utils";
 import type { VoiceInputPersistentDraft } from "~/speech/useEnvironmentSpeechInput";
 import {
   TextFieldDictationCover,
@@ -22,20 +13,8 @@ import {
 import { textDirection } from "~/textDirection";
 
 import { ComposerContextActionsContext } from "../composerContextActions";
-import { Button } from "../ui/button";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { assistantCitationCommentChanged } from "./assistantCitationCommentDismissal";
 import { ComposerDictationLevel } from "./ComposerSpeechButton";
-
-/** Lets the popover settle the editor's draft when the popover itself is dismissed. */
-export type AssistantCitationCommentEditorHandle = {
-  /** False when nothing is being dictated; otherwise `settle` gets the comment once it is transcribed. */
-  finish: (settle: (comment: string) => void) => boolean;
-  /** Cancels any active dictation when the popover itself is dismissed via Escape. */
-  cancelDictation: () => void;
-  /** True when the comment has unsaved changes, after asking whether to discard them. */
-  confirmDiscard: () => boolean;
-};
 
 export type AssistantCitationSpeechTarget = {
   readonly ownerKey: string;
@@ -43,36 +22,58 @@ export type AssistantCitationSpeechTarget = {
   readonly persistentDraft?: VoiceInputPersistentDraft | undefined;
 };
 
+/**
+ * The comment under a quote in the composer. It reads like prompt text and saves as it is typed;
+ * Enter returns to the prompt, Command/Ctrl+Enter sends, and Escape asks before it drops text that
+ * could not be saved.
+ */
 export function AssistantCitationCommentEditor({
   citation,
   inputRef,
   speechTarget,
+  active,
+  onActiveChange,
+  onSave,
   onSubmit,
   onSubmitAndSend,
-  onCancel,
+  onEscape,
+  onDiscard,
   onDraftChange,
-  onVoiceSetupOpenChange,
-  editorRef,
 }: {
   citation: AssistantCitation;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   speechTarget?: AssistantCitationSpeechTarget | undefined;
-  onSubmit: (comment: string) => boolean;
+  /** This field holds the composer's open comment. */
+  active: boolean;
+  onActiveChange: (active: boolean, draft: string) => void;
+  /** Saves the comment into the prompt; false when it could not be saved. */
+  onSave: (comment: string) => boolean;
+  onSubmit: (comment: string) => void;
   onSubmitAndSend?: (comment: string) => boolean;
-  onCancel: () => void;
+  /** Escape with nothing unsaved. */
+  onEscape: () => void;
+  /** The person chose to drop text that could not be saved. */
+  onDiscard: () => void;
   onDraftChange?: (comment: string) => void;
-  onVoiceSetupOpenChange?: (open: boolean) => void;
-  editorRef?: Ref<AssistantCitationCommentEditorHandle>;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const [comment, setComment] = useState(citation.comment ?? "");
+  const [syncedComment, setSyncedComment] = useState(citation.comment);
+  // Undo, redo or a rewrite of the prompt changed the saved comment under the field.
+  if (syncedComment !== citation.comment) {
+    setSyncedComment(citation.comment);
+    if (assistantCitationCommentChanged(comment, citation.comment)) {
+      setComment(citation.comment ?? "");
+    }
+  }
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLSpanElement>(null);
   const localInputRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = inputRef ?? localInputRef;
   const mountedRef = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks mount state so a queued dictation callback does not dispatch into an editor that already closed during a thread switch
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks mount state so a queued dictation callback does not dispatch into a field that already unmounted during a thread switch
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -83,6 +84,7 @@ export function AssistantCitationCommentEditor({
   const updateComment = (text: string) => {
     setComment(text);
     onDraftChange?.(text);
+    if (text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) onSave(text);
   };
   const speech = useTextFieldSpeech({
     environmentId: environmentId ?? citation.environmentId,
@@ -103,12 +105,19 @@ export function AssistantCitationCommentEditor({
     textareaRef,
     onTextChange: updateComment,
   });
-  const setupOpen = speech.setup.open;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the citation popover open while the voice setup dialog owns focus
+  // Dictation and its setup dialog keep the field active, so the recording keeps its owner.
+  const busy = speech.state.phase !== "idle" || speech.setup.open;
+  const focusInside = () => {
+    const root = rootRef.current;
+    return root !== null && root.contains(root.ownerDocument.activeElement);
+  };
+  const releaseAfterDictation = useEffectEvent(() => {
+    if (active && !focusInside()) onActiveChange(false, comment);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the open comment once dictation that outlived the field's focus has finished
   useEffect(() => {
-    onVoiceSetupOpenChange?.(setupOpen);
-    return () => onVoiceSetupOpenChange?.(false);
-  }, [onVoiceSetupOpenChange, setupOpen]);
+    if (!busy) releaseAfterDictation();
+  }, [busy]);
   const confirmDiscard = () => {
     if (!assistantCitationCommentChanged(comment, citation.comment)) return false;
     flushSync(() => setConfirmingDiscard(true));
@@ -117,50 +126,41 @@ export function AssistantCitationCommentEditor({
   };
   const discard = () => {
     speech.cancel();
-    onCancel();
-  };
-  const cancel = () => {
-    if (!confirmDiscard()) discard();
+    setConfirmingDiscard(false);
+    setComment(citation.comment ?? "");
+    onDiscard();
   };
   // The textarea keeps its caret and selection while blurred, so focusing it resumes exactly there.
   const keepEditing = () => {
     flushSync(() => setConfirmingDiscard(false));
     textareaRef.current?.focus();
   };
-  useImperativeHandle(editorRef, () => ({
-    finish: (settle) => {
-      if (!speech.blocksSubmission || speech.preparing) return false;
-      speech.submitAfterDictation((text) => {
-        if (mountedRef.current) settle(text);
-      });
-      return true;
-    },
-    cancelDictation: () => speech.cancel(),
-    confirmDiscard,
-  }));
   const commentTooLong = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
-  const submitDisabled = speech.preparing || (commentTooLong && !speech.blocksSubmission);
-  const saveShortcut = "↵";
-  const sendShortcut = isMacPlatform(navigator.platform) ? "⌘↵" : "Ctrl+↵";
-  const canSend = onSubmitAndSend !== undefined && !commentTooLong;
-  const submit = () => {
+  const submit = (send: boolean) => {
+    if (speech.preparing) return;
     speech.submitAfterDictation((text) => {
-      if (mountedRef.current && text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) {
-        onSubmit(text);
-      }
+      if (!mountedRef.current || text.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH) return;
+      if (send && onSubmitAndSend) onSubmitAndSend(text);
+      else onSubmit(text);
     });
   };
-  const submitAndSend = () => {
-    speech.submitAfterDictation((text) => {
-      if (mountedRef.current && text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) {
-        (onSubmitAndSend ?? onSubmit)(text);
-      }
-    });
-  };
+  const showControls = active || busy;
 
   return (
-    <div
+    <span
+      ref={rootRef}
       data-citation-comment-editor="true"
+      data-citation-quote="comment"
+      data-empty={comment.length === 0 && !busy ? "true" : undefined}
+      data-active={showControls ? "true" : undefined}
+      onFocus={() => {
+        if (!active) onActiveChange(true, comment);
+      }}
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (next instanceof Node && event.currentTarget.contains(next)) return;
+        if (!busy) onActiveChange(false, comment);
+      }}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -168,145 +168,88 @@ export function AssistantCitationCommentEditor({
           event.preventDefault();
           if (confirmingDiscard) keepEditing();
           else if (speech.state.phase !== "idle") speech.cancel();
-          else cancel();
+          else if (!confirmDiscard()) onEscape();
         }
       }}
     >
-      <TextFieldDictationCover speech={speech} inset="flush">
-        <textarea
-          ref={textareaRef}
-          readOnly={speech.freezesEditor}
-          aria-label={gt`Comment on selected text`}
-          aria-description={gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`}
-          aria-invalid={commentTooLong || undefined}
-          placeholder={gt`Add an optional comment...`}
-          rows={2}
-          dir={textDirection(comment)}
-          className="field-sizing-content block max-h-40 min-h-16 w-full resize-none bg-transparent px-1 py-1.5 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
-          value={comment}
-          // Only user input ends the question; dictation focuses the field programmatically when it lands.
-          onChange={(event) => {
-            setConfirmingDiscard(false);
-            updateComment(event.currentTarget.value);
-          }}
-          onPointerDown={() => flushSync(() => setConfirmingDiscard(false))}
-          // Late dictation refocuses the field; keep the question in control so Enter cannot save it.
-          onFocus={() => {
-            if (confirmingDiscard) keepEditingRef.current?.focus();
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !event.altKey &&
-              !event.nativeEvent.isComposing &&
-              event.keyCode !== 229
-            ) {
-              event.preventDefault();
-              if (event.metaKey || event.ctrlKey) {
-                submitAndSend();
-              } else {
-                submit();
+      <span data-citation-quote="comment-row">
+        <TextFieldDictationCover speech={speech} inset="flush">
+          <textarea
+            ref={textareaRef}
+            readOnly={speech.freezesEditor}
+            aria-label={gt`Comment on selected text`}
+            aria-description={gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`}
+            aria-invalid={commentTooLong || undefined}
+            placeholder={gt`Add an optional comment...`}
+            rows={1}
+            spellCheck
+            dir={textDirection(comment)}
+            data-citation-quote="comment-field"
+            value={comment}
+            // Only user input ends the question; dictation focuses the field programmatically when it lands.
+            onChange={(event) => {
+              setConfirmingDiscard(false);
+              updateComment(event.currentTarget.value);
+            }}
+            onPointerDown={() => flushSync(() => setConfirmingDiscard(false))}
+            // Late dictation refocuses the field; keep the question in control so Enter cannot drop it.
+            onFocus={() => {
+              if (confirmingDiscard) keepEditingRef.current?.focus();
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.altKey &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229
+              ) {
+                event.preventDefault();
+                submit(event.metaKey || event.ctrlKey);
               }
-            }
-          }}
-        />
-      </TextFieldDictationCover>
+            }}
+          />
+        </TextFieldDictationCover>
+        {showControls ? (
+          <span data-citation-quote="comment-controls">
+            {speech.draftHadText &&
+            (speech.state.phase === "recording" || speech.state.phase === "transcribing") ? (
+              <ComposerDictationLevel
+                ownerKey={speech.ownerKey}
+                live={speech.state.phase === "recording"}
+                size="compact"
+              />
+            ) : null}
+            <TextFieldSpeechControls speech={speech} />
+          </span>
+        ) : null}
+      </span>
       {commentTooLong ? (
-        <p role="status" className="pt-1 text-xs text-destructive">
+        <span role="status" data-citation-quote="comment-error">
           <T>
             Comments can contain up to{" "}
             <Var>{ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString(locale)}</Var> characters.
           </T>
-        </p>
+        </span>
       ) : null}
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-        {confirmingDiscard ? (
-          <p role="status" className="me-auto text-xs text-muted-foreground">
+      {confirmingDiscard ? (
+        <span data-citation-quote="comment-confirm">
+          <span role="status">
             <T>Discard your comment?</T>
-          </p>
-        ) : null}
-        {speech.draftHadText &&
-        (speech.state.phase === "recording" || speech.state.phase === "transcribing") ? (
-          <ComposerDictationLevel
-            ownerKey={speech.ownerKey}
-            live={speech.state.phase === "recording"}
-            size="compact"
-          />
-        ) : null}
-        <TextFieldSpeechControls speech={speech} />
-        {/* Wrap as a pair so the recording pill never pushes Save alone onto a new row under Cancel. */}
-        {confirmingDiscard ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="destructive-outline" size="xs" onClick={discard}>
-              <T>Discard</T>
-            </Button>
-            <Button ref={keepEditingRef} size="xs" onClick={keepEditing}>
-              <T>Keep editing</T>
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              // Escape cancels; keep Tab from the comment on Save so Enter cannot discard a new citation.
-              tabIndex={-1}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={cancel}
-            >
-              <T>Cancel</T>
-            </Button>
-            <SharedTooltipTrigger
-              disabled={commentTooLong}
-              label={gt`Save to composer (${{ shortcut: saveShortcut }})`}
-              render={
-                <Button
-                  size="xs"
-                  disabled={submitDisabled}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={submit}
-                />
-              }
-            >
-              {commentTooLong ? (
-                gt`Shorten comment`
-              ) : (
-                <>
-                  {gt({ context: "verb, saves the comment" })`Save`}
-                  {canSend ? (
-                    <span
-                      aria-hidden="true"
-                      className="hidden text-primary-foreground/70 sm:inline"
-                    >
-                      {saveShortcut}
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </SharedTooltipTrigger>
-            {canSend ? (
-              <SharedTooltipTrigger
-                label={gt`Save and send (${{ shortcut: sendShortcut }})`}
-                render={
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    disabled={submitDisabled}
-                    onPointerDown={(event) => event.preventDefault()}
-                    onClick={submitAndSend}
-                  />
-                }
-              >
-                {gt({ context: "verb, saves the citation comment and sends the message" })`Send`}
-                <span aria-hidden="true" className="hidden text-muted-foreground sm:inline">
-                  {sendShortcut}
-                </span>
-              </SharedTooltipTrigger>
-            ) : null}
-          </div>
-        )}
-      </div>
-    </div>
+          </span>
+          <button type="button" data-citation-quote="comment-action" onClick={discard}>
+            <T>Discard</T>
+          </button>
+          <button
+            ref={keepEditingRef}
+            type="button"
+            data-citation-quote="comment-action"
+            onClick={keepEditing}
+          >
+            <T>Keep editing</T>
+          </button>
+        </span>
+      ) : null}
+    </span>
   );
 }

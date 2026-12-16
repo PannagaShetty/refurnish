@@ -3,10 +3,11 @@ import type { AssistantCitation, ResponseContextRecord } from "@t3tools/contract
 import {
   assistantCitationLabel,
   serializeAssistantCitation,
+  withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { PencilIcon, QuoteIcon } from "~/classicIcons";
+import { QuoteIcon, X } from "~/classicIcons";
 import {
   useEffect,
   useEffectEvent,
@@ -26,16 +27,13 @@ import {
 } from "../../lib/assistantCitationNavigation";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { cn } from "~/lib/utils";
-import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { ContextChip, ContextChipLabel } from "../ContextChip";
 import {
   AssistantCitationCommentEditor,
-  type AssistantCitationCommentEditorHandle,
   type AssistantCitationSpeechTarget,
 } from "./AssistantCitationCommentEditor";
-import { resolveAssistantCitationCommentDismissal } from "./assistantCitationCommentDismissal";
 import { observeAssistantCitationCommentSource } from "./AssistantCitationSource";
-import { composerFloatingLayerProps } from "./composerEventScope";
+import "./AssistantCitationQuote.css";
 import { textDirection } from "~/textDirection";
 
 function useCitationSourceLinkProps(citation: AssistantCitation) {
@@ -125,7 +123,7 @@ function ResponseCard({
   );
 }
 
-/** A passage quoted from a response, with its surrounding context and the user's comment. */
+/** A passage quoted from a response, shown as a quote line with the user's comment under it. */
 export function AssistantCitationEmbed({
   citation,
   leading,
@@ -136,31 +134,36 @@ export function AssistantCitationEmbed({
   trailing: boolean;
 }) {
   const gt = useGT();
-  const wholeResponse = citation.prefix === "" && citation.suffix === "";
+  const linkProps = useCitationSourceLinkProps(citation);
   const { comment, ...quoted } = citation;
   return (
-    <ResponseCard
-      citation={citation}
-      copyMarkdown={serializeAssistantCitation(citation)}
-      cardCopyMarkdown={serializeAssistantCitation(quoted)}
-      label={gt`Go to quoted response: ${{ label: assistantCitationLabel(quoted) }}`}
-      comment={comment}
-      leading={leading}
-      trailing={trailing}
-      preview={
-        wholeResponse ? (
-          flat(citation.text)
-        ) : (
-          <>
-            {citation.prefix ? `…${flat(citation.prefix)}` : null}
-            <mark className="rounded-sm bg-foreground/12 px-0.5 text-foreground">
-              {flat(citation.text)}
-            </mark>
-            {citation.suffix ? `${flat(citation.suffix)}…` : null}
-          </>
-        )
-      }
-    />
+    // One copy boundary for the quote and its comment, so a copied quote carries the comment once.
+    <span
+      data-markdown-copy={serializeAssistantCitation(citation)}
+      data-citation-quote="embed"
+      className={cn("block", !leading && "mt-[0.65rem]", !trailing && "mb-[0.65rem]")}
+    >
+      <Link
+        {...linkProps}
+        // A selection inside the quote's boundary copies the quote here and the comment as text.
+        data-markdown-copy={serializeAssistantCitation(quoted)}
+        // The response is findable in its own message; here it is clamped and mostly hidden.
+        data-thread-find-ignore
+        data-citation-quote="line"
+        aria-label={gt`Go to quoted response: ${{ label: assistantCitationLabel(quoted) }}`}
+        // The message's markdown styles colour and underline links; a quote is neither.
+        className="text-muted-foreground! no-underline!"
+      >
+        <span data-citation-quote="text" dir={textDirection(citation.text)}>
+          {flat(citation.text)}
+        </span>
+      </Link>
+      {comment ? (
+        <span data-citation-quote="sent-comment" dir={textDirection(comment)}>
+          {comment}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -190,123 +193,11 @@ export function ResponseReplyCard({
   );
 }
 
-/** The citation chip in the composer, with its comment editor. */
-export function AssistantCitationChip({
-  citation,
-  commentEditor,
-}: {
-  citation: AssistantCitation;
-  commentEditor?: {
-    open: boolean;
-    sourceAnchor?: AssistantCitationSourceAnchor | undefined;
-    speechTarget?: AssistantCitationSpeechTarget | undefined;
-    onOpenChange: (open: boolean) => void;
-    onCancel?: () => void;
-    onSave: (comment: string) => boolean;
-    onSaveAndSend?: (comment: string) => boolean;
-    onDraftChange?: (comment: string) => void;
-    onRestoreFocus?: () => void;
-  };
-}) {
+/** A citation as a chip, where a prompt is shown as one line (queued messages). */
+export function AssistantCitationChip({ citation }: { citation: AssistantCitation }) {
   const gt = useGT();
-  const view = useOwnerWindow();
   const sourceLinkProps = useCitationSourceLinkProps(citation);
-  const commentInputRef = useRef<HTMLTextAreaElement>(null);
-  const commentPopupRef = useRef<HTMLDivElement>(null);
-  const draftCommentRef = useRef<string | null>(null);
-  const editorRef = useRef<AssistantCitationCommentEditorHandle>(null);
-  const [voiceSetupOpen, setVoiceSetupOpen] = useState(false);
-  const [unavailableSourceAnchor, setUnavailableSourceAnchor] =
-    useState<AssistantCitationSourceAnchor | null>(null);
-  const commentOpen = commentEditor?.open ?? false;
-  const sourceAnchor = commentEditor?.sourceAnchor;
-  const activeSourceAnchor = sourceAnchor === unavailableSourceAnchor ? undefined : sourceAnchor;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops the uncommitted comment draft held in a ref once the parent closes the comment editor
-  useEffect(() => {
-    if (!commentOpen) draftCommentRef.current = null;
-  }, [commentOpen]);
-  const settleDraft = (reason: string): boolean => {
-    const dismissal = resolveAssistantCitationCommentDismissal({
-      reason,
-      draft: draftCommentRef.current,
-      savedComment: citation.comment,
-    });
-    if (dismissal.kind === "commit") return commentEditor?.onSave(dismissal.comment) ?? true;
-    return dismissal.kind !== "keep-open";
-  };
-  // Closing unmounts the editor, which would discard its dictation, so it stays open until that lands.
-  const settleDraftOnClose = (reason: string): boolean => {
-    if (reason === "escape-key") {
-      if (editorRef.current?.confirmDiscard()) return false;
-      editorRef.current?.cancelDictation();
-      return settleDraft(reason);
-    }
-    const finishing = editorRef.current?.finish((comment) => {
-      draftCommentRef.current = comment;
-      if (settleDraft(reason)) commentEditor?.onOpenChange(false);
-    });
-    return !finishing && settleDraft(reason);
-  };
-  // The timeline virtualizes rows, so a vanished source is routine; the user may still be typing.
-  const onSourceUnavailable = useEffectEvent(() => {
-    if (sourceAnchor) setUnavailableSourceAnchor(sourceAnchor);
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the cited DOM source while the comment editor is open and reacts when it disappears
-  useEffect(() => {
-    if (!commentOpen || sourceAnchor === unavailableSourceAnchor) return;
-    const anchor = sourceAnchor ?? findAssistantCitationSourceAnchor(view.document, citation);
-    if (!anchor) return;
-    const stopObserving = observeAssistantCitationCommentSource({
-      anchor,
-      citation,
-      onUnavailable: onSourceUnavailable,
-    });
-    if (!sourceAnchor) return stopObserving;
-    // Base UI hides the popup once its anchor scrolls out of view, leaving focus in an unseen editor.
-    const { range, viewport } = sourceAnchor;
-    const checkInView = () => {
-      const rects = range.getClientRects();
-      const rect = rects.item(rects.length - 1) ?? range.getBoundingClientRect();
-      const bounds = viewport.getBoundingClientRect();
-      if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) onSourceUnavailable();
-    };
-    checkInView();
-    viewport.addEventListener("scroll", checkInView, { capture: true, passive: true });
-    return () => {
-      viewport.removeEventListener("scroll", checkInView, { capture: true });
-      stopObserving();
-    };
-  }, [citation, commentOpen, sourceAnchor, unavailableSourceAnchor, view]);
-  const popupAnchor = activeSourceAnchor
-    ? {
-        contextElement: activeSourceAnchor.source,
-        getBoundingClientRect: () => {
-          const rects = activeSourceAnchor.range.getClientRects();
-          const rect =
-            rects.item(rects.length - 1) ?? activeSourceAnchor.range.getBoundingClientRect();
-          // Code blocks and tables scroll sideways inside the message, so the cited
-          // text can end in their hidden overflow. Base UI only shifts the popup while
-          // it still touches the anchor, so clamp the anchor to the message's width.
-          const bounds = activeSourceAnchor.source.getBoundingClientRect();
-          const left = Math.min(Math.max(rect.left, bounds.left), bounds.right);
-          const right = Math.max(Math.min(rect.right, bounds.right), left);
-          return new DOMRect(left, rect.top, right - left, rect.height);
-        },
-      }
-    : undefined;
   const label = assistantCitationLabel(citation);
-  const composerSourceLink = (
-    <Link
-      {...sourceLinkProps}
-      className="inline-flex min-w-0 items-center gap-[0.2em] self-baseline text-inherit no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current rounded-sm"
-      aria-label={gt`View cited assistant text: ${{ label }}`}
-    >
-      <QuoteIcon aria-hidden="true" />
-      <ContextChipLabel className="max-w-[16em]" dir={textDirection(label)}>
-        {label}
-      </ContextChipLabel>
-    </Link>
-  );
   return (
     <ContextChip
       kind="citation"
@@ -314,100 +205,127 @@ export function AssistantCitationChip({
       data-assistant-citation-chip="true"
       data-markdown-copy={serializeAssistantCitation(citation)}
     >
-      {composerSourceLink}
-      {commentEditor ? (
-        <Popover
-          open={commentEditor.open && !voiceSetupOpen}
-          onOpenChange={(open, eventDetails) => {
-            if (!open && !settleDraftOnClose(eventDetails.reason)) {
-              eventDetails.cancel();
-              return;
-            }
-            commentEditor.onOpenChange(open);
-          }}
-        >
-          <PopoverTrigger
-            aria-label={citation.comment ? gt`Edit citation comment` : gt`Add comment to citation`}
-            data-citation-comment-trigger="true"
-            render={<ContextChipAction />}
-          >
-            <PencilIcon aria-hidden="true" />
-          </PopoverTrigger>
-          {commentEditor.open ? (
-            <PopoverPopup
-              // The editor stays mounted while its voice setup dialog replaces the popover.
-              keepMounted
-              {...composerFloatingLayerProps}
-              side={activeSourceAnchor ? "bottom" : "top"}
-              align="end"
-              anchor={popupAnchor}
-              initialFocus={() => {
-                const input = commentInputRef.current;
-                if (input) {
-                  input.focus({ preventScroll: true });
-                  input.setSelectionRange(input.value.length, input.value.length);
-                  // Moving the caret doesn't scroll a long comment to it.
-                  input.scrollTop = input.scrollHeight;
-                }
-                return false;
-              }}
-              finalFocus={
-                commentEditor.onRestoreFocus
-                  ? () => {
-                      const activeElement = document.activeElement;
-                      if (
-                        activeElement === document.body ||
-                        (activeElement !== null && commentPopupRef.current?.contains(activeElement))
-                      ) {
-                        commentEditor.onRestoreFocus?.();
-                      }
-                      return false;
-                    }
-                  : undefined
-              }
-              ref={commentPopupRef}
-              aria-label={gt`Edit citation comment`}
-              width="md"
-              padding="compact"
-              onPointerDown={(event) => event.stopPropagation()}
-            >
-              <AssistantCitationCommentEditor
-                key={serializeAssistantCitation(citation)}
-                citation={citation}
-                inputRef={commentInputRef}
-                editorRef={editorRef}
-                speechTarget={commentEditor.speechTarget}
-                onVoiceSetupOpenChange={setVoiceSetupOpen}
-                onDraftChange={(comment) => {
-                  draftCommentRef.current = comment;
-                  commentEditor.onDraftChange?.(comment);
-                }}
-                onSubmit={(comment) => {
-                  if (!commentEditor.onSave(comment)) return false;
-                  commentEditor.onOpenChange(false);
-                  return true;
-                }}
-                {...(commentEditor.onSaveAndSend
-                  ? {
-                      onSubmitAndSend: (comment: string) => {
-                        if (!commentEditor.onSaveAndSend?.(comment)) return false;
-                        commentEditor.onOpenChange(false);
-                        return true;
-                      },
-                    }
-                  : {})}
-                onCancel={() => {
-                  if (commentEditor.onCancel) {
-                    commentEditor.onCancel();
-                  } else {
-                    commentEditor.onOpenChange(false);
-                  }
-                }}
-              />
-            </PopoverPopup>
-          ) : null}
-        </Popover>
-      ) : null}
+      <Link
+        {...sourceLinkProps}
+        className="inline-flex min-w-0 items-center gap-[0.2em] self-baseline text-inherit no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current rounded-sm"
+        aria-label={gt`View cited assistant text: ${{ label }}`}
+      >
+        <QuoteIcon aria-hidden="true" />
+        <ContextChipLabel className="max-w-[16em]" dir={textDirection(label)}>
+          {label}
+        </ContextChipLabel>
+      </Link>
     </ContextChip>
+  );
+}
+
+export type AssistantCitationQuoteComment = {
+  /** This quote's comment is the composer's open one. */
+  active: boolean;
+  /** The text just cited, painted while its comment is open. */
+  sourceAnchor?: AssistantCitationSourceAnchor | undefined;
+  /** Changes when the comment should take focus, as it does right after Cite. */
+  focusRequest?: number | undefined;
+  speechTarget?: AssistantCitationSpeechTarget | undefined;
+  onActiveChange: (active: boolean, draft: string) => void;
+  onSave: (comment: string) => boolean;
+  onSubmit: (comment: string) => void;
+  onSubmitAndSend?: (comment: string) => boolean;
+  onEscape: () => void;
+  onDiscard: () => void;
+  onDraftChange?: (comment: string) => void;
+};
+
+/**
+ * A citation in the composer: a quiet quote line that jumps to its source, with its comment
+ * written under it as prompt text.
+ */
+export function AssistantCitationQuote({
+  citation,
+  comment,
+  onRemove,
+}: {
+  citation: AssistantCitation;
+  comment: AssistantCitationQuoteComment;
+  onRemove: () => void;
+}) {
+  const gt = useGT();
+  const view = useOwnerWindow();
+  const sourceLinkProps = useCitationSourceLinkProps(citation);
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
+  const [unavailableSourceAnchor, setUnavailableSourceAnchor] =
+    useState<AssistantCitationSourceAnchor | null>(null);
+  const { active, sourceAnchor, focusRequest } = comment;
+  const citationRef = useRef(citation);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the latest citation to the source observer without restarting it on every saved keystroke
+  useEffect(() => {
+    citationRef.current = citation;
+  });
+  const sourceKey = serializeAssistantCitation(withAssistantCitationComment(citation, ""));
+  // The timeline virtualizes rows, so a vanished source is routine; the person may still be typing.
+  const onSourceUnavailable = useEffectEvent(() => {
+    if (sourceAnchor) setUnavailableSourceAnchor(sourceAnchor);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paints the cited DOM source while this quote's comment is open and reacts when it disappears
+  useEffect(() => {
+    if (!active || (sourceAnchor && sourceAnchor === unavailableSourceAnchor)) return;
+    const anchor =
+      sourceAnchor ?? findAssistantCitationSourceAnchor(view.document, citationRef.current);
+    if (!anchor) return;
+    return observeAssistantCitationCommentSource({
+      anchor,
+      citation: citationRef.current,
+      onUnavailable: onSourceUnavailable,
+    });
+  }, [active, sourceAnchor, unavailableSourceAnchor, view]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves focus into the comment when the composer asks for it, as it does right after Cite
+  useEffect(() => {
+    const input = commentInputRef.current;
+    if (focusRequest === undefined || !input) return;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+    input.scrollIntoView({ block: "nearest" });
+  }, [focusRequest]);
+  const label = assistantCitationLabel(citation);
+  return (
+    <span data-citation-quote="item" data-active={active ? "true" : undefined}>
+      <span data-citation-quote="line">
+        <Link
+          {...sourceLinkProps}
+          data-citation-quote="source"
+          aria-label={gt`View cited assistant text: ${{ label }}`}
+          aria-keyshortcuts="Backspace Delete"
+        >
+          <span data-citation-quote="text" dir={textDirection(citation.text)}>
+            {flat(citation.text)}
+          </span>
+        </Link>
+        <button
+          type="button"
+          data-citation-quote="remove"
+          // Backspace or Delete on the focused quote removes it, so Tab goes quote, comment, quote.
+          tabIndex={-1}
+          aria-label={gt`Remove citation`}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={onRemove}
+        >
+          <X aria-hidden="true" />
+        </button>
+      </span>
+      <AssistantCitationCommentEditor
+        key={sourceKey}
+        citation={citation}
+        inputRef={commentInputRef}
+        speechTarget={comment.speechTarget}
+        active={active}
+        onActiveChange={comment.onActiveChange}
+        onSave={comment.onSave}
+        onSubmit={comment.onSubmit}
+        {...(comment.onSubmitAndSend ? { onSubmitAndSend: comment.onSubmitAndSend } : {})}
+        onEscape={comment.onEscape}
+        onDiscard={comment.onDiscard}
+        {...(comment.onDraftChange ? { onDraftChange: comment.onDraftChange } : {})}
+      />
+    </span>
   );
 }

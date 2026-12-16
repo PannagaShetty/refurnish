@@ -150,7 +150,8 @@ it("keeps the following word whole when typing after a citation saved mid-text",
   const comment = page.getByLabelText("Comment on selected text");
   await expect.element(comment).toHaveFocus();
   await userEvent.keyboard("note{Enter}");
-  await expect.element(comment).not.toBeInTheDocument();
+  // The comment stays under its quote as text; Enter returns to the prompt.
+  await expect.element(comment).toHaveValue("note");
   await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
   await userEvent.keyboard("x");
 
