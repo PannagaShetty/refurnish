@@ -2314,7 +2314,12 @@ function ContextCompactionTimelineRow({
           aria-hidden
           className={cn(
             "block size-4 shrink-0 stroke-2",
-            row.failed ? "text-destructive" : highlighted ? "text-foreground" : "text-icon-muted",
+            row.failed
+              ? "text-destructive"
+              : highlighted
+                ? "text-foreground"
+                : // The same quiet weight a tool call's icon has.
+                  "text-icon-muted opacity-70 light:brightness-60",
           )}
         />
       }
