@@ -770,10 +770,10 @@
     [data-workspace-summary],
     :has([data-composer-shortcut~="composer.workspace"])
   )
-  [data-slot="combobox-trigger"]:has(> .lucide-git-branch) {
+  [data-slot="combobox-trigger"]:has(> [data-branch-glyph]) {
   margin-inline-start: -4px;
   padding-inline-start: 2px;
-  & > .lucide-git-branch {
+  & > [data-branch-glyph] {
     display: none;
   }
 }
@@ -929,4 +929,36 @@
 }
 [data-row-style="inbox"] {
   --sidebar-row-content-inset: 0.5rem;
+}
+
+/* Only menus owned by the composer. Keep the theme's glass, border and contrast controls. */
+[data-chat-composer-floating-layer]:is(
+  [data-slot="menu-popup"],
+  [data-slot="select-popup"],
+  [data-slot="combobox-popup"]
+) {
+  border-radius: 12px;
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 6%),
+    0 12px 32px -12px rgb(0 0 0 / 32%);
+
+  :is(
+    [data-slot="menu-item"][data-variant="default"][data-density="default"],
+    [data-slot="select-item"],
+    [data-slot="menu-radio-item"],
+    [data-slot="menu-checkbox-item"]
+  ) {
+    border-radius: 7px;
+    @media (min-width: 40rem) and (pointer: fine) {
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+      min-height: 1.875rem;
+    }
+    @media (forced-colors: none) {
+      &[data-highlighted] {
+        color: var(--foreground);
+        background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
+      }
+    }
+  }
 }

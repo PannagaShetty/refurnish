@@ -889,13 +889,13 @@ export function ComposerAttachButton({
       >
         {icon}
       </SharedTooltipTrigger>
-      <MenuPopup align="start" {...composerFloatingLayerProps}>
+      <MenuPopup align="start" sideOffset={6} className="min-w-36" {...composerFloatingLayerProps}>
         <MenuItem onClick={onOpenPicker}>
-          <FileIcon />
+          <FileIcon className="size-4 sm:size-3.5" />
           <T context="attach menu item, opens a file picker">Files…</T>
         </MenuItem>
         <MenuItem onClick={onPickFolder}>
-          <FolderIcon />
+          <FolderIcon className="size-4 sm:size-3.5" />
           <T context="attach menu item, opens a folder picker">Folder…</T>
         </MenuItem>
       </MenuPopup>

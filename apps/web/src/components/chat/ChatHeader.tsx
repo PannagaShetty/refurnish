@@ -247,7 +247,7 @@ export const ChatHeader = memo(function ChatHeader({
                     type="button"
                     aria-label={gt`New thread in ${{ project: activeProjectName }}`}
                     onClick={onNewThreadInProject}
-                    className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   />
                 ) : (
                   <span className="inline-flex size-6 items-center justify-center" />
@@ -271,7 +271,7 @@ export const ChatHeader = memo(function ChatHeader({
                   type="button"
                   aria-label={gt`Open parent thread: ${{ title: parentThreadLink.title }}`}
                   onClick={() => onOpenThread(parentThreadLink.threadId)}
-                  className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 />
               }
               label={parentThreadLink.title}
