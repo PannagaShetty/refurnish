@@ -1225,8 +1225,9 @@ describe("sidebar thread card layout", () => {
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
       }
       if (state === "working" && inbox) {
-        // One still line: a word where the time goes, no project line under it.
-        expect(card.textContent).toContain("working");
+        // One still line: how long it has worked where the time goes, no word and no project
+        // line; the Working heading names the state.
+        expect(card.textContent!.replace(thread(state).title, "")).not.toMatch(/working/i);
         expect(card.textContent).not.toContain(shortProject.title);
       } else if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.

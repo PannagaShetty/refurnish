@@ -2083,33 +2083,26 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null}
       </span>
     );
-    // A quiet row says what it is doing and for how long, so a thread stuck for an hour shows;
-    // an idle row shows its age. A row that asks shows how long it has waited on the user.
-    const stillWord =
-      status === "preparing" || status === "working"
-        ? gt({ context: "sidebar row: the thread is at work" })`working`
-        : status === "waiting"
-          ? gt({ context: "sidebar row: the thread waits on background work" })`waiting`
-          : status === "connecting" || status === "reconnecting" || status === "offline"
-            ? (topStatus?.label.toLocaleLowerCase() ?? null)
-            : null;
+    // A working or waiting row lists under the Working heading, so it shows only how long, live,
+    // so a thread stuck for an hour shows. A connection state has no heading and keeps its word.
+    // An idle row shows its age.
     const stillSince =
       status === "preparing" || status === "working"
         ? resolveWorkingStartedAt(thread)
         : status === "waiting"
           ? (thread.latestRun?.completedAt ?? null)
           : null;
+    const connectionWord =
+      status === "connecting" || status === "reconnecting" || status === "offline"
+        ? (topStatus?.label.toLocaleLowerCase() ?? null)
+        : null;
     const inboxTime = pendingSync ? (
       <PendingSyncLabel />
-    ) : kind === "quiet" && stillWord !== null ? (
-      <span className="inline-flex items-baseline gap-1">
-        <span>{stillWord}</span>
-        {stillSince !== null ? (
-          <span aria-hidden>
-            <WorkingDuration environmentId={thread.environmentId} startedAt={stillSince} />
-          </span>
-        ) : null}
-      </span>
+    ) : kind === "quiet" &&
+      (status === "preparing" || status === "working" || status === "waiting") ? (
+      <WorkingDuration environmentId={thread.environmentId} startedAt={stillSince} />
+    ) : kind === "quiet" && connectionWord !== null ? (
+      <span>{connectionWord}</span>
     ) : (
       <InboxTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
     );
