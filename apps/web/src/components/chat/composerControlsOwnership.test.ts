@@ -20,6 +20,12 @@ describe("resolveComposerControlsOwnership", () => {
       showModeBlock: false,
       overflowShowsPermissions: false,
     });
-    expect(resolveComposerControlsOwnership({ ...base, permissionsShownInStrip: false, measuredHiddenBlockCount: 1 }).overflowShowsPermissions).toBe(true);
+    expect(
+      resolveComposerControlsOwnership({
+        ...base,
+        permissionsShownInStrip: false,
+        measuredHiddenBlockCount: 1,
+      }).overflowShowsPermissions,
+    ).toBe(true);
   });
 });

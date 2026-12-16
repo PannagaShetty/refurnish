@@ -112,7 +112,8 @@ export function describeComposerEffort(
       ?.descriptor ?? null;
   const descriptors = visibility.descriptors.filter(isReasoningMenuOption);
   if (descriptors.length === 0) {
-    if (!visibility.modelIsUnavailable && !visibility.descriptors.some(isComposerModelOption)) return { suffix: null, detail: null };
+    if (!visibility.modelIsUnavailable && !visibility.descriptors.some(isComposerModelOption))
+      return { suffix: null, detail: null };
     const detail = resolve(msg({ context: "heading for model options" })`Options`);
     return { detail, suffix: <span data-composer-control-label>{detail}</span> };
   }

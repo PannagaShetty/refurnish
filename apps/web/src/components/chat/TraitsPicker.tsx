@@ -405,8 +405,11 @@ export function isReasoningMenuOption(descriptor: ProviderOptionDescriptor) {
 
 /** Never spend space on a fixed provider default, e.g. a single Standard tier. */
 export function isComposerModelOption(descriptor: ProviderOptionDescriptor) {
-  return isReasoningMenuOption(descriptor) || descriptor.type === "boolean" ||
-    (descriptor.type === "select" && selectableProviderOptionChoices(descriptor).length > 1);
+  return (
+    isReasoningMenuOption(descriptor) ||
+    descriptor.type === "boolean" ||
+    (descriptor.type === "select" && selectableProviderOptionChoices(descriptor).length > 1)
+  );
 }
 
 export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
@@ -428,33 +431,27 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
     return null;
   }
 
-  const selectDescriptors = props.composer
-    ? allSelects.filter(isComposerModelOption)
-    : allSelects;
-  const booleanDescriptors = props.composer
-    ? allToggles.filter(isComposerModelOption)
-    : allToggles;
+  const selectDescriptors = props.composer ? allSelects.filter(isComposerModelOption) : allSelects;
+  const booleanDescriptors = props.composer ? allToggles.filter(isComposerModelOption) : allToggles;
 
   if (modelIsUnavailable) {
     return (
       <>
-        {descriptors.map(
-          (descriptor, index) => {
-            const value = traits.currentLabel(descriptor);
-            if (!value) return null;
-            return (
-              <div key={descriptor.id}>
-                {index > 0 ? <MenuDivider /> : null}
-                <MenuGroup>
-                  <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
-                    {descriptor.label}
-                  </div>
-                  <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">{value}</div>
-                </MenuGroup>
-              </div>
-            );
-          },
-        )}
+        {descriptors.map((descriptor, index) => {
+          const value = traits.currentLabel(descriptor);
+          if (!value) return null;
+          return (
+            <div key={descriptor.id}>
+              {index > 0 ? <MenuDivider /> : null}
+              <MenuGroup>
+                <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
+                  {descriptor.label}
+                </div>
+                <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">{value}</div>
+              </MenuGroup>
+            </div>
+          );
+        })}
       </>
     );
   }

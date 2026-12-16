@@ -2216,55 +2216,57 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           }
         >
           {/* A class height, as on cards, so unstyled contents cannot spill onto the next row. */}
-            <div
-              className={cn(
-                "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset)",
-                hasDetail ? "py-1.5" : "py-1.75",
-              )}
-              style={
-                {
-                  "--sidebar-inbox-row-height": `${height}rem`,
-                } as CSSProperties
-              }
-            >
-              <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
-                <InboxStatusMark status={status} unread={isUnread} woke={isWoke} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex h-[1.125rem] min-w-0 gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip">
-                    {draftIndicator}
-                    {inboxTitle}
-                    {isRegeneratingTitle ? (
-                      <span role="status" className="sr-only">
-                        <T>Regenerating title</T>
-                      </span>
-                    ) : null}
-                    {pinIndicator}
-                    {hostPressureIcon}
-                  </div>
-                  {sortable?.isDragging ? dragDestination : renderStatusSlot(inboxTime, "h-[1.125rem]")}
-                  {props.sweepAction !== null && !sortable?.isDragging ? dragDestination : null}
+          <div
+            className={cn(
+              "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset)",
+              hasDetail ? "py-1.5" : "py-1.75",
+            )}
+            style={
+              {
+                "--sidebar-inbox-row-height": `${height}rem`,
+              } as CSSProperties
+            }
+          >
+            <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
+              <InboxStatusMark status={status} unread={isUnread} woke={isWoke} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex h-[1.125rem] min-w-0 gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip">
+                  {draftIndicator}
+                  {inboxTitle}
+                  {isRegeneratingTitle ? (
+                    <span role="status" className="sr-only">
+                      <T>Regenerating title</T>
+                    </span>
+                  ) : null}
+                  {pinIndicator}
+                  {hostPressureIcon}
                 </div>
-                {hasDetail ? (
-                  <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
-                    {detail ? (
-                      <span
-                        className={cn(
-                          "min-w-0 truncate",
-                          trailingBadges &&
-                            "not-any-pointer-coarse:group-any-hover/sidebar-row:opacity-0 not-any-pointer-coarse:has-[+_:focus-within]:opacity-0",
-                        )}
-                        dir={textDirection(detail)}
-                      >
-                        {detail}
-                      </span>
-                    ) : null}
-                    {sortable?.isDragging ? null : trailingBadges}
-                  </div>
-                ) : null}
+                {sortable?.isDragging
+                  ? dragDestination
+                  : renderStatusSlot(inboxTime, "h-[1.125rem]")}
+                {props.sweepAction !== null && !sortable?.isDragging ? dragDestination : null}
               </div>
+              {hasDetail ? (
+                <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
+                  {detail ? (
+                    <span
+                      className={cn(
+                        "min-w-0 truncate",
+                        trailingBadges &&
+                          "not-any-pointer-coarse:group-any-hover/sidebar-row:opacity-0 not-any-pointer-coarse:has-[+_:focus-within]:opacity-0",
+                      )}
+                      dir={textDirection(detail)}
+                    >
+                      {detail}
+                    </span>
+                  ) : null}
+                  {sortable?.isDragging ? null : trailingBadges}
+                </div>
+              ) : null}
             </div>
+          </div>
         </ThreadHoverCardTrigger>
       </li>
     );
