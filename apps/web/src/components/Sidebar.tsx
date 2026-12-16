@@ -2390,8 +2390,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         activeThreads.length === 0 || (activeSection === "active" && activeThreads.length === 1),
       ) +
       Number(
-        renderedSettledThreads.length === 0 ||
-          (activeSection === "settled" && renderedSettledThreads.length === 1),
+        settledShelfExpanded &&
+          (renderedSettledThreads.length === 0 ||
+            (activeSection === "settled" && renderedSettledThreads.length === 1)),
       );
     setDragState({
       activeKey,
@@ -2506,14 +2507,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     items.push({ kind: "marker", marker: "pinned-divider" });
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...rowsOf(activeThreads, "active"));
-    if (snoozedThreads.length > 0) {
+    // Snoozed and settled threads leave the list. Search finds them, and the command palette's
+    // "Show snoozed threads" and "Show settled threads" open them here under a heading that
+    // closes them again. Closed, a shelf lists only the open thread, so it never vanishes.
+    if (snoozedShelfExpanded && snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
-      items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
     }
-    items.push({ kind: "marker", marker: "settled-header" });
-    const settledRows = rowsOf(renderedSettledThreads, "settled");
-    items.push({ kind: "marker", marker: "settled-placeholder" });
-    items.push(...settledRows);
+    items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
+    if (settledShelfExpanded) {
+      items.push({ kind: "marker", marker: "settled-header" });
+      items.push({ kind: "marker", marker: "settled-placeholder" });
+    }
+    items.push(...rowsOf(renderedSettledThreads, "settled"));
     return items;
   })();
   // Preserve the list while streamed updates leave order unchanged to retain row memoization.
