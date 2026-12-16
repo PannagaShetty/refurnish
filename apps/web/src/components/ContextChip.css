@@ -1,9 +1,11 @@
 /* Inline tokens in the prompt, the collapsed prompt and sent messages are one quiet pill for
    every kind, the approved pill fill at text scale. The leading icon alone tells kinds apart;
    a pull request's state icon keeps its color because the color is the state. Citations keep
-   their own look. Unlayered, so these win over the chip's utilities. */
+   their own look. Unlayered, so these win over the chip's utilities. Keyed on the kind attribute, not the
+   chip's data-slot: a chip that is also a popover trigger (skill, model, terminal) carries the
+   trigger's slot instead. */
 :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ) {
@@ -19,7 +21,7 @@
 }
 /* A sent message sits on its own fill, so its tokens need a little more. */
 [data-user-message-bubble]
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ) {
@@ -28,7 +30,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-    [data-slot="context-chip"]:not(
+    [data-context-chip-kind]:not(
       [data-context-chip-kind="citation"],
       [data-context-chip-shape="bubble"]
     ) {
@@ -37,7 +39,7 @@
 }
 /* The icon before the label: muted, and gray even where a file type or logo draws its own hue. */
 :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   )
@@ -46,7 +48,7 @@
   filter: grayscale(1);
 }
 :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-  [data-slot="context-chip"]:is(
+  [data-context-chip-kind]:is(
     [data-context-chip-kind="pr-open"],
     [data-context-chip-kind="pr-draft"],
     [data-context-chip-kind="pr-merged"],
@@ -58,7 +60,7 @@
 }
 /* The fill already shows what a click opens. */
 :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   )
@@ -67,13 +69,13 @@
 }
 /* Hover, and the chip right before the caret: Backspace there removes the whole chip. */
 :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ):hover,
 .composer-tiptap.ProseMirror-focused
   .composer-chip-caret
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ) {
@@ -81,7 +83,7 @@
 }
 /* Keyboard focus: the 1px neutral inset ring. The transparent outline shows in forced colors. */
 :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ):focus-visible {
@@ -94,7 +96,7 @@
    place of the outline and the overlay other chips use. */
 .composer-tiptap
   .ProseMirror-selectednode:has(
-    [data-slot="context-chip"]:not(
+    [data-context-chip-kind]:not(
       [data-context-chip-kind="citation"],
       [data-context-chip-shape="bubble"]
     )
@@ -103,7 +105,7 @@
 }
 .composer-tiptap
   .composer-chip-range-selected:has(
-    [data-slot="context-chip"]:not(
+    [data-context-chip-kind]:not(
       [data-context-chip-kind="citation"],
       [data-context-chip-shape="bubble"]
     )
@@ -112,13 +114,13 @@
 }
 .composer-tiptap
   .ProseMirror-selectednode
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ),
 .composer-tiptap.ProseMirror-focused
   .composer-chip-range-selected
-  [data-slot="context-chip"]:not(
+  [data-context-chip-kind]:not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ) {
@@ -127,7 +129,7 @@
 /* Context that is gone (an expired terminal excerpt, a reference this client cannot resolve):
    a dashed outline and muted text in place of the fill. */
 :is(.composer-tiptap, [data-chat-composer-transition-prompt], [data-user-message-bubble])
-  [data-slot="context-chip"]:is([data-state="unresolved"], [data-state="invalid"]):not(
+  [data-context-chip-kind]:is([data-state="unresolved"], [data-state="invalid"]):not(
     [data-context-chip-kind="citation"],
     [data-context-chip-shape="bubble"]
   ) {
