@@ -17,7 +17,7 @@ export function ThreadHoverCardTrigger({
   card,
   side = "right",
   align = "start",
-  sideOffset = 4,
+  sideOffset = 14,
   ...props
 }: Omit<ComponentProps<typeof SharedTooltipTrigger>, "label" | "variant" | "className"> & {
   card: ReactNode;
@@ -30,7 +30,7 @@ export function ThreadHoverCardTrigger({
       align={align}
       sideOffset={sideOffset}
       variant="glass"
-      className={HOVER_CARD_CLASS_NAME}
+      className={cn(HOVER_CARD_CLASS_NAME, "rounded-xl text-start shadow-md")}
     />
   );
 }
@@ -39,20 +39,22 @@ export function ThreadHoverCard({
   title,
   children,
   footer,
+  compact = false,
 }: {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">
+    <div className={cn("flex min-w-0 max-w-80 flex-col px-1", compact ? "gap-1 py-1.5" : "gap-2 py-2")}>
       <div
-        className="min-w-0 truncate text-xs leading-tight font-medium text-foreground"
+        className={cn("min-w-0 font-medium text-foreground",compact ? "line-clamp-2 text-inbox-title leading-snug" : "truncate text-xs leading-tight")}
         dir={textDirection(title)}
       >
         {title}
       </div>
-      <div className="grid gap-1.5 pl-0.5 text-xs text-muted-foreground">{children}</div>
+      <div className={cn("grid text-xs text-muted-foreground",compact ? "min-w-0 gap-0.5 leading-snug empty:hidden" : "gap-1.5 pl-0.5")}>{children}</div>
       {footer}
     </div>
   );

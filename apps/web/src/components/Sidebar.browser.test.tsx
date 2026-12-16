@@ -1431,7 +1431,7 @@ describe("sidebar thread group collapse", () => {
     const footer = vi.mocked(SidebarChromeFooter).mock.calls.at(-1)![0];
     await act(() => footer.onRevealShelf("snoozed"));
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(heading("snoozed"));
+    await act(() => heading("snoozed").click());
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");
   });
