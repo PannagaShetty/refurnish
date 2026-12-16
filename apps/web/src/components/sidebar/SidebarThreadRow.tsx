@@ -371,15 +371,24 @@ function SidebarThreadTooltip({
         {projectDisplayName || thread.branch ? (
           <div className="flex min-w-0 items-baseline gap-1.5">
             {projectDisplayName ? (
-              <bdi className="min-w-0 truncate text-foreground/80" dir={textDirection(projectDisplayName)}>
+              <bdi
+                className="min-w-0 truncate text-foreground/80"
+                dir={textDirection(projectDisplayName)}
+              >
                 {projectDisplayName}
               </bdi>
             ) : null}
-            {thread.branch && projectDisplayName ? <span aria-hidden className="opacity-50">/</span> : null}
+            {thread.branch && projectDisplayName ? (
+              <span aria-hidden className="opacity-50">
+                /
+              </span>
+            ) : null}
             {thread.branch ? <MiddleTruncate value={thread.branch} /> : null}
           </div>
         ) : null}
-        {worktreePath ? <MiddleTruncate value={formatWorktreePathForDisplay(worktreePath)} /> : null}
+        {worktreePath ? (
+          <MiddleTruncate value={formatWorktreePathForDisplay(worktreePath)} />
+        ) : null}
         <SidebarThreadHostPressureLine environmentId={thread.environmentId} threadId={thread.id} />
         {branchMismatch ? (
           <div className="flex min-w-0 items-start gap-2 text-warning">
@@ -410,7 +419,9 @@ function SidebarThreadTooltip({
         ) : null}
         {previousProviderNames.length > 0 ? (
           <div className="min-w-0 truncate" dir="auto">
-            <T>Handed off from <Var>{previousProviderNames.join(", ")}</Var></T>
+            <T>
+              Handed off from <Var>{previousProviderNames.join(", ")}</Var>
+            </T>
           </div>
         ) : null}
         {terminalStatus ? (
