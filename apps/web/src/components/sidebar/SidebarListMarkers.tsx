@@ -77,35 +77,21 @@ export function SidebarSectionPlaceholder(props: {
 
 export function SidebarDragBoundary(props: {
   marker: "pinned-header" | "pinned-divider";
-  label: string;
-  visible: boolean;
-  isDropTarget: boolean;
+  divider?: boolean;
 }) {
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
+      className={cn("pointer-events-none relative mx-2 -mb-px", props.divider ? "h-[calc(1rem+2px)]" : "h-0")}
     >
-      {props.visible ? (
-        <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
-          <span
-            className={cn(
-              "shrink-0 text-xs font-medium",
-              props.isDropTarget ? "text-sidebar-foreground" : "text-muted-foreground",
-            )}
-          >
-            {props.label}
-          </span>
-          <span
-            aria-hidden
-            className={cn(
-              "h-px flex-1",
-              props.isDropTarget ? "bg-sidebar-foreground/40" : "bg-sidebar-foreground/10",
-            )}
-          />
-        </div>
-      ) : null}
+      {props.marker === "pinned-divider" && (
+        <span
+          aria-hidden
+          data-drag-boundary
+          className={cn("absolute inset-x-0 top-1/2 h-px -translate-y-1/2",props.divider && "bg-sidebar-border")}
+        />
+      )}
     </SortableSidebarMarker>
   );
 }

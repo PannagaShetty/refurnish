@@ -1466,7 +1466,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
-      "bg-sidebar text-sidebar-foreground shadow-sm ring-1 ring-inset ring-sidebar-foreground/15 opacity-100",
+      "bg-sidebar text-sidebar-foreground shadow-sm ring-1 ring-inset ring-sidebar-foreground/10 opacity-100 before:pointer-events-none before:absolute before:inset-0 before:bg-sidebar-foreground/5",
   );
   const sortable = props.sortable;
   const sortableRootProps = sortable
@@ -2218,12 +2218,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {/* A class height, as on cards, so unstyled contents cannot spill onto the next row. */}
           {sortable?.isDragging ? (
             <div
-              className="flex min-w-0 items-center gap-2 px-(--sidebar-row-content-inset)"
+              className="relative flex min-w-0 items-center gap-2 px-(--sidebar-row-content-inset)"
               style={{ height: `${height}rem` }}
             >
               <span
                 dir={textDirection(thread.title)}
-                className="min-w-0 flex-1 truncate text-inbox-title"
+                className="ms-4.5 min-w-0 flex-1 truncate text-inbox-title"
               >
                 {thread.title}
               </span>

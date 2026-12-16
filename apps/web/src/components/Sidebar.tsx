@@ -92,7 +92,6 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
 
 import {
@@ -999,8 +998,6 @@ const SIDEBAR_DRAG_DISTANCE = 6;
 // dnd-kit's 20% edge zone at full speed runs the list away while the pointer rests near the bottom.
 const SIDEBAR_AUTO_SCROLL: AutoScrollOptions = { threshold: { x: 0, y: 0.05 }, acceleration: 3 };
 
-const SIDEBAR_DRAG_LABEL_HEIGHT = 24;
-
 const threadSearchResultId = (index: number) => `sidebar-thread-search-result-${index}`;
 
 // Continuations that outlive a render read the open thread from the router.
@@ -1182,7 +1179,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragScrollRef = useRef<{
     readonly viewport: Element;
     readonly top: number;
-    readonly labelHeight: number;
     outside: boolean;
   } | null>(null);
   const [actionSweep, setActionSweep] = useState<{
@@ -1981,12 +1977,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const finishThreadDrag = (started: boolean) => {
     dragSensorRef.current = null;
     contextDragKeyRef.current = null;
-    const scroll = dragScrollRef.current;
     dragScrollRef.current = null;
     endThreadContextDrag();
     showFolderMoveTarget(null);
     if (started) {
-      listMotionRef.current?.release(scroll && !scroll.outside ? scroll.labelHeight : 0);
+      listMotionRef.current?.release(0);
       setDragState(null);
     }
   };
@@ -2070,21 +2065,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // Search results cannot reorder, so their context preview starts inside the list.
     const contextDrag = searchResultsListRef.current !== null || pointerOutsideThreadList(point);
     const scroll = dragScrollRef.current;
-    const updateDragState = () =>
-      setDragState((current) =>
-        current === null || current.contextDrag === contextDrag
-          ? current
-          : { ...current, contextDrag },
-      );
-    // The list regains the labels' room before the scroll back, or a short list clamps it.
-    if (!contextDrag && scroll?.outside) flushSync(updateDragState);
-    else updateDragState();
+    setDragState((current) =>
+      current === null || current.contextDrag === contextDrag
+        ? current
+        : { ...current, contextDrag },
+    );
     const folderMove = contextDrag ? null : resolveFolderMove(point);
     showFolderMoveTarget(folderMove?.row ?? null);
     if (!contextDrag) {
       if (scroll?.outside) {
         scroll.outside = false;
-        scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
+        scroll.viewport.scrollTop = scroll.top;
       }
       if (folderMove === null) {
         endThreadContextDrag();
@@ -2277,22 +2268,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     listMotionRef.current?.suspend();
     const list = threadListRef.current;
     const viewport = list?.closest('[data-slot="scroll-area-viewport"]');
-    // The labels are sized in rem, and the interface font size setting changes the root size.
-    const labelHeight =
-      (SIDEBAR_DRAG_LABEL_HEIGHT *
-        Number.parseFloat(getComputedStyle(document.documentElement).fontSize)) /
-      16;
-    // dnd-kit compensates for the headers above the lifted row once, on pickup.
+    const scale = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
     dragScrollRef.current =
       viewport && projectFolders === null && activeSection !== "working" && !draggedGroup
         ? {
             viewport,
             top: viewport.scrollTop,
-            labelHeight: labelHeight * (activeSection === "pinned" ? 1 : 2),
             outside: false,
           }
         : null;
-    // The lifted row stops under the label of the first section it can drop in.
+    // A lifted group stays in its own section.
     const header = list?.querySelector<HTMLElement>(
       draggedGroup && activeSection === "active"
         ? '[data-testid="sidebar-pinned-divider"]'
@@ -2300,11 +2285,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     );
     if (list && header) {
       const listRect = list.getBoundingClientRect();
-      const scale = list.offsetWidth > 0 ? listRect.width / list.offsetWidth : 1;
       dragLabelOffsetRef.current =
-        header.getBoundingClientRect().top -
-        listRect.top +
-        (draggedGroup ? 0 : labelHeight * scale);
+        header.getBoundingClientRect().top - listRect.top;
     } else {
       dragLabelOffsetRef.current = 0;
     }
@@ -2331,7 +2313,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const firstShelf = list?.querySelector(
       '[data-testid="sidebar-snoozed-header"], [data-testid="sidebar-settled-header"]',
     );
-    const scale = labelHeight / SIDEBAR_DRAG_LABEL_HEIGHT;
     // Match the sorting strategy's measured card height and fallback when the list has only slim rows.
     const cardGrowth =
       activeSection === "settled" || activeSection === "snoozed"
@@ -2355,19 +2336,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       targetSection: activeSection,
       targetGroup: outlines.get(activeKey)?.group.id ?? null,
       contextDrag: false,
-      // Two labels, the hints, and a slim row turning into a card, less the space above the shelves
-      // and the room the list gains for the labels.
-      reach:
-        2 * labelHeight +
+      // Only the empty drop slots and a slim row growing into a card need extra room.
+      reach: Math.max(0,
         hints * (36 * scale + 1) +
         cardGrowth -
-        (firstShelf ? Number.parseFloat(getComputedStyle(firstShelf).marginTop) : 0) -
-        (viewport && dragScrollRef.current
-          ? Math.max(
-              0,
-              viewport.clientHeight + dragScrollRef.current.labelHeight - viewport.scrollHeight,
-            )
-          : 0),
+        (firstShelf ? Number.parseFloat(getComputedStyle(firstShelf).marginTop) : 0)),
       occurredAt: new Date().toISOString(),
       activationY:
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
@@ -3890,8 +3863,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   className={cn(
                     "relative flex flex-col gap-px",
                     sidebarListItems.length > 0 && "flex-1",
-                    actionSweep !== null && "**:pointer-events-none",
-                    // Projected rows (two boundary labels, two hints) extend the scroll range; a range that
+                    (actionSweep !== null || (dragState !== null && !isContextDrag)) && "**:pointer-events-none",
+                    // Projected rows (two hints) extend the scroll range; a range that
                     // shrinks as the target changes clamps scrollTop and flips the target under a still pointer.
                     // A group drag projects none.
                     dragState !== null &&
@@ -4220,38 +4193,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       switch (item.marker) {
                         case "pinned-header":
                           items.push(
-                            <SidebarDragBoundary
-                              key="pinned-header"
-                              marker="pinned-header"
-                              label={gt({ context: "sidebar section" })`Pinned`}
-                              visible={from !== null}
-                              isDropTarget={dragTargetSection === "pinned"}
-                            />,
+                            <SidebarDragBoundary key="pinned-header" marker="pinned-header" />,
                           );
                           break;
                         case "pinned-divider":
-                          if (
-                            from === null &&
-                            (needsThreads.length ||
-                              workingThreads.length ||
-                              pinnedThreads.length) &&
-                            activeThreads.length
-                          ) {
-                            items.push(
-                              <li
-                                key="inbox-divider"
-                                aria-hidden
-                                className="mx-2 my-2 h-px list-none bg-sidebar-border"
-                              />,
-                            );
-                          }
                           items.push(
                             <SidebarDragBoundary
                               key="pinned-divider"
                               marker="pinned-divider"
-                              label={gt({ context: "sidebar section" })`Active`}
-                              visible={from !== null}
-                              isDropTarget={dragTargetSection === "active"}
+                              divider={
+                                (needsThreads.length + workingThreads.length + pinnedThreads.length > 0) &&
+                                activeThreads.length > 0
+                              }
                             />,
                           );
                           break;
