@@ -2426,16 +2426,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             composerDraftHasUserContent(store.draftsByThreadKey[draftKey])),
       ),
   );
-  // Keep history discoverable when there is no inbox to show. During reordering,
-  // the settled header also serves as a drop target.
-  const inboxEmpty =
-    !hasProjectFolders &&
-    pinnedThreads.length +
-      needsThreads.length +
-      workingThreads.length +
-      activeThreads.length +
-      draftIds.length ===
-      0;
   const revealShelf = (shelf: "snoozed" | "settled") => {
     if (isSearchingThreads) clearThreadSearch();
     if (shelf === "snoozed" && !snoozedShelfExpanded) toggleSnoozedShelf();
@@ -4318,12 +4308,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "snoozed-header":
-                          if (
-                            !inboxEmpty &&
-                            !snoozedShelfExpanded &&
-                            visibleSnoozedThreads.length === 0
-                          )
-                            break;
+                          // Snoozed and Settled are their own sections, collapsed until opened.
                           items.push(
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
@@ -4342,7 +4327,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           if (
                             from === null &&
                             renderedSettledThreads.length === 0 &&
-                            (settledCount === 0 || (!inboxEmpty && !settledShelfExpanded))
+                            settledCount === 0
                           )
                             break;
                           items.push(
@@ -4431,7 +4416,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         settledCount={settledCount}
         snoozedCount={snoozedThreads.length}
         isElectron={isElectron}
-        machine={primaryEnvironmentId ? environmentLabelById.get(primaryEnvironmentId) : undefined}
       />
     </SidebarFolderDrop>
   );
