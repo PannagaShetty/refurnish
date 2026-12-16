@@ -191,6 +191,24 @@
       font-size: 12px !important;
       height: 24px;
     }
+    button:is(
+      [data-chat-provider-model-picker],
+      [data-composer-shortcut="composer.effort"],
+      [data-composer-shortcut="composer.mode"]
+    ) {
+      padding-inline: 7px;
+      font-weight: 400;
+      line-height: 16px;
+      column-gap: 6px;
+      svg {
+        margin-inline: 0;
+      }
+    }
+    [data-chat-provider-model-picker] {
+      flex-shrink: 1;
+      min-width: 32px;
+      justify-content: start;
+    }
   }
   [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
     position: absolute;
@@ -475,15 +493,9 @@
       ):has([data-composer-shortcut~="composer.workspace"]) {
       --model-space: 162px;
     }
-    --access-space: 97px;
-    &:has([data-composer-shortcut="composer.mode"][aria-label$="Auto-accept edits"]) {
-      --access-space: 140px;
-    }
-    &:has([data-composer-shortcut="composer.mode"][aria-label$="Auto"]) {
-      --access-space: 69px;
-    }
+    --access-space: var(--tray-access-width, 97px);
     [data-chat-composer-controls="footer"] {
-      inset-inline-end: calc(5px + var(--access-space));
+      inset-inline-end: calc(6px + var(--tray-access-width, 97px)) !important;
     }
     [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
       width: calc(100% - var(--model-space) - var(--access-space));
@@ -493,7 +505,8 @@
       [data-composer-shortcut="composer.mode"] {
         position: absolute !important;
         inset-inline-end: calc(6px - var(--model-space) - var(--access-space));
-        max-width: var(--access-space);
+        width: max-content;
+        max-width: min(35cqi, 180px) !important;
         font-size: 12px !important;
         color: var(--foreground);
         [data-composer-label] {
@@ -505,10 +518,6 @@
       }
     }
     @container composer-surface (max-width:504px) {
-      [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]),
-      [data-chat-composer-controls="footer"] {
-        --access-space: 28px;
-      }
       [data-slot="composer-context-strip"]
         [data-composer-shortcut="composer.mode"]
         [data-composer-label] {
@@ -830,13 +839,6 @@
 }
 
 @container composer-surface (min-width:421px) and (max-width:504px) {
-  [data-slot="composer-shell"]:has([data-composer-no-project])
-    [data-slot="composer-host"]
-    + :has([data-slot="composer-context-strip"]),
-  [data-slot="composer-shell"]:has([data-composer-no-project])
-    [data-chat-composer-controls="footer"] {
-    --access-space: 97px !important;
-  }
   [data-slot="composer-context-strip"]:has([data-composer-no-project])
     [data-composer-shortcut="composer.mode"]
     [data-composer-label] {
@@ -858,9 +860,9 @@
   [data-composer-shortcut="composer.effort"]:has(
     [data-composer-control-label] + [data-composer-control-label]
   ) {
-  column-gap: 0;
+  column-gap: 0 !important;
   > svg {
-    margin-inline-end: 4px;
+    margin-inline-end: 6px !important;
   }
   [data-composer-control-label] + [data-composer-control-label]::before {
     content: " ";

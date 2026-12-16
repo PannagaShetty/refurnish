@@ -1,8 +1,9 @@
 import type { EnvironmentId, ProviderInstanceId, RuntimeMode } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { use, useRef } from "react";
+import { use, useLayoutEffect, useRef } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
+import { observeResize } from "../lib/observeResize";
 import { shortcutLabelForCommand } from "../keybindings";
 import { useManagedPolicy } from "../state/managedPolicy";
 import {
@@ -53,6 +54,21 @@ export function ComposerContextPermissions(props: {
   );
   const composerMenuProps = useComposerMenuProps();
   const triggerRef = useRef<HTMLButtonElement>(null);
+  // The context strip and model controls live in separate parts of the composer.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the permissions button so the footer reserves its rendered width.
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const shell = trigger?.closest<HTMLElement>('[data-slot="composer-shell"]');
+    if (!trigger || !shell) return;
+    const stop = observeResize(trigger, ([entry]) => {
+      const width = entry?.borderBoxSize[0]?.inlineSize;
+      if (width) shell.style.setProperty("--tray-access-width", `${width}px`);
+    });
+    return () => {
+      stop();
+      shell.style.removeProperty("--tray-access-width");
+    };
+  }, []);
   const [open, setOpen] = useComposerMenuState(use(HiddenThreadContext));
   const { icon: Icon } = runtimeModeConfig[mode];
   const label = messages(runtimeModeConfig[mode].label);

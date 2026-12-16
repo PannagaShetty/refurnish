@@ -41,7 +41,6 @@ import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
   CalendarClockIcon,
-  Clock3Icon,
   ChevronDownIcon,
   DownloadIcon,
   EyeIcon,
@@ -429,13 +428,13 @@ function AutomationMessageRow({
   const promptLink = promptLinkFor(text);
   // Find reads the DOM, so a folded prompt stays mounted but hidden while find is open.
   const bodyMounted = expanded || ctx.findActive;
+  const delivery = userMessageDelivery(row);
 
   return (
     <div className="group flex flex-col items-end gap-1" data-user-message-attribution="automation">
-      {userMessageAwaitsRead(row) ? <UserMessagePendingMarker /> : null}
       <div
         className={cn(
-          "min-w-0 max-w-[80%] rounded-2xl bg-message text-message-foreground",
+          "relative min-w-0 max-w-[80%] rounded-2xl bg-message text-message-foreground",
           BUBBLE_CHIP_CLASS_NAME,
           expanded && "w-full",
         )}
@@ -449,7 +448,13 @@ function AutomationMessageRow({
           summary={summary}
           expanded={expanded}
           onToggle={() => setExpanded((value) => !value)}
+          status={
+            delivery && expanded ? (
+              <UserMessagePendingMarker delivery={delivery} inline />
+            ) : undefined
+          }
         />
+        {delivery && !expanded ? <UserMessagePendingMarker delivery={delivery} folded /> : null}
         {bodyMounted ? (
           <div className={FOLDED_BODY_CLIP_CLASS_NAME}>
             {/* `beforematch` does not bubble, so the reveal listener sits on the hidden fold itself. */}
@@ -520,6 +525,8 @@ export function FoldedMessageHeader(props: {
   summary: string;
   expanded: boolean;
   onToggle: () => void;
+  /** Drawn before the chevron when the bubble is full width and has no gutter for it. */
+  status?: ReactNode;
 }) {
   const Icon = props.icon;
   return (
@@ -541,6 +548,7 @@ export function FoldedMessageHeader(props: {
       </span>
       {/* Mentioned macOS paths can be NFD; compose them like the chips in the body. */}
       <span className="min-w-0 flex-1 truncate">{props.summary.normalize("NFC")}</span>
+      {props.status}
       <ChevronDownIcon
         className={cn(
           "size-3.5 shrink-0 text-muted-foreground transition-transform",
@@ -1016,6 +1024,9 @@ function UserTimelineRow({
 
   // Keep actions reachable on touch. On desktop, grouped bubbles share the gutter.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
+  const delivery = userMessageDelivery(row);
+  // An expanded fold spans the row, so its dots move into the header.
+  const pendingInHeader = delivery && folded && expanded;
   const messageActions = (
     <div
       className={cn(
@@ -1093,7 +1104,6 @@ function UserTimelineRow({
           <GuestMessageName name={userMessage.guestName} />
         </div>
       ) : null}
-      {userMessageAwaitsRead(row) ? <UserMessagePendingMarker /> : null}
       {mediaAboveText ? (
         <div className="flex max-w-[80%] justify-end">
           {/* The heading leads the media so screen readers reach it before the images. */}
@@ -1155,6 +1165,9 @@ function UserTimelineRow({
             summary={foldSummary}
             expanded={expanded}
             onToggle={() => setExpanded((value) => !value)}
+            status={
+              pendingInHeader ? <UserMessagePendingMarker delivery={delivery} inline /> : undefined
+            }
           />
         ) : null}
         {/* Find reads the DOM, so a folded message stays mounted but hidden while find is open. */}
@@ -1285,6 +1298,13 @@ function UserTimelineRow({
             </div>
           </div>
         ) : null}
+        {delivery && !pendingInHeader ? (
+          <UserMessagePendingMarker
+            delivery={delivery}
+            folded={folded}
+            yieldsToActions={floatActions}
+          />
+        ) : null}
         {floatActions ? (
           <div
             className={cn(
@@ -1312,31 +1332,70 @@ function UserTimelineRow({
 const ACTIONS_REVEAL_CLASS_NAME =
   "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
 
-// Sent into a running turn but not read yet. Read messages need no label.
-function userMessageAwaitsRead(row: Extract<TimelineRow, { kind: "message" }>): boolean {
-  return (
+function userMessageDelivery(row: Extract<TimelineRow, { kind: "message" }>) {
+  if (!row.projectedItem && row.message.sending) return "sending";
+  if (
     (row.message.inputIntent === "steer" ||
       row.message.inputIntent === "promoted_queued_to_steer") &&
     row.projectedItem?.item.status === "pending"
-  );
+  )
+    return "unread";
+  return null;
 }
 
-function UserMessagePendingMarker() {
+const PENDING_DOT_DELAYS_MS = [0, 160, 320] as const;
+
+/**
+ * Three dots in the bubble's start gutter, level with its last line. Absolute, so the message
+ * never moves when they appear or go. Inline, they sit in an expanded fold's header instead.
+ */
+function UserMessagePendingMarker({
+  delivery,
+  folded = false,
+  inline = false,
+  yieldsToActions = false,
+}: {
+  readonly delivery: "sending" | "unread";
+  readonly folded?: boolean;
+  readonly inline?: boolean;
+  /** Grouped desktop bubbles float their actions in the same gutter on hover. */
+  readonly yieldsToActions?: boolean;
+}) {
   const gt = useGT();
   return (
     <SharedTooltipTrigger
       render={
-        <div
-          className="me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground"
+        <span
+          className={cn(
+            "flex shrink-0 items-center gap-0.75 text-muted-foreground",
+            inline ? "px-0.5" : cn("absolute end-full bottom-0 me-2", folded ? "h-9" : "h-11"),
+            yieldsToActions &&
+              "transition-opacity duration-200 group-focus-within:opacity-0 group-hover:opacity-0",
+          )}
           data-user-message-pending="true"
         />
       }
-      label={gt`Waiting for the agent to read this. It reads new messages between steps, after a running command finishes.`}
+      label={
+        delivery === "sending"
+          ? gt`Sending message`
+          : gt`Waiting for the agent to read this. It reads new messages between steps, after a running command finishes.`
+      }
     >
-      <Clock3Icon aria-hidden="true" className="size-3" />
-      <span className="sr-only">{gt({
-        context: "status, a sent message the agent has not read yet",
-      })`Not read yet`}</span>
+      {PENDING_DOT_DELAYS_MS.map((delay) => (
+        <span
+          key={delay}
+          aria-hidden="true"
+          className="size-1 rounded-full bg-current opacity-40 animate-pending-dot motion-reduce:animate-none motion-reduce:opacity-70"
+          style={{ animationDelay: `${delay}ms` }}
+        />
+      ))}
+      <span className="sr-only">
+        {delivery === "sending"
+          ? gt`Sending message`
+          : gt({
+              context: "status, a sent message the agent has not read yet",
+            })`Not read yet`}
+      </span>
     </SharedTooltipTrigger>
   );
 }

@@ -9,19 +9,19 @@
   [data-slot="composer-shell"] {
     anchor-scope: --composer-models;
   }
-  @container composer-surface (min-width: 421px) and style(--tray-space) {
+  @container composer-surface (min-width: 1px) and style(--tray-space) {
     [data-slot="composer-shell"]:has(
       [data-slot="composer-context-strip"] [data-composer-shortcut="composer.mode"]
     ) {
       [data-chat-composer-controls="footer"] {
         anchor-name: --composer-models;
         width: max-content !important;
-        max-width: min(55cqi, 100cqi - var(--access-space) - 140px);
+        max-width: min(58cqi, 100cqi - var(--tray-access-width, 97px) - clamp(60px, 23cqi, 140px));
       }
       [data-slot="composer-host"] + :has([data-slot="composer-context-strip"]) {
         width: calc(
           100% - anchor-size(--composer-models inline, var(--model-space)) - 10px -
-            var(--access-space)
+            var(--tray-access-width, 97px)
         ) !important;
       }
       [data-slot="composer-context-strip"] [data-composer-shortcut="composer.mode"] {
@@ -271,6 +271,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      compositor updates discrete frames instead of every vsync. */
   --animate-status-pulse: status-pulse 2s infinite;
   --animate-status-ping: status-ping 2s infinite;
+  /* A sent message the agent has not read yet; each dot runs the same wave, offset. */
+  --animate-pending-dot: pending-dot 1.4s infinite;
   /* Stash pulses hold a highlight for 1.2s; the row then eases back over 200ms, the count snaps.
      The row alternates two identical keyframes so each stash restarts it without a remount. */
   --animate-stash-pulse-row: stash-pulse-row 1400ms;
@@ -377,6 +379,18 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     from,
     85.7% {
       color: var(--color-primary);
+    }
+  }
+  @keyframes pending-dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.4;
+      animation-timing-function: steps(4);
+    }
+    30% {
+      opacity: 1;
+      animation-timing-function: steps(4);
     }
   }
   @keyframes status-pulse {
