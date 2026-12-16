@@ -146,7 +146,6 @@ import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../provi
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
-import { Spinner } from "../ui/spinner";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -919,36 +918,22 @@ function resolveInboxReason(
   }
 }
 
-/** An inbox row's status mark: a dot for attention or unread, a spinner while it works. */
-function InboxStatusMark(props: { status: ThreadListStatus; unread: boolean; woke: boolean }) {
-  const { status } = props;
-  if (status === "preparing" || status === "working") {
-    // The row names its status, so the spinner drops its own Loading label.
-    return (
-      <Spinner
-        aria-hidden
-        aria-label={undefined}
-        role={undefined}
-        tone="muted"
-        className="size-2.75"
-      />
-    );
-  }
-  if (status === "connecting" || status === "reconnecting" || status === "offline") {
-    return <UnplugIcon aria-hidden className="size-2.75 text-muted-foreground" />;
-  }
+/**
+ * The three kinds of default row, plus a failed run, which keeps its own look. A row that needs
+ * the user and an unread result stand out; everything else is one faint, still line.
+ */
+type InboxRowKind = "needs" | "failed" | "unread" | "quiet";
+
+/** A row's dot: amber when it needs the user, red when it failed, foreground when unread. */
+function InboxRowMark(props: { kind: InboxRowKind }) {
   const dotClassName =
-    status === "failed"
-      ? "bg-destructive"
-      : INBOX_ATTENTION_STATUSES.has(status)
-        ? "bg-warning"
-        : status === "waiting"
-          ? "border border-muted-foreground/70"
-          : props.woke
-            ? "bg-info"
-            : props.unread
-              ? "bg-sidebar-foreground"
-              : null;
+    props.kind === "needs"
+      ? "bg-warning"
+      : props.kind === "failed"
+        ? "bg-destructive"
+        : props.kind === "unread"
+          ? "bg-sidebar-foreground"
+          : null;
   return dotClassName === null ? null : (
     <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dotClassName)} />
   );
@@ -2051,7 +2036,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     );
 
   if (inboxStyle) {
-    const needsYou = INBOX_ATTENTION_STATUSES.has(status);
+    const planReady =
+      status === "ready" && thread.interactionMode === "plan" && thread.hasActionableProposedPlan;
+    const kind: InboxRowKind = pendingSync
+      ? "quiet"
+      : status === "failed"
+        ? "failed"
+        : INBOX_ATTENTION_STATUSES.has(status) || planReady
+          ? "needs"
+          : (isUnread && status === "ready") || isWoke
+            ? "unread"
+            : "quiet";
     const inboxTitle = isRenaming ? (
       title
     ) : (
@@ -2060,12 +2055,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "min-w-0 truncate text-start text-inbox-title transition-colors motion-reduce:transition-none",
           // A reply nobody has read is the one title that stands out by weight.
-          isUnread && status === "ready" ? "font-medium" : "font-normal",
+          kind === "unread" ? "font-medium" : "font-normal",
           isRegeneratingTitle
             ? "relative text-muted-foreground"
-            : props.isActive || isSelected || needsYou || isUnread || isWoke
+            : props.isActive || isSelected || kind !== "quiet"
               ? "text-sidebar-foreground"
-              : "text-sidebar-foreground/80 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
+              : "text-sidebar-foreground/60 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
         )}
         dir={textDirection(thread.title)}
       >
@@ -2075,43 +2070,53 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null}
       </span>
     );
-    // Working rows count from when the work started, as their status did; others show their age.
-    const durationStart =
+    // A row that asks shows no time. A quiet row says still what it is doing, or its age when
+    // idle; nothing on it moves or ticks.
+    const stillWord =
       status === "preparing" || status === "working"
-        ? resolveWorkingStartedAt(thread)
+        ? gt({ context: "sidebar row: the thread is at work" })`working`
         : status === "waiting"
-          ? (thread.latestRun?.completedAt ?? null)
-          : null;
+          ? gt({ context: "sidebar row: the thread waits on background work" })`waiting`
+          : status === "connecting" || status === "reconnecting" || status === "offline"
+            ? (topStatus?.label.toLocaleLowerCase() ?? null)
+            : null;
     const inboxTime = pendingSync ? (
       <PendingSyncLabel />
-    ) : durationStart !== null ? (
-      <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
+    ) : kind === "needs" ? null : kind === "quiet" && stillWord !== null ? (
+      <span>{stillWord}</span>
     ) : (
       <InboxTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
     );
-    const reason = pendingSync
-      ? null
-      : resolveInboxReason(gt, {
-          thread,
-          status,
-          statusLabel: topStatus?.label ?? null,
-          isUnread,
-        });
+    const reason =
+      kind === "quiet"
+        ? null
+        : resolveInboxReason(gt, {
+            thread,
+            status,
+            statusLabel: topStatus?.label ?? null,
+            isUnread,
+          });
     // Keep a single useful line. Project and machine remain available in the hover card.
     const project = props.project?.isScratch ? null : props.projectDisplayName?.trim();
     const machine = props.hidesEnvironment ? null : props.environmentLabel?.trim();
     const childAsk =
-      ask?.childTitle != null && !pendingSync
+      kind === "needs" && ask?.childTitle != null
         ? { child: ask.childTitle, text: ask.text ?? reason?.trim() ?? "" }
         : null;
-    const detail = childAsk
-      ? `${childAsk.child} · ${childAsk.text}`
-      : reason?.trim() || project || machine;
+    // A row that needs the user says what it asks: the question, the command, the secret's label.
+    const ownAsk = kind === "needs" && ask?.childTitle == null ? ask?.text : null;
+    const detail =
+      kind === "quiet"
+        ? null
+        : childAsk
+          ? `${childAsk.child} · ${childAsk.text}`
+          : ownAsk?.trim() || reason?.trim() || project || machine;
     const trailingBadges =
-      runningTerminalIds.length > 0 ||
-      subagentsBadge !== null ||
-      prBadge !== null ||
-      issueBadge !== null ? (
+      kind !== "quiet" &&
+      (runningTerminalIds.length > 0 ||
+        subagentsBadge !== null ||
+        prBadge !== null ||
+        issueBadge !== null) ? (
         <span
           className={cn(
             "flex min-w-0 items-center gap-1.5",
@@ -2196,7 +2201,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             }
           >
             <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
-              <InboxStatusMark status={status} unread={isUnread} woke={isWoke} />
+              <InboxRowMark kind={kind} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex h-[1.125rem] min-w-0 gap-2">
