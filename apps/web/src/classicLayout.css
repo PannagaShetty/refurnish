@@ -765,6 +765,18 @@
     opacity: 1 !important;
   }
 }
+/* Icon-only workspace control and branch read as one chip: workspace icon, then branch name. */
+[data-slot="composer-context-strip"]:is(
+    [data-workspace-summary],
+    :has([data-composer-shortcut~="composer.workspace"])
+  )
+  [data-slot="combobox-trigger"]:has(> .lucide-git-branch) {
+  margin-inline-start: -4px;
+  padding-inline-start: 2px;
+  & > .lucide-git-branch {
+    display: none;
+  }
+}
 @container composer-surface (max-width:615px) {
   [data-slot="composer-context-strip"]
     [data-composer-shortcut~="composer.host"]

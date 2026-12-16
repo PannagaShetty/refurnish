@@ -1,5 +1,7 @@
-import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuShortcut } from "../ui/menu";
+import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator, MenuShortcut } from "../ui/menu";
 import {
+  AlarmClockIcon,
+  ArchiveIcon,
   LaptopIcon,
   SquareMenuIcon,
   ArrowLeftIcon,
@@ -9,7 +11,7 @@ import {
 } from "~/classicIcons";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
-import { memo } from "react";
+import { lazy, memo, Suspense } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -21,6 +23,7 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
+import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
@@ -168,11 +171,22 @@ function SidebarUtilityItem({
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
-  machine,
-}: {
+const AccountAvatar = lazy(() =>
+  import("../clerk/T3ConnectSidebarSignIn").then((module) => ({
+    default: module.T3ConnectSidebarAvatar,
+  })),
+);
+
+interface SidebarUtilityProps {
   machine: string | undefined;
-}) {
+  snoozedCount: number;
+  settledCount: number;
+  onRevealShelf: (shelf: "snoozed" | "settled") => void;
+}
+
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
+  machine, snoozedCount, settledCount, onRevealShelf,
+}: SidebarUtilityProps) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -231,6 +245,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
         </SidebarMenuItem>
       ) : (
         <>
+          {hasCloudPublicConfig() ? (
+            <li className="flex shrink-0 items-center empty:hidden [-webkit-app-region:no-drag]">
+              <Suspense fallback={null}>
+                <AccountAvatar compact />
+              </Suspense>
+            </li>
+          ) : null}
           <SidebarMenuItem className="shrink-0">
             <Menu>
               <MenuTrigger
@@ -262,6 +283,21 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
                     <HistoryNavigationItem direction="back" />
                     <HistoryNavigationItem direction="forward" />
                   </>
+                ) : null}
+                {snoozedCount || settledCount ? <MenuSeparator /> : null}
+                {snoozedCount > 0 ? (
+                  <MenuItem onClick={() => onRevealShelf("snoozed")}>
+                    <AlarmClockIcon />
+                    <MenuItemLabel>{gt({ context: "sidebar section" })`Snoozed`}</MenuItemLabel>
+                    <span className="ms-auto text-muted-foreground tabular-nums">{snoozedCount}</span>
+                  </MenuItem>
+                ) : null}
+                {settledCount > 0 ? (
+                  <MenuItem onClick={() => onRevealShelf("settled")}>
+                    <ArchiveIcon />
+                    <MenuItemLabel>{gt({ context: "sidebar section" })`Settled`}</MenuItemLabel>
+                    <span className="ms-auto text-muted-foreground tabular-nums">{settledCount}</span>
+                  </MenuItem>
                 ) : null}
                 {pullRequestsSupported && !hiddenEntries.includes("pullRequests") && (
                   <MenuItem onClick={handlePullRequestsClick}>
@@ -311,11 +347,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron,
-  machine,
-}: {
-  machine: string | undefined;
-  isElectron: boolean;
-}) {
+  ...utilities
+}: SidebarUtilityProps & { isElectron: boolean }) {
   return (
     <SidebarFooter className="@container">
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
@@ -324,7 +357,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarUpdateArchitectureWarning />
       </div>
       <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu machine={machine} />
+        <SidebarUtilityMenu {...utilities} />
       </div>
     </SidebarFooter>
   );

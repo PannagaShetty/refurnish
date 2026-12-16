@@ -14,13 +14,13 @@ export function T3ConnectSidebarSignIn() {
   return <ConfiguredT3ConnectSidebarSignIn />;
 }
 
-export function T3ConnectSidebarAvatar() {
+export function T3ConnectSidebarAvatar({ compact = false }: { compact?: boolean }) {
   if (!hasCloudPublicConfig()) return null;
 
-  return <ConfiguredT3ConnectSidebarAvatar />;
+  return <ConfiguredT3ConnectSidebarAvatar compact={compact} />;
 }
 
-function ConfiguredT3ConnectSidebarAvatar() {
+function ConfiguredT3ConnectSidebarAvatar({ compact }: { compact: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const m = useMessages();
 
@@ -30,9 +30,9 @@ function ConfiguredT3ConnectSidebarAvatar() {
     <UserButton
       appearance={{
         elements: {
-          avatarBox: "size-7",
+          avatarBox: compact ? "size-6!" : "size-7",
           // Clerk's unlayered trigger reset (padding, radius, background) beats layered utilities.
-          userButtonTrigger: "mb-1! rounded-lg! p-1! hover:bg-sidebar-row-hover!",
+          userButtonTrigger: compact ? "rounded-full! p-1! hover:bg-sidebar-row-hover!" : "mb-1! rounded-lg! p-1! hover:bg-sidebar-row-hover!",
         },
       }}
     >

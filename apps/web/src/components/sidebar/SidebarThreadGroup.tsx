@@ -324,7 +324,7 @@ export function SidebarThreadGroup(props: {
             collapsed && "before:rounded-b-md",
             projectIconTintClassName(props.tint),
           ),
-        dragging && "z-20 rounded-md bg-sidebar shadow-lg",
+        dragging && "z-20 rounded-md bg-sidebar text-sidebar-foreground shadow-sm ring-1 ring-inset ring-sidebar-foreground/15",
       )}
       style={{
         transform: props.contextDrag ? undefined : CSS.Translate.toString(transform),

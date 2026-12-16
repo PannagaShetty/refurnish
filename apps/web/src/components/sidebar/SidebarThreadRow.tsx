@@ -1466,7 +1466,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
-      "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
+      "bg-sidebar text-sidebar-foreground shadow-sm ring-1 ring-inset ring-sidebar-foreground/15 opacity-100",
   );
   const sortable = props.sortable;
   const sortableRootProps = sortable
@@ -1496,7 +1496,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     destinationVerb !== null ? (
       <span
         role="status"
-        className="pointer-events-none ml-auto inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 text-2xs font-medium text-primary"
+        className="pointer-events-none ms-auto inline-flex h-5 shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground"
       >
         {dropVerbBadge[destinationVerb]}
       </span>
@@ -2168,7 +2168,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none [content-visibility:auto]",
-          sortable?.isDragging && "relative z-20",
+          sortable?.isDragging && "relative z-20 [content-visibility:visible]",
           (props.dragInGroup ?? grouped) && "ps-5",
           props.followsGroupDrag && "z-20 bg-sidebar",
           grouped &&
@@ -2216,6 +2216,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           }
         >
           {/* A class height, as on cards, so unstyled contents cannot spill onto the next row. */}
+          {sortable?.isDragging ? (
+            <div className="flex min-w-0 items-center gap-2 px-(--sidebar-row-content-inset)" style={{ height: `${height}rem` }}>
+              <span dir={textDirection(thread.title)} className="min-w-0 flex-1 truncate text-inbox-title">{thread.title}</span>
+              {dragDestination}
+            </div>
+          ) : (
           <div
             className={cn(
               "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset)",
@@ -2265,6 +2271,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               ) : null}
             </div>
           </div>
+          )}
         </ThreadHoverCardTrigger>
       </li>
     );

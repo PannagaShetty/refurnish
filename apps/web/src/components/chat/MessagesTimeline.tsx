@@ -2336,7 +2336,7 @@ function ContextCompactionTimelineRow({
         ref={row.active ? observeVisibleAnimation : undefined}
         className={cn(
           "relative w-fit max-w-full overflow-hidden",
-          row.compacted && !row.failed && "mx-auto tabular-nums opacity-80 [&_svg]:size-3.5",
+          row.compacted && !row.failed && "tabular-nums opacity-80 [&_svg]:size-3.5",
         )}
       >
         {renderRow(false)}

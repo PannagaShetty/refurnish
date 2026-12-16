@@ -2397,6 +2397,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             composerDraftHasUserContent(store.draftsByThreadKey[draftKey])),
       ),
   );
+  // Keep history discoverable when there is no inbox to show. During reordering,
+  // the settled header also serves as a drop target.
+  const inboxEmpty = !hasProjectFolders && pinnedThreads.length + needsThreads.length +
+    workingThreads.length + activeThreads.length + draftIds.length === 0;
+  const revealShelf = (shelf: "snoozed" | "settled") => {
+    if (isSearchingThreads) clearThreadSearch();
+    if (shelf === "snoozed" && !snoozedShelfExpanded) toggleSnoozedShelf();
+    if (shelf === "settled" && !settledShelfExpanded) toggleSettledShelf();
+    requestAnimationFrame(() => {
+      const header = threadListRef.current?.querySelector<HTMLElement>(
+        '[data-sidebar-row="shelf:' + shelf + '"]',
+      );
+      header?.scrollIntoView({ block: "start" });
+      header?.focus({ preventScroll: true });
+    });
+  };
   const needsKeys = new Set(visibleNeeds.map(threadShellKey));
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
     const rowsOf = (
@@ -4277,6 +4293,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "snoozed-header":
+                          if (!inboxEmpty && !snoozedShelfExpanded && visibleSnoozedThreads.length === 0) break;
                           items.push(
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
@@ -4292,6 +4309,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "settled-header":
+                          if (from === null && renderedSettledThreads.length === 0 && (settledCount === 0 || (!inboxEmpty && !settledShelfExpanded))) break;
                           items.push(
                             <SidebarSectionHeader
                               key="settled-shelf-header"
@@ -4373,6 +4391,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter
+        onRevealShelf={revealShelf}
+        settledCount={settledCount}
+        snoozedCount={snoozedThreads.length}
         isElectron={isElectron}
         machine={primaryEnvironmentId ? environmentLabelById.get(primaryEnvironmentId) : undefined}
       />

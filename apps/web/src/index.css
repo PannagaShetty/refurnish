@@ -224,7 +224,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      3xs is 10px. Provider icon overlays use 4xs (8px) and 5xs (7px) to fit
      their smaller badges. Registered with tailwind-merge in
      lib/utils.ts so cn() treats them as font sizes, not colours. */
-  --text-inbox-title: 0.84375rem;
+  --text-inbox-title: 0.8125rem;
   --text-inbox-detail: 0.71875rem;
   --text-inbox-detail--line-height: 1rem;
   --text-inbox-title--line-height: 1.125rem;
