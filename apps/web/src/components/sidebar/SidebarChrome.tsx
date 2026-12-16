@@ -7,7 +7,16 @@ import {
   MenuSeparator,
   MenuShortcut,
 } from "../ui/menu";
-import { ArrowLeftIcon, EllipsisIcon } from "~/classicIcons";
+import {
+  AlarmClockIcon,
+  ArchiveIcon,
+  LaptopIcon,
+  SquareMenuIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  SettingsIcon,
+} from "~/classicIcons";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { lazy, memo, Suspense } from "react";
@@ -36,6 +45,7 @@ import {
 } from "../SidebarStageBackdrop";
 import { Badge } from "../ui/badge";
 import {
+  SidebarFooter,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -44,13 +54,15 @@ import {
 } from "../ui/sidebar";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
+import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
+import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
-import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -118,9 +130,7 @@ export function SidebarBrandWidthProbe({
       ref={observeWidth}
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
-        {/* Search, projects, new thread, then the "…" menu. */}
         <div className="w-22" />
-        <div className="w-7" />
         {isElectron ? <div className="w-2" /> : null}
       </div>
     </div>
@@ -136,39 +146,65 @@ function HistoryNavigationItem({ direction }: { direction: HistoryDirection }) {
     keybindings,
     direction === "back" ? "navigation.back" : "navigation.forward",
   );
+  const Icon = direction === "back" ? ArrowLeftIcon : ArrowRightIcon;
   return (
     <MenuItem disabled={!enabled} onClick={() => navigateHistory(direction)}>
+      <Icon />
       <MenuItemLabel>{label}</MenuItemLabel>
       {shortcutLabel ? <MenuShortcut>{shortcutLabel}</MenuShortcut> : null}
     </MenuItem>
   );
 }
 
-// Clerk loads on demand; until then (and without cloud config) the menu has no account group.
-const T3ConnectSidebarAccountMenu = lazy(() =>
+function SidebarUtilityItem({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <SidebarMenuItem className="shrink-0">
+      <SharedTooltipTrigger
+        render={
+          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+            {icon}
+          </SidebarMenuButton>
+        }
+        label={label}
+      />
+    </SidebarMenuItem>
+  );
+}
+
+const AccountAvatar = lazy(() =>
   import("../clerk/T3ConnectSidebarSignIn").then((module) => ({
-    default: module.T3ConnectSidebarAccountMenu,
+    default: module.T3ConnectSidebarAvatar,
   })),
 );
 
-export interface SidebarMoreMenuProps {
+interface SidebarUtilityProps {
   machine: string | undefined;
   snoozedCount: number;
   settledCount: number;
   onRevealShelf: (shelf: "snoozed" | "settled") => void;
 }
 
-/** The sidebar header's "…": navigation, the utility pages, Settings and the account. */
-export const SidebarMoreMenu = memo(function SidebarMoreMenu({
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
   machine,
   snoozedCount,
   settledCount,
   onRevealShelf,
-}: SidebarMoreMenuProps) {
+}: SidebarUtilityProps) {
   const navigate = useNavigate();
+  const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const isOnUtilityPage = useLocation({
+    select: (location) => isSidebarUtilityPage(location.pathname),
+  });
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
@@ -189,161 +225,155 @@ export const SidebarMoreMenu = memo(function SidebarMoreMenu({
     closeMobileSidebar();
     void navigate({ to: "/issues", search: readIssueListPreferences() });
   };
-  const handleUsageClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/usage" });
-  };
   const handleSettingsClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/settings" });
   };
 
-  const showPullRequests = pullRequestsSupported && !hiddenEntries.includes("pullRequests");
-  const showIssues = issuesSupported && !hiddenEntries.includes("issues");
-  const showUsage = !hiddenEntries.includes("usage");
-  const usageShortcutLabel = shortcutLabelForCommand(keybindings, "usage.open");
-  const hasPlacesGroup =
-    snoozedCount > 0 || settledCount > 0 || showPullRequests || showIssues || showUsage;
-  const label = gt`More`;
+  const handleUsageClick = () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+    void navigate({ to: "/usage" });
+  };
 
-  const renderMenu = (accountItems: ReactNode) => (
-    <Menu>
-      <MenuTrigger render={<SidebarHeaderIconButton label={label} />}>
-        <EllipsisIcon />
-        {hasMcpFailures ? (
-          <span
-            aria-hidden
-            data-sidebar-more-warning=""
-            className="absolute top-0.5 right-0.5 size-2 rounded-full bg-warning ring-2 ring-sidebar"
-          />
-        ) : null}
-      </MenuTrigger>
-      <MenuPopup align="end" side="bottom" data-sidebar-app-menu="">
-        <MenuItem
-          onClick={() => {
-            closeMobileSidebar();
-            void navigate({ to: "/" });
-          }}
-        >
-          <MenuItemLabel>{gt`Home`}</MenuItemLabel>
-          {machine ? (
-            <span className="ms-auto truncate ps-3 text-muted-foreground">{machine}</span>
-          ) : null}
-        </MenuItem>
-        {typeof window !== "undefined" && window.navigation ? (
-          <>
-            <HistoryNavigationItem direction="back" />
-            <HistoryNavigationItem direction="forward" />
-          </>
-        ) : null}
-        {hasPlacesGroup ? <MenuSeparator /> : null}
-        {snoozedCount > 0 ? (
-          <MenuItem onClick={() => onRevealShelf("snoozed")}>
-            <MenuItemLabel>{gt({ context: "sidebar section" })`Snoozed`}</MenuItemLabel>
-            <span className="ms-auto ps-3 text-muted-foreground tabular-nums">{snoozedCount}</span>
-          </MenuItem>
-        ) : null}
-        {settledCount > 0 ? (
-          <MenuItem onClick={() => onRevealShelf("settled")}>
-            <MenuItemLabel>{gt({ context: "sidebar section" })`Settled`}</MenuItemLabel>
-            <span className="ms-auto ps-3 text-muted-foreground tabular-nums">{settledCount}</span>
-          </MenuItem>
-        ) : null}
-        {showPullRequests ? (
-          <MenuItem onClick={handlePullRequestsClick}>
-            <MenuItemLabel>{gt`Pull requests`}</MenuItemLabel>
-          </MenuItem>
-        ) : null}
-        {showIssues ? (
-          <MenuItem onClick={handleIssuesClick}>
-            <MenuItemLabel>{gt`Issues`}</MenuItemLabel>
-          </MenuItem>
-        ) : null}
-        {showUsage ? (
-          <MenuItem onClick={handleUsageClick}>
-            <MenuItemLabel>{gt`Usage`}</MenuItemLabel>
-            {usageShortcutLabel ? <MenuShortcut>{usageShortcutLabel}</MenuShortcut> : null}
-          </MenuItem>
-        ) : null}
-        <MenuSeparator />
-        <MenuItem onClick={handleSettingsClick}>
-          <MenuItemLabel>{gt`Settings`}</MenuItemLabel>
-        </MenuItem>
-        {accountItems ? (
-          <>
-            <MenuSeparator />
-            {accountItems}
-          </>
-        ) : null}
-      </MenuPopup>
-    </Menu>
-  );
-
-  if (!hasCloudPublicConfig()) return renderMenu(null);
-  // Only the account group waits for Clerk; the fallback is the same button, so nothing shifts.
-  return (
-    <Suspense fallback={renderMenu(null)}>
-      <T3ConnectSidebarAccountMenu>{renderMenu}</T3ConnectSidebarAccountMenu>
-    </Suspense>
-  );
-});
-
-/** Leads back to the main app from the project, pull request, issue and workflow pages. */
-export function SidebarUtilityBackRow() {
-  const navigateToMainApp = useNavigateToMainApp();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  const isOnUtilityPage = useLocation({
-    select: (location) => isSidebarUtilityPage(location.pathname),
-  });
-  if (!isOnUtilityPage) return null;
-  return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          onClick={() => {
-            if (isMobile) setOpenMobile(false);
-            void navigateToMainApp();
-          }}
-        >
-          <ArrowLeftIcon />
-          <span>
-            <T>Back</T>
-          </span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    </SidebarMenu>
-  );
-}
-
-/**
- * Undo, update and host notices float over the bottom of the thread list in the composer pill's
- * surface. While any shows, the sidebar's `--sidebar-notices-height` grows by its height so the
- * list can scroll its last row clear of them.
- */
-export const SidebarFloatingNotices = memo(function SidebarFloatingNotices() {
-  const reserveListSpace = (layer: HTMLDivElement) => {
-    const host = layer.parentElement;
-    if (!host) return;
-    const stop = observeResize(layer, ([entry]) => {
-      const height = entry?.borderBoxSize[0]?.blockSize ?? layer.offsetHeight;
-      // The layer sits 12px above the sidebar's bottom edge.
-      host.style.setProperty("--sidebar-notices-height", `${height > 0 ? height + 12 : 0}px`);
-    });
-    return () => {
-      stop();
-      host.style.removeProperty("--sidebar-notices-height");
-    };
+  const handleBackClick = () => {
+    closeMobileSidebar();
+    void navigateToMainApp();
   };
 
   return (
-    <div data-sidebar-notices="" ref={reserveListSpace}>
-      <SidebarProviderUpdatePill />
-      <SidebarUpdateArchitectureWarning />
-      <SidebarMenu data-sidebar-notice-pill="">
-        <SidebarThreadUndoNotice />
-        <SidebarUpdatePill />
-        <SidebarHostPressureWarning />
-      </SidebarMenu>
-    </div>
+    // Keep room for undo and updates at the minimum sidebar width.
+    <SidebarMenu className="flex-row items-center @max-[14.5rem]:[&_[data-size=icon]]:max-w-6">
+      {isOnUtilityPage ? (
+        <SidebarMenuItem className="min-w-0 flex-1">
+          <SidebarMenuButton onClick={handleBackClick}>
+            <ArrowLeftIcon />
+            <span>
+              <T>Back</T>
+            </span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ) : (
+        <>
+          {hasCloudPublicConfig() ? (
+            <li className="flex shrink-0 items-center empty:hidden [-webkit-app-region:no-drag]">
+              <Suspense fallback={null}>
+                <AccountAvatar compact />
+              </Suspense>
+            </li>
+          ) : null}
+          <SidebarMenuItem className="shrink-0">
+            <Menu>
+              <MenuTrigger
+                render={
+                  <SidebarMenuButton
+                    size="icon"
+                    aria-label={gt`Navigation`}
+                    title={gt`Navigation`}
+                  />
+                }
+              >
+                <SquareMenuIcon />
+              </MenuTrigger>
+              <MenuPopup align="start" side="top">
+                <MenuItem
+                  onClick={() => {
+                    closeMobileSidebar();
+                    void navigate({ to: "/" });
+                  }}
+                >
+                  <LaptopIcon />
+                  <MenuItemLabel>{gt`Home`}</MenuItemLabel>
+                  {machine ? (
+                    <span className="ms-auto truncate text-muted-foreground">{machine}</span>
+                  ) : null}
+                </MenuItem>
+                {typeof window !== "undefined" && window.navigation ? (
+                  <>
+                    <HistoryNavigationItem direction="back" />
+                    <HistoryNavigationItem direction="forward" />
+                  </>
+                ) : null}
+                {snoozedCount || settledCount ? <MenuSeparator /> : null}
+                {snoozedCount > 0 ? (
+                  <MenuItem onClick={() => onRevealShelf("snoozed")}>
+                    <AlarmClockIcon />
+                    <MenuItemLabel>{gt({ context: "sidebar section" })`Snoozed`}</MenuItemLabel>
+                    <span className="ms-auto text-muted-foreground tabular-nums">
+                      {snoozedCount}
+                    </span>
+                  </MenuItem>
+                ) : null}
+                {settledCount > 0 ? (
+                  <MenuItem onClick={() => onRevealShelf("settled")}>
+                    <ArchiveIcon />
+                    <MenuItemLabel>{gt({ context: "sidebar section" })`Settled`}</MenuItemLabel>
+                    <span className="ms-auto text-muted-foreground tabular-nums">
+                      {settledCount}
+                    </span>
+                  </MenuItem>
+                ) : null}
+                {pullRequestsSupported && !hiddenEntries.includes("pullRequests") && (
+                  <MenuItem onClick={handlePullRequestsClick}>
+                    <PullRequestGlyph.pullRequest />
+                    <MenuItemLabel>{gt`Pull requests`}</MenuItemLabel>
+                  </MenuItem>
+                )}
+                {issuesSupported && !hiddenEntries.includes("issues") && (
+                  <MenuItem onClick={handleIssuesClick}>
+                    <IssueGlyph.issue />
+                    <MenuItemLabel>{gt`Issues`}</MenuItemLabel>
+                  </MenuItem>
+                )}
+                {!hiddenEntries.includes("usage") && (
+                  <MenuItem onClick={handleUsageClick}>
+                    <ChartNoAxesColumnIcon />
+                    <MenuItemLabel>{gt`Usage`}</MenuItemLabel>
+                  </MenuItem>
+                )}
+              </MenuPopup>
+            </Menu>
+          </SidebarMenuItem>
+          <li aria-hidden className="flex-1" />
+          <SidebarUtilityItem
+            icon={
+              <>
+                <SettingsIcon />
+                {hasMcpFailures ? (
+                  <span
+                    aria-hidden
+                    className="absolute right-1 top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
+                  />
+                ) : null}
+              </>
+            }
+            label={gt`Settings`}
+            onClick={handleSettingsClick}
+          />
+        </>
+      )}
+      <SidebarThreadUndoNotice />
+      <SidebarUpdatePill />
+      <SidebarHostPressureWarning />
+    </SidebarMenu>
+  );
+});
+
+export const SidebarChromeFooter = memo(function SidebarChromeFooter({
+  isElectron,
+  ...utilities
+}: SidebarUtilityProps & { isElectron: boolean }) {
+  return (
+    <SidebarFooter className="@container">
+      {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
+      <div className="-mb-1 flex flex-col gap-2 empty:hidden">
+        <SidebarProviderUpdatePill />
+        <SidebarUpdateArchitectureWarning />
+      </div>
+      <div className={cn(isElectron && "drag-region")}>
+        <SidebarUtilityMenu {...utilities} />
+      </div>
+    </SidebarFooter>
   );
 });

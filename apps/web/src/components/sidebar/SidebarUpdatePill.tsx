@@ -540,7 +540,7 @@ function SidebarUpdateControl() {
             : { status: "waiting" };
       control = (
         <SidebarMenuItem
-          data-sidebar-update="run"
+          data-sidebar-update=""
           className="@container/sidebar-update ms-auto flex min-w-8 flex-1"
         >
           <SidebarUpdateCapsule

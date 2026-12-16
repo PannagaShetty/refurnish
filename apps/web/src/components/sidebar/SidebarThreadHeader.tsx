@@ -32,8 +32,6 @@ export interface SidebarThreadHeaderProps {
   searchResultCount: number;
   activeSearchResultIndex: number;
   onClearSearch: () => void;
-  /** The "…" menu, last in the row. */
-  moreMenu?: ReactNode;
 }
 
 export function SidebarThreadHeader({
@@ -52,7 +50,6 @@ export function SidebarThreadHeader({
   searchResultCount,
   activeSearchResultIndex,
   onClearSearch,
-  moreMenu,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
   const history = useSearchQueryHistoryStore();
@@ -165,7 +162,6 @@ export function SidebarThreadHeader({
         >
           <SquarePenIcon />
         </SidebarHeaderIconButton>
-        {moreMenu}
       </div>
     </div>
   );

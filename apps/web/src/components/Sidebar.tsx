@@ -271,12 +271,7 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
-import {
-  SidebarChromeHeader,
-  SidebarFloatingNotices,
-  SidebarMoreMenu,
-  SidebarUtilityBackRow,
-} from "./sidebar/SidebarChrome";
+import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
@@ -3715,8 +3710,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"
-        // Reserves the floating notices' height while they show (classicLayout.css).
-        data-sidebar-thread-list=""
         fixedHeader={
           <div className="relative z-[1] flex w-full items-center pe-2">
             <SidebarChromeHeader isElectron={isElectron} />
@@ -3761,24 +3754,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchResultCount={threadSearchResults.length}
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
-              moreMenu={
-                <SidebarMoreMenu
-                  onRevealShelf={revealShelf}
-                  settledCount={settledCount}
-                  snoozedCount={snoozedThreads.length}
-                  machine={
-                    primaryEnvironmentId
-                      ? environmentLabelById.get(primaryEnvironmentId)
-                      : undefined
-                  }
-                />
-              }
             />
           </div>
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
-          <SidebarUtilityBackRow />
           {isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <DndContext
@@ -4446,7 +4426,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <SidebarUsageLimitWarning />
-      <SidebarFloatingNotices />
+      <SidebarChromeFooter
+        onRevealShelf={revealShelf}
+        settledCount={settledCount}
+        snoozedCount={snoozedThreads.length}
+        isElectron={isElectron}
+        machine={primaryEnvironmentId ? environmentLabelById.get(primaryEnvironmentId) : undefined}
+      />
     </SidebarFolderDrop>
   );
 }
