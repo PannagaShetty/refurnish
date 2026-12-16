@@ -349,7 +349,7 @@ export function UsagePage() {
                 onValueChange={(value) => selectWindow(Number(value))}
               >
                 {WINDOW_OPTIONS.map((option) => (
-                  <MenuRadioItem key={option.days} value={String(option.days)} closeOnClick>
+                  <MenuRadioItem key={option.days} value={String(option.days)}>
                     <span className="flex items-center gap-2">
                       <span className="flex-1">{m(option.label)}</span>
                       <MenuRadioItemIndicator />
@@ -925,7 +925,7 @@ function SpendNotes({
         </p>
       ) : null}
       {busiest ? <p>{busiest}</p> : null}
-      {metric === "cost" && merged.records > 0 ? (
+      {metric === "cost" ? (
         <p>
           {unpriced > 0
             ? gt`An estimate from API prices. ${{ share: formatPercent(unpriced, 0, locale) }} of records have no price.`
