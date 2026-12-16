@@ -28,7 +28,6 @@ import {
   ActivityIcon,
 } from "~/classicIcons";
 import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
@@ -47,6 +46,7 @@ import {
 } from "./ComposerThreadRequest";
 import { toSubagentElapsedInput } from "./threadSubagentsPanel.logic";
 import { stepLabel } from "./turnDetailAnnouncement";
+import { ActivitySpinner, measurePill } from "./ComposerActivityPillParts";
 import "./ComposerActivityPill.css";
 
 export interface ComposerActivity {
@@ -66,16 +66,6 @@ export interface ComposerActivity {
   onAgents: () => void;
   onChanges: (() => void) | undefined;
   scroll: { summary: string | null; onClick: () => void } | null;
-}
-
-function ActivitySpinner() {
-  return (
-    <span aria-hidden data-activity="spark">
-      {Array.from({ length: 10 }, (_, i) => (
-        <i key={i} style={{ transform: `rotate(${i * 36}deg)`, opacity: 0.22 + i * 0.086 }} />
-      ))}
-    </span>
-  );
 }
 
 // Keyed by turn and label so a new tool burst always starts quietly.
@@ -113,18 +103,6 @@ function Diff({ totals }: { totals: ReturnType<typeof turnChanges>["totals"] }) 
       <span className="text-destructive">−{totals.deletions}</span>
     </span>
   );
-}
-
-// Measure the natural content, never the animated frame. Its bottom stays pinned to the composer.
-function measurePill(content: HTMLDivElement | null) {
-  const frame = content?.parentElement;
-  if (!content || !frame) return;
-  const measure = () => {
-    frame.style.width = content.offsetWidth + "px";
-    frame.style.height = content.offsetHeight + "px";
-  };
-  measure();
-  return observeResize(content, measure);
 }
 
 export function ComposerActivityPill({

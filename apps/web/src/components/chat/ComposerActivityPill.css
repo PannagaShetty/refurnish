@@ -12,19 +12,16 @@
   justify-content: center;
   container-type: inline-size;
 }
-[data-activity="frame"] {
-  pointer-events: auto;
-  position: relative;
-  max-width: 100%;
-  overflow: clip;
-  border-radius: 16px;
+/* The pill's surface. Every voice state in the app draws on it: the dictation capsules
+   (`VoiceInputPill`) and the window-wide indicator share these rules with the composer pill. */
+[data-activity="frame"],
+[data-slot="voice-input-pill"] {
   background: color-mix(in srgb, var(--foreground) 4.6%, var(--background));
   color: var(--foreground);
   font-size: 12px;
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
     0 2px 8px #0001;
-  --pill-move: 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Focus inside the pill is neutral like the rest of its chrome; the accent color reads as a
      primary action here. Utilities read --contrast-ring, so it is recomputed from this ring. */
   --ring: color-mix(in srgb, var(--foreground) 45%, transparent);
@@ -33,6 +30,14 @@
     color-mix(in oklab, var(--ring) var(--appearance-contrast-base), var(--background)),
     var(--appearance-contrast-target) var(--appearance-contrast-border-boost)
   );
+}
+[data-activity="frame"] {
+  pointer-events: auto;
+  position: relative;
+  max-width: 100%;
+  overflow: clip;
+  border-radius: 16px;
+  --pill-move: 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   transform-origin: bottom center;
   transition:
     opacity 150ms ease,
@@ -88,7 +93,8 @@
   --arrow-half: 13px;
   padding-inline: 0;
 }
-[data-chat-composer-dictation-pill] [data-activity="summary"]:has([data-activity="dictation"]) {
+:is([data-chat-composer-dictation-pill], [data-voice-indicator])
+  [data-activity="summary"]:has([data-activity="dictation"]) {
   --arrow-half: 15px;
   padding-inline: 3px;
 }
@@ -372,7 +378,7 @@
     transform: scaleY(0.2);
   }
 }
-[data-chat-composer-dictation-pill] canvas {
+:is([data-chat-composer-dictation-pill], [data-voice-indicator], [data-voice-pill-float]) canvas {
   margin-inline: 2px;
   mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
 }
@@ -425,4 +431,77 @@
 }
 [data-activity="command"] code {
   font-size: 11px;
+}
+
+/* Dictation capsules (`VoiceInputPill`). A capsule in a field's action row sits on the field;
+   only one floating above an editor casts the pill's shadow and enters like the pill. */
+[data-slot="voice-input-pill"]:not([data-voice-pill-float] > *) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+[data-voice-pill-float] > [data-slot="voice-input-pill"] {
+  transform-origin: bottom center;
+  transition:
+    opacity 150ms ease,
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@starting-style {
+  [data-voice-pill-float] > [data-slot="voice-input-pill"] {
+    opacity: 0;
+    transform: translateY(3px) scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-voice-pill-float] > [data-slot="voice-input-pill"] {
+    transition: none;
+  }
+}
+[data-slot="voice-input-pill"] [data-slot="button"] {
+  font-size: inherit;
+  border-color: transparent;
+}
+/* The focus ring is a box shadow; keep it and drop only the outline variant's lift. */
+[data-slot="voice-input-pill"] [data-slot="button"]:not(:focus-visible) {
+  box-shadow: none;
+}
+[data-slot="voice-input-pill"] [data-slot="button"]::before {
+  box-shadow: none;
+}
+[data-slot="voice-input-pill"] [data-slot="button"]:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+/* The capsule's one recovery action, filled like the pill's end button. */
+[data-slot="voice-input-pill"] [data-voice-pill-action] {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+[data-slot="voice-input-pill"] [data-voice-pill-action]:hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+/* The window-wide indicator: the composer pill, pinned to the top of the window while the draft
+   it records into is off screen. Its end button stops or dismisses. */
+[data-voice-indicator] {
+  position: fixed;
+  inset-inline: 0;
+  top: 12px;
+  z-index: 100;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  padding-inline: 16px;
+  container-type: inline-size;
+}
+[data-voice-indicator] [data-activity="dictation"] {
+  height: 100%;
+  justify-content: center;
+  border-radius: 999px;
+}
+[data-voice-indicator] [data-activity="dictation"]:enabled {
+  cursor: pointer;
+}
+[data-voice-indicator] [data-activity="dictation"]:enabled:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+[data-voice-indicator] [data-voice-thread] {
+  font-weight: 400;
+  max-width: 40cqi;
 }

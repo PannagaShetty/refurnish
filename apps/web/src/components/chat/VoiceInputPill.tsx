@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
+import "./ComposerActivityPill.css";
 
 const WAVEFORM_BAR_COUNT = 24;
 const WAVEFORM_BAR_IDS = Array.from({ length: WAVEFORM_BAR_COUNT }, (_, index) => String(index));
@@ -45,7 +46,8 @@ export const VoiceWaveform = memo(function VoiceWaveform(props: { level: number 
 
 /**
  * The capsule every dictation state renders in. Its height matches the composer's send button
- * or the `xs` buttons in text-field action rows.
+ * or the `xs` buttons in text-field action rows. Its fill, edge, type and focus ring are the
+ * composer voice pill's, from `ComposerActivityPill.css`.
  */
 export function VoiceInputPill({
   children,
@@ -59,15 +61,13 @@ export function VoiceInputPill({
   return (
     <div
       data-slot="voice-input-pill"
+      data-tone={tone}
       className={cn(
-        "flex min-w-0 items-center gap-1.5 rounded-full p-0.5 ring-1 ring-inset",
+        "flex min-w-0 items-center gap-1.5 rounded-full p-0.5",
         size === "compact"
           ? // Phones give the capsule its own row so the field's buttons stay together below it.
             "h-7 max-sm:order-first max-sm:basis-full sm:h-6"
           : "h-9 max-w-fit grow-[1.5] basis-0 sm:h-8",
-        tone === "error"
-          ? "bg-destructive/6 text-destructive ring-destructive/24"
-          : "bg-muted/48 ring-border",
       )}
     >
       {children}

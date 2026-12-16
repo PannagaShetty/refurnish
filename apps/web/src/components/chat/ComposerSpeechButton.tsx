@@ -181,7 +181,7 @@ export function ComposerSpeechControls(
   if (heardNothing) {
     return (
       <VoiceInputPill size={props.size}>
-        <span role="status" className="px-3 text-sm text-muted-foreground">
+        <span role="status" className="px-3 text-muted-foreground">
           {gt`No speech heard`}
         </span>
       </VoiceInputPill>
@@ -252,7 +252,7 @@ function ComposerSpeechDownload(props: {
       </SharedTooltipTrigger>
       <div role="status" className="flex min-w-0 items-center gap-2 pe-2.5">
         <Spinner aria-hidden size="sm" tone="muted" className="shrink-0" />
-        <span className="min-w-0 truncate text-sm text-muted-foreground">{status}</span>
+        <span className="min-w-0 truncate text-muted-foreground">{status}</span>
       </div>
     </VoiceInputPill>
   );
@@ -262,8 +262,8 @@ function ComposerSpeechDownload(props: {
 export function ComposerDictationLevel(props: {
   ownerKey: string;
   live: boolean;
-  /** `row` fills an empty draft; `pill` is the short meter that floats above the editor. `compact` shares the controls row. */
-  size?: "row" | "pill" | "compact" | "activity";
+  /** `row` fills an empty draft; `compact` shares the controls row; `activity` is the voice pill's face. */
+  size?: "row" | "compact" | "activity";
 }) {
   const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
   const { target } = useVoiceInputSessionSnapshot(session);
@@ -278,11 +278,9 @@ export function ComposerDictationLevel(props: {
         "text-foreground",
         props.size === "activity"
           ? "h-[22px] w-[192px]"
-          : props.size === "pill"
-            ? "h-5 w-40 shrink-0"
-            : props.size === "compact"
-              ? "h-5 min-w-6 flex-1"
-              : "h-8 w-full",
+          : props.size === "compact"
+            ? "h-5 min-w-6 flex-1"
+            : "h-8 w-full",
         !props.live && "opacity-50",
       )}
     />
@@ -291,11 +289,11 @@ export function ComposerDictationLevel(props: {
 
 export function ComposerDictationLevelPill(props: { ownerKey: string; live: boolean }) {
   return (
-    // The capsule is translucent; this backs it so the conversation under it does not show through.
-    <div className="rounded-full bg-popover shadow-lg">
+    // The composer voice pill's face: the same level row on the same floating surface.
+    <div data-voice-pill-float="">
       <VoiceInputPill>
-        <span className="flex items-center px-3">
-          <ComposerDictationLevel size="pill" ownerKey={props.ownerKey} live={props.live} />
+        <span data-activity="dictation" className="flex items-center">
+          <ComposerDictationLevel size="activity" ownerKey={props.ownerKey} live={props.live} />
         </span>
       </VoiceInputPill>
     </div>
@@ -341,7 +339,7 @@ export function ComposerSpeechNotice(props: {
       <ComposerSpeechDownload progress={props.download} onCancel={props.onCancelDownload} />
     ) : heardNothing ? (
       <VoiceInputPill>
-        <span role="status" className="px-3 text-sm text-muted-foreground">
+        <span role="status" className="px-3 text-muted-foreground">
           {gt`No speech heard`}
         </span>
       </VoiceInputPill>
@@ -359,7 +357,7 @@ export function ComposerSpeechNotice(props: {
       <VoiceInputPill>
         <div role="status" className="flex min-w-0 items-center gap-2 ps-3">
           <Spinner aria-hidden size="sm" tone="muted" className="shrink-0" />
-          <span className="min-w-0 truncate text-sm text-muted-foreground">
+          <span className="min-w-0 truncate text-muted-foreground">
             {resolveSpeechPresentation(props.state, null, m).status}
           </span>
         </div>
@@ -375,9 +373,12 @@ export function ComposerSpeechNotice(props: {
         </Button>
       </VoiceInputPill>
     ) : null;
-  // The capsules are translucent; this backs them so text under the notice does not show through.
+  // The capsule's surface is opaque and casts the composer voice pill's shadow while it floats.
   return content ? (
-    <div className="absolute end-0 bottom-full z-20 mb-2 w-max max-w-[min(22rem,100%)] rounded-full bg-popover shadow-lg">
+    <div
+      data-voice-pill-float=""
+      className="absolute end-0 bottom-full z-20 mb-2 w-max max-w-[min(22rem,100%)]"
+    >
       {content}
     </div>
   ) : null;
