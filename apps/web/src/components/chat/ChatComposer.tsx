@@ -150,7 +150,8 @@ import { ComposerBanner } from "./ComposerBanner";
 import { ReadAloudBar } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
-import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
+import type { ComposerBannerStackItem } from "./ComposerBannerStack";
+import { ComposerStatusLine } from "./ComposerStatusLine";
 import {
   attachmentsToReleaseOnUploadCapabilityLoss,
   classifyComposerAttachmentFile,
@@ -4761,7 +4762,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     >
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
-          <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
           {showComposerTopDrawer && <span hidden data-chat-composer-top-drawer="true" />}
         </ComposerBanner.Column>
@@ -5223,6 +5223,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
       </div>
+      <ComposerStatusLine items={shelfItems} />
     </form>
   );
   // Outside the form: React events bubble through portals into the composer's form handlers.

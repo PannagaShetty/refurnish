@@ -24,6 +24,14 @@ export interface ComposerBannerStackItem {
   readonly actions?: ReactNode;
   readonly dismissLabel?: string;
   readonly onDismiss?: () => void;
+  /** Something happening right now, such as a held send; the status line leads with it. */
+  readonly live?: boolean;
+  /** A control in place of the icon in the status line, such as read aloud's pause button. */
+  readonly leading?: ReactNode;
+  /** Names the notice as a group of controls, such as the read aloud controls. */
+  readonly toolbarLabel?: string;
+  /** Spoken politely when the notice appears, for a notice that was a toast. */
+  readonly announcement?: string;
 }
 
 const GROUPS = ["environment", "attention"] as const;

@@ -1,0 +1,168 @@
+/* The composer's status line: one muted line under the footer controls, inside the composer shell.
+   The most urgent notice leads; its count opens the rest upward. Same chrome as the activity
+   pill: no accent, neutral fills, a 1px neutral inset ring for keyboard focus. */
+[data-composer-status] {
+  position: relative;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+[data-composer-status-line] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px 2px 14px;
+  white-space: nowrap;
+}
+[data-composer-status][data-expanded] [data-composer-status-line] {
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+[data-composer-status-text] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-composer-status-separator] {
+  color: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
+}
+[data-composer-status-icon] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--contrast-icon-muted);
+}
+[data-composer-status-icon] svg {
+  width: 14px;
+  height: 14px;
+}
+[data-composer-status-icon][data-variant="warning"] {
+  color: var(--warning);
+}
+[data-composer-status-icon][data-variant="error"] {
+  color: var(--destructive);
+}
+[data-composer-status-actions] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+/* Notice actions are muted ghost pills at text size; the dismiss is a small square icon. */
+[data-composer-status] [data-slot="button"] {
+  height: 22px;
+  min-height: 22px;
+  padding-inline: 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+[data-composer-status] [data-slot="button"]:has(> svg:only-child) {
+  width: 22px;
+  padding: 0;
+  border-radius: 7px;
+}
+[data-composer-status] [data-slot="button"] svg {
+  width: 13px;
+  height: 13px;
+}
+[data-composer-status] :is([data-slot="button"], [data-composer-status-toggle]):enabled:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+[data-composer-status] :is(button, [role="button"], a):focus-visible {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+[data-composer-status-toggle] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  min-width: 22px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+[data-composer-status-toggle]:has(> svg:only-child) {
+  justify-content: center;
+  padding: 0;
+}
+[data-composer-status-toggle] svg {
+  width: 12px;
+  height: 12px;
+}
+/* The opened list: one row per notice, in their fixed order, with every action they offer. */
+[data-composer-status-list] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(24rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 6px 2px;
+}
+[data-composer-status-head] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 6px 4px 8px;
+}
+[data-composer-status-copy] {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-composer-status-title] {
+  font-weight: 500;
+  color: var(--foreground);
+}
+[data-composer-status-body] {
+  padding: 0 8px 6px 30px;
+}
+/* Links in a notice body (Manage usage) read as quiet text, not the accent link. */
+[data-composer-status-body] [data-slot="button"] {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+[data-composer-status-body] [data-slot="button"]:enabled:hover {
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-composer-status-list] {
+    animation: composer-status-reveal 160ms ease-out;
+  }
+  [data-composer-status] [data-slot="button"],
+  [data-composer-status-toggle] {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+}
+@keyframes composer-status-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
