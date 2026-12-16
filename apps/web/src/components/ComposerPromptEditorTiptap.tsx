@@ -157,6 +157,7 @@ import {
   type TimelineScrollKey,
 } from "./chat/pageScrollController";
 import { ContextChip } from "./ContextChip";
+import { middleTruncateAttachmentName } from "./composerInlineChip";
 import {
   ComposerContextActionsContext,
   ComposerContextReferenceChip,
@@ -411,7 +412,7 @@ function ComposerMentionNodeView({ node }: NodeViewProps) {
         path={path}
         environmentId={actions.environmentId}
         cwd={actions.cwd}
-        label={fileDisplayName(path)}
+        label={middleTruncateAttachmentName(fileDisplayName(path))}
         theme={resolvedThemeFromDocument()}
       />
     </ContextChip>
@@ -1045,9 +1046,34 @@ const ComposerChipSelectionExtension = Extension.create({
           },
         },
       }),
+      new Plugin<DecorationSet>({
+        key: ChipCaretPluginKey,
+        state: {
+          init: (_, state) => chipCaretDecorations(state),
+          apply: (tr, old, _, state) =>
+            tr.docChanged || tr.selectionSet ? chipCaretDecorations(state) : old,
+        },
+        props: {
+          decorations: (state) => ChipCaretPluginKey.getState(state),
+        },
+      }),
     ];
   },
 });
+
+const ChipCaretPluginKey = new PluginKey<DecorationSet>("composer-chip-caret");
+
+/** Marks the chip right before a collapsed caret: Backspace there removes the whole chip. */
+function chipCaretDecorations({ doc, selection }: EditorState): DecorationSet {
+  if (!selection.empty) return DecorationSet.empty;
+  const chip = selection.$from.nodeBefore;
+  if (!chip?.type.name.startsWith("composer-")) return DecorationSet.empty;
+  return DecorationSet.create(doc, [
+    Decoration.node(selection.from - chip.nodeSize, selection.from, {
+      class: "composer-chip-caret",
+    }),
+  ]);
+}
 
 function chipSelectionDecorations({ doc, selection }: EditorState): DecorationSet {
   if (selection.empty) return DecorationSet.empty;

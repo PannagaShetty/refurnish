@@ -24,6 +24,7 @@ import type {
   ComposerDraftContextRecords,
 } from "../composerContextPresentation";
 import { ContextChip, ContextChipLabel } from "../ContextChip";
+import { middleTruncateAttachmentName } from "../composerInlineChip";
 import { ContextChipShell } from "../contextChipParts";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { SkillChipIcon } from "./SkillInlineText";
@@ -98,7 +99,7 @@ function renderSegments(
             key={key}
             kind="mention"
             icon={<PierreEntryIcon pathValue={segment.path} kind="file" theme={props.theme} />}
-            label={fileDisplayName(segment.path)}
+            label={middleTruncateAttachmentName(fileDisplayName(segment.path))}
           />
         );
       case "context-reference": {
