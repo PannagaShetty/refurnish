@@ -1,0 +1,373 @@
+/* Usage as one question at a time (UsagePage.tsx). Quiet like the composer activity pill and the
+   settings column: no accent color, neutral 1px inset focus rings, foreground fills at 5% and 8%
+   on hover or focus, warning and error only for limits at 20% and 10% or below. */
+
+[data-usage-pane] {
+  --ring: color-mix(in srgb, var(--foreground) 45%, transparent);
+  --usage-icon: color-mix(in srgb, var(--muted-foreground) 85%, var(--background));
+  --usage-track: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --usage-ink: color-mix(in srgb, var(--foreground) 55%, transparent);
+  --usage-line: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+/* Header: three plain words, the current one in full text color. */
+[data-usage-views] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+[data-usage-views] > a {
+  margin-inline: -4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  outline: none;
+  transition: color 120ms ease-out;
+}
+[data-usage-views] > a:hover {
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+[data-usage-views] > a[aria-current="page"] {
+  color: var(--foreground);
+}
+[data-usage-views] > a:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+/* The one period menu, on Cost and Tokens. */
+[data-usage-period] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding-inline: 6px 4px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  outline: none;
+}
+[data-usage-period] > svg {
+  width: 12px;
+  height: 12px;
+  color: var(--usage-icon);
+}
+[data-usage-period]:hover,
+[data-usage-period][data-popup-open] {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  color: var(--foreground);
+}
+[data-usage-period]:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+[data-usage-column] {
+  max-width: calc(560px + var(--workspace-gutter-start) + var(--workspace-gutter-end));
+  padding: 2px var(--workspace-gutter-end) 32px var(--workspace-gutter-start);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The answer: a sentence, then one muted line. */
+[data-usage-answer] {
+  margin-bottom: 10px;
+}
+[data-usage-answer-line] {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: color-mix(in srgb, var(--foreground) 95%, transparent);
+  text-wrap: pretty;
+}
+[data-usage-answer-detail] {
+  margin: 0;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+[data-usage-answer][aria-busy="true"] [data-usage-answer-line] {
+  color: var(--muted-foreground);
+}
+
+/* Rows */
+[data-usage-rows] {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -6px 8px;
+  padding: 0;
+  list-style: none;
+}
+[data-usage-rows][data-busy] {
+  opacity: 0.5;
+  transition: opacity 150ms ease-out 150ms;
+}
+[data-usage-line],
+[data-usage-line-static],
+[data-usage-model-row] {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border-radius: 8px;
+  text-align: start;
+  white-space: nowrap;
+  color: var(--foreground);
+  outline: none;
+}
+[data-usage-line] {
+  cursor: pointer;
+}
+[data-usage-line]:hover,
+[data-usage-limit-row][data-open] [data-usage-line] {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+[data-usage-line]:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+[data-usage-line] > svg,
+[data-usage-line] > span > svg,
+[data-usage-line-static] > svg,
+[data-usage-line-static] > span > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+[data-usage-icon] {
+  color: var(--usage-icon);
+}
+[data-usage-name] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-usage-name] > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+[data-usage-tag] {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--muted-foreground);
+}
+[data-usage-bar] {
+  position: relative;
+  width: 56px;
+  height: 3px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--usage-track);
+}
+[data-usage-bar] > i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--usage-ink);
+}
+[data-usage-bar][data-tone="warning"] > i {
+  background: var(--warning);
+}
+[data-usage-bar][data-tone="error"] > i {
+  background: var(--error);
+}
+[data-usage-value] {
+  width: 44px;
+  flex: none;
+  text-align: end;
+}
+[data-usage-value][data-tone="warning"] {
+  color: var(--warning-foreground);
+}
+[data-usage-value][data-tone="error"] {
+  color: var(--error-foreground);
+}
+[data-usage-reset] {
+  width: 52px;
+  flex: none;
+  text-align: end;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* A row's head keeps room for its action pill beside the toggle. */
+[data-usage-limit-head] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-usage-limit-head] > [data-usage-line] {
+  flex: 1;
+}
+[data-usage-limit-detail] {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0 6px;
+}
+[data-usage-line-static][data-sub] {
+  padding-inline-start: 30px;
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+}
+[data-usage-credits] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px 0 30px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+[data-usage-credits] > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+[data-usage-credit-status] {
+  margin: 4px 0 0;
+  padding-inline-start: 30px;
+  font-size: 12px;
+  color: var(--foreground);
+}
+
+/* Small pill actions: "Use credit", "Manage usage". */
+[data-usage-pill] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: 12px;
+  color: var(--foreground);
+  white-space: nowrap;
+  outline: none;
+}
+[data-usage-pill] > svg {
+  width: 12px;
+  height: 12px;
+  color: var(--usage-icon);
+}
+[data-usage-pill]:hover,
+[data-usage-pill]:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+[data-usage-pill]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+[data-usage-pill]:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+[data-usage-pill-count] {
+  color: var(--muted-foreground);
+}
+[data-usage-external] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-usage-external] > [data-usage-line-static] {
+  flex: 1;
+  min-height: 40px;
+}
+[data-usage-external] [data-usage-name] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+[data-usage-external] [data-usage-name] > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Cost and token rows: name, amount, share. */
+[data-usage-amount] {
+  width: 72px;
+  flex: none;
+  text-align: end;
+}
+[data-usage-share] {
+  width: 44px;
+  flex: none;
+  text-align: end;
+  color: var(--muted-foreground);
+}
+[data-usage-unpriced],
+[data-usage-inline] {
+  flex: none;
+  margin-inline: -4px;
+  padding: 0 4px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+  text-underline-offset: 2px;
+  outline: none;
+}
+[data-usage-unpriced]:hover,
+[data-usage-inline]:hover {
+  color: var(--foreground);
+}
+[data-usage-unpriced]:focus-visible,
+[data-usage-inline]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+/* Muted notes and the footnote under the rows. */
+[data-usage-notes] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+[data-usage-notes] > p {
+  margin: 0;
+  text-wrap: pretty;
+}
+[data-usage-note-action] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-usage-footnote] {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* Very narrow panes drop the bar before they squeeze the name. */
+@media (max-width: 360px) {
+  [data-usage-bar] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-usage-views] > a,
+  [data-usage-rows][data-busy] {
+    transition: none;
+  }
+}
