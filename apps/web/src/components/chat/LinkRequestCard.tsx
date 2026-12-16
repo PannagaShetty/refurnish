@@ -148,7 +148,7 @@ function PendingLinkRequest(props: {
       data-v2-item-type={item.type}
       className={
         inPill
-          ? "flex min-w-0 flex-col gap-2 px-2 pt-0.5 pb-1 text-xs"
+          ? "flex min-w-0 flex-col gap-2 px-3 pt-1.5 pb-1 text-xs"
           : "flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
       }
     >

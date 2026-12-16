@@ -82,7 +82,7 @@ export function composerThreadRequestLabel(
 ): string {
   switch (request.kind) {
     case "secret":
-      return request.item.label;
+      return resolve(msg("Secret waiting"));
     case "feedback":
       return resolve(msg("Feedback report waiting"));
     case "handoff":

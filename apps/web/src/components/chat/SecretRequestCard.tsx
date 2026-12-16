@@ -199,8 +199,10 @@ export function PendingSecretRequestForm(props: {
   };
 
   const reason = secretRequestReasonParts(item);
-  // In the pill the summary under the card shows the title, as it does an approval's.
-  const labelClass = inPill ? "sr-only" : "flex-1 truncate text-sm font-medium text-foreground";
+  // In the pill the title reads like a question's prompt, wrapped rather than cut.
+  const labelClass = inPill
+    ? "min-w-0 flex-1 ps-2 text-sm/5 font-medium wrap-anywhere text-foreground/95"
+    : "flex-1 truncate text-sm font-medium text-foreground";
   const privacyNote = secretRequestPrivacyNote(item, messages);
   const prefix = !multiple && VARIABLE_NAME.test(item.label) ? item.label : null;
   // The pill styles its actions like a question's, the main one last.
@@ -256,7 +258,7 @@ export function PendingSecretRequestForm(props: {
       <div
         className={
           inPill
-            ? "flex min-w-0 items-start justify-end gap-2 pb-0.5"
+            ? "flex min-w-0 items-start gap-2 py-1.5"
             : "flex min-h-9 min-w-0 items-center gap-2 px-2.5 py-1.5"
         }
       >
