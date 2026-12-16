@@ -163,7 +163,7 @@
 [data-sidebar-footer-short] {
   display: none;
 }
-@container (max-width: 15rem) {
+@container (max-width: 14.7rem) {
   [data-sidebar-footer-long] {
     display: none;
   }
