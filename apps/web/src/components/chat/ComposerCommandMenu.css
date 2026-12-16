@@ -188,3 +188,11 @@
     }
   }
 }
+
+/* Row icons carry kind, not color: file type, provider and project marks go grey like inline
+   tokens. Pull request icons keep their state color. */
+[data-composer-picker]
+  [data-slot="command-item"]
+  > :is(img, svg, span):first-child:not([role="img"]) {
+  filter: grayscale(1);
+}
