@@ -26,7 +26,6 @@
     :has(
       [data-chat-composer-actions] > div:not([data-chat-composer-controls], .absolute.bottom-full),
       [data-chat-composer-top-drawer],
-      [data-chat-composer-validation],
       [data-chat-composer-mobile-pending-actions]
     )
   ),
@@ -35,7 +34,7 @@
       [data-chat-composer-actions]
       > div
       button[type="submit"]
-  ):not(:has([data-chat-composer-validation], [data-chat-composer-mobile-pending-actions])) {
+  ):not(:has([data-chat-composer-mobile-pending-actions])) {
   --tray-space: 35px;
   /* One opaque backing across the workspace and model controls. */
   &::after {

@@ -274,7 +274,7 @@ import {
   isComposerSubmissionBlocked,
   submitComposerDraft,
 } from "./composerSubmission";
-import { ComposerPromptLengthValidation } from "./ComposerPromptLengthValidation";
+import { promptLengthStatusItem } from "./ComposerPromptLengthValidation";
 import { pendingDraftWork } from "./pendingDraftWork";
 import { importComposerThreadAttachment } from "./composerThreadImport";
 import { observeResize } from "~/lib/observeResize";
@@ -4695,6 +4695,33 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
+  // Everything the app says about this composer, for its one status line.
+  const promptLengthItem = promptLengthStatusItem(
+    providerInputSubmissionError?.message ?? composerSubmissionError,
+  );
+  const composerStatusItems: ComposerBannerStackItem[] = [
+    ...shelfItems,
+    ...(promptLengthItem ? [promptLengthItem] : []),
+    ...(readAloudStatusItem ? [readAloudStatusItem] : []),
+    ...(stashQueue.length > 0
+      ? [
+          {
+            id: "stash",
+            variant: "default" as const,
+            icon: <BookmarkIcon />,
+            title: gt({ context: "noun, saved prompts set aside for later" })`Stash`,
+            actions: (
+              <ComposerStashButton
+                count={stashQueue.length}
+                menuOpen={isStashMenuOpen}
+                pulseKey={stashPulseKey}
+                onToggleMenu={toggleStashMenuStable}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -5100,10 +5127,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
             </div>
 
-            <ComposerPromptLengthValidation
-              message={providerInputSubmissionError?.message ?? composerSubmissionError}
-            />
-
             {isComposerCollapsedMobile &&
             speechInput.state.phase === "idle" &&
             // A model download reports in this footer, and its failure opens the setup dialog from it.
@@ -5212,30 +5235,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
       </div>
-      <ComposerStatusLine
-        items={[
-          ...shelfItems,
-          ...(readAloudStatusItem ? [readAloudStatusItem] : []),
-          ...(stashQueue.length > 0
-            ? [
-                {
-                  id: "stash",
-                  variant: "default" as const,
-                  icon: <BookmarkIcon />,
-                  title: gt({ context: "noun, saved prompts set aside for later" })`Stash`,
-                  actions: (
-                    <ComposerStashButton
-                      count={stashQueue.length}
-                      menuOpen={isStashMenuOpen}
-                      pulseKey={stashPulseKey}
-                      onToggleMenu={toggleStashMenuStable}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <ComposerStatusLine items={composerStatusItems} />
     </form>
   );
   // Outside the form: React events bubble through portals into the composer's form handlers.
