@@ -58,7 +58,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
-import { SidebarChromeFooter } from "./sidebar/SidebarChrome";
+import { SidebarMoreMenu } from "./sidebar/SidebarChrome";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
@@ -96,7 +96,9 @@ vi.mock("../commandPaletteBus", () => ({
 }));
 vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
-  SidebarChromeFooter: vi.fn(() => null),
+  SidebarMoreMenu: vi.fn(() => null),
+  SidebarUtilityBackRow: () => null,
+  SidebarFloatingNotices: () => null,
 }));
 
 function project(id: string): Project {
@@ -1429,8 +1431,8 @@ describe("sidebar thread group collapse", () => {
       )!;
     // The old persisted expansion must not put history back in the inbox.
     expect(heading("snoozed")).toBeNull();
-    const footer = vi.mocked(SidebarChromeFooter).mock.calls.at(-1)![0];
-    await act(() => footer.onRevealShelf("snoozed"));
+    const moreMenu = vi.mocked(SidebarMoreMenu).mock.calls.at(-1)![0];
+    await act(() => moreMenu.onRevealShelf("snoozed"));
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "false");
     await act(() => heading("snoozed").click());
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
