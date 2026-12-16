@@ -1036,7 +1036,16 @@ function CheckoutGitActionsControl({
   workspaceMutationId = null,
 }: GitActionsControlProps) {
   const gt = useGT();
-  const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
+  const formattingLocale = useFormattingLocale();
+  const formatDiffCount = new Intl.NumberFormat(formattingLocale).format;
+  // The row's totals share one line with the label. Past six digits a full count runs out of
+  // the card, so it shortens to 2.3M; the exact numbers stay in the row's accessible label.
+  const formatCompactDiffCount = new Intl.NumberFormat(formattingLocale, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format;
+  const formatDiffTotal = (count: number) =>
+    count >= 100_000 ? formatCompactDiffCount(count) : formatDiffCount(count);
   const messages = useMessages();
   const progressLabelId = useId();
   const gitCwd = target?.cwd ?? null;
@@ -1837,7 +1846,7 @@ function CheckoutGitActionsControl({
                       : "text-muted-foreground"
                   }
                 >
-                  +{formatDiffCount(changesTotals.insertions)}
+                  +{formatDiffTotal(changesTotals.insertions)}
                 </span>
                 <span
                   aria-hidden="true"
@@ -1847,7 +1856,7 @@ function CheckoutGitActionsControl({
                       : "text-muted-foreground"
                   }
                 >
-                  -{formatDiffCount(changesTotals.deletions)}
+                  -{formatDiffTotal(changesTotals.deletions)}
                 </span>
               </span>
             </span>
