@@ -1619,6 +1619,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
   const showPin =
     props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
+  // The Pinned heading already says so, and there the glyph is only the unpin button, shown on hover
+  // or focus. A pinned group still marks which of its members are pinned.
+  const inPinnedSection = props.section === "pinned" && variant !== "outline";
   const pinIndicator = showPin ? (
     props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
       <SharedTooltipTrigger
@@ -1627,7 +1630,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             type="button"
             aria-label={gt`Unpin thread`}
             onClick={handleUnpinClick}
-            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/65 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className={cn(
+              "group/unpin inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/65 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              inPinnedSection &&
+                "opacity-0 group-any-hover/sidebar-row:opacity-100 focus-visible:opacity-100 any-pointer-coarse:opacity-100",
+            )}
           />
         }
         label={
@@ -1645,7 +1652,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           className="hidden size-3 shrink-0 group-hover/unpin:block group-focus-visible/unpin:block"
         />
       </SharedTooltipTrigger>
-    ) : (
+    ) : inPinnedSection ? null : (
       <PinIcon
         aria-label={gt`Pinned`}
         role="img"

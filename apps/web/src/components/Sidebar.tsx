@@ -552,6 +552,15 @@ function useSidebarThreads(input: {
   });
 
   const { pinnedThreads, workingThreads, snoozedThreads, settledThreads } = partition;
+  const [pinnedExpanded, setPinnedExpanded] = useLocalStorage(
+    "classic:sidebar:pinned-expanded",
+    true,
+    Schema.Boolean,
+  );
+  // A closed Pinned section keeps the open thread's row, as Needs you and Working do.
+  const visiblePinned = pinnedExpanded
+    ? pinnedThreads
+    : routeThreadOnly(pinnedThreads, routeRowThreadKey);
   const [needsExpanded, setNeedsExpanded] = useLocalStorage(
     "classic:sidebar:needs-expanded",
     true,
@@ -638,7 +647,7 @@ function useSidebarThreads(input: {
           };
         });
   const orderedThreads = [
-    ...pinnedThreads,
+    ...visiblePinned,
     ...visibleNeeds,
     ...visibleWorkingThreads,
     ...(projectFolders === null
@@ -660,6 +669,9 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    visiblePinned,
+    pinnedExpanded,
+    togglePinned: () => setPinnedExpanded((value) => !value),
     activeThreads,
     needsThreads,
     visibleNeeds,
@@ -1407,6 +1419,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const {
     pinnedThreads,
+    visiblePinned,
+    pinnedExpanded,
+    togglePinned,
     draggableThreadKeys,
     activeThreads,
     needsThreads,
@@ -1469,7 +1484,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
     useSidebarOutlines({
       sections: [
-        ["pinned", pinnedThreads],
+        ["pinned", pinnedExpanded ? pinnedThreads : []],
         ["active", projectFolders === null ? activeThreads : []],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
@@ -2270,14 +2285,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
         : null;
     // A lifted group stays in its own section.
+    const activeBoundary = draggedGroup && activeSection === "active";
     const header = list?.querySelector<HTMLElement>(
-      draggedGroup && activeSection === "active"
+      activeBoundary
         ? '[data-testid="sidebar-pinned-divider"]'
         : '[data-testid="sidebar-pinned-header"]',
     );
     if (list && header) {
       const listRect = list.getBoundingClientRect();
-      dragLabelOffsetRef.current = header.getBoundingClientRect().top - listRect.top;
+      const headerRect = header.getBoundingClientRect();
+      // A lifted row stops under the Pinned heading. With nothing pinned, the boundary has no height.
+      dragLabelOffsetRef.current =
+        (activeBoundary ? headerRect.top : headerRect.bottom) - listRect.top;
     } else {
       dragLabelOffsetRef.current = 0;
     }
@@ -2432,8 +2451,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    const pinnedRows = rowsOf(pinnedThreads, "pinned");
-    items.push(...pinnedRows);
+    items.push(...rowsOf(visiblePinned, "pinned"));
     if (needsThreads.length > 0) {
       items.push({ kind: "marker", marker: "needs-header" });
       items.push(...rowsOf(visibleNeeds, "active"));
@@ -2503,6 +2521,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
+    pinnedExpanded,
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -2552,7 +2571,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
     const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
-    if (target === null) return null;
+    // A closed Pinned section lists only the open thread, so it has no order to drop into.
+    if (target === null || (target.section === "pinned" && !pinnedExpanded)) return null;
     const outline = groupOutlines.get(activeKey);
     if (outline) {
       const pinned = target.section === "pinned";
@@ -3922,7 +3942,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             outline?.id ??
                             folderRow ??
                             (needsKeys.has(threadKey) ? "shelf:needs" : undefined) ??
-                            (section === "working" || section === "snoozed" || section === "settled"
+                            (section === "pinned" ||
+                            section === "working" ||
+                            section === "snoozed" ||
+                            section === "settled"
                               ? `shelf:${section}`
                               : undefined)
                           }
@@ -4178,7 +4201,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       switch (item.marker) {
                         case "pinned-header":
                           items.push(
-                            <SidebarDragBoundary key="pinned-header" marker="pinned-header" />,
+                            pinnedThreads.length > 0 ? (
+                              <SidebarSectionHeader
+                                key="pinned-header"
+                                marker="pinned-header"
+                                label={gt({ context: "sidebar section" })`Pinned`}
+                                count={pinnedThreads.length}
+                                toggle={{ expanded: pinnedExpanded, onToggle: togglePinned }}
+                              />
+                            ) : (
+                              <SidebarDragBoundary key="pinned-header" marker="pinned-header" />
+                            ),
                           );
                           break;
                         case "pinned-divider":

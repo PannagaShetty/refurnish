@@ -103,7 +103,7 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "needs-header" | "working-header" | "snoozed-header" | "settled-header";
+  marker: "pinned-header" | "needs-header" | "working-header" | "snoozed-header" | "settled-header";
   label: string;
   /** Shown beside the label so every section keeps its divider. */
   count: number;
@@ -117,7 +117,13 @@ export function SidebarSectionHeader(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("relative mx-0.5 h-8", props.className)}
+      className={cn(
+        "relative mx-0.5 h-8",
+        // The Pinned heading is also the list's top drag boundary, which the drag preview measures
+        // one pixel short. A pixel taller with the boundary's negative margin, it sits as the others do.
+        props.marker === "pinned-header" && "-mb-px h-[calc(2rem+1px)]",
+        props.className,
+      )}
     >
       <CollapsibleSectionHeader
         data-sidebar-row={`shelf:${shelf}`}
