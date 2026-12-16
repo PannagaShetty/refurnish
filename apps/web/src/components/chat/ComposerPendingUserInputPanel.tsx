@@ -495,7 +495,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                         dir="auto"
                         disabled={responseDisabled}
                         readOnly={speech?.freezesEditor}
-                        className="block max-h-24 min-h-8 w-full resize-none rounded-xl bg-foreground/5 px-2.5 py-1.5 text-sm/5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-inset focus-visible:ring-1 focus-visible:ring-ring"
+                        // Surface and focus: the pill's field rule in ComposerActivityPill.css.
+                        className="block max-h-24 min-h-8 w-full resize-none px-2.5 py-1.5 text-sm/5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground"
                         placeholder={
                           activeQuestion.options.length
                             ? gt`Or type an answer…`
@@ -563,7 +564,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                     disabled={!canSubmitAnswer}
                     onClick={onAdvance}
                     aria-label={progress.isLastQuestion ? gt`Submit answer` : gt`Next question`}
-                    className="ms-auto flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-foreground px-2 font-medium text-background disabled:opacity-40"
+                    data-activity="submit"
+                    className="ms-auto"
                   >
                     {progress.isLastQuestion ? <ArrowUpIcon className="size-4" /> : gt`Next`}
                   </button>

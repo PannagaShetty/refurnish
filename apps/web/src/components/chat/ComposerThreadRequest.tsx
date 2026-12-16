@@ -135,7 +135,7 @@ export function ComposerThreadRequestIcon({
 }
 
 /**
- * The request's own pending card, without its outer card chrome so it sits inside the pill's
+ * The request's own pending card in its pill form, which sits inside the pill's
  * `[data-activity="question"]` slot like the approval card. Pass the thread's environment.
  */
 export function ComposerThreadRequestView({
@@ -145,20 +145,35 @@ export function ComposerThreadRequestView({
   readonly request: ComposerThreadRequest;
   readonly environmentId: EnvironmentId;
 }) {
-  if (request.kind === "secret")
-    return <PendingSecretRequestForm inPill environmentId={environmentId} item={request.item} />;
-  return (
-    <div
-      data-composer-thread-request={request.kind}
-      className="min-w-0 [&>[data-v2-item-type]]:rounded-none [&>[data-v2-item-type]]:border-0 [&>[data-v2-item-type]]:bg-transparent [&>[data-v2-item-type]]:p-0"
-    >
-      {request.kind === "feedback" ? (
-        <FeedbackRequestCard environmentId={environmentId} item={request.item} visibility="local" />
-      ) : request.kind === "handoff" ? (
-        <HandoffRequestCard environmentId={environmentId} item={request.item} visibility="local" />
-      ) : (
-        <LinkRequestCard environmentId={environmentId} item={request.item} visibility="local" />
-      )}
-    </div>
-  );
+  switch (request.kind) {
+    case "secret":
+      return <PendingSecretRequestForm inPill environmentId={environmentId} item={request.item} />;
+    case "feedback":
+      return (
+        <FeedbackRequestCard
+          inPill
+          environmentId={environmentId}
+          item={request.item}
+          visibility="local"
+        />
+      );
+    case "handoff":
+      return (
+        <HandoffRequestCard
+          inPill
+          environmentId={environmentId}
+          item={request.item}
+          visibility="local"
+        />
+      );
+    case "link":
+      return (
+        <LinkRequestCard
+          inPill
+          environmentId={environmentId}
+          item={request.item}
+          visibility="local"
+        />
+      );
+  }
 }
