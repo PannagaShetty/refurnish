@@ -453,6 +453,11 @@ export function readThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
 }
 
+/** The children under a thread that wait on the user, read once; see useChildThreadInputs. */
+export function readChildThreadInputs(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
+  return appAtomRegistry.get(environmentThreadShells.childThreadInputsAtom(ref));
+}
+
 export function readDelegatedUnderParent(): ReadonlySet<string> {
   return appAtomRegistry.get(environmentThreadShells.delegatedUnderParentAtom);
 }

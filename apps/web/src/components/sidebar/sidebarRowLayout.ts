@@ -10,22 +10,28 @@ import { SIDEBAR_ROW_LINES } from "@t3tools/shared/sidebarRowLayout";
 
 export * from "@t3tools/client-runtime/thread-row-layout";
 
-/** Only the default layout gets inbox rows. Saved layouts retain their original cards. */
+/**
+ * Only the default layout gets inbox rows: a title and a status or age, with a second line only
+ * for an ask, an error or an unread reply. Everything else waits in the layout setting, and saved
+ * layouts retain their original cards.
+ */
 export const DESKTOP_DEFAULT_STORED_LAYOUT: NonNullable<
   Parameters<typeof resolveSharedSidebarRowLayout>[1]
 > = {
   top: ["title", "time"],
   middle: [],
-  bottom: [
+  bottom: [],
+  hidden: [
+    "projectIcon",
     "projectName",
     "environment:wide",
-    "spacer",
+    "branch:wide",
+    "agents",
     "terminals",
     "subagents",
     "pullRequest",
     "issues",
   ],
-  hidden: ["projectIcon", "branch:wide", "agents"],
 };
 
 // Older saved layouts can omit items. Keep their original fallback positions so a missing

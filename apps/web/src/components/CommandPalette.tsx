@@ -62,7 +62,9 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  AlarmClockIcon,
   AppWindowIcon,
+  ArchiveIcon,
   ArrowLeftIcon,
   BotIcon,
   BugIcon,
@@ -94,12 +96,17 @@ import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload"
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
+  readSidebarHistoryShelves,
+  subscribeSidebarHistoryShelves,
+} from "./sidebar/sidebarHistoryShelves";
+import {
   useDeferredValue,
   useEffect,
   useId,
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -1567,6 +1574,10 @@ function OpenCommandPaletteDialog(props: {
     if (defaultOption) startNewProject(defaultOption.environmentId, null);
   };
 
+  const historyShelves = useSyncExternalStore(
+    subscribeSidebarHistoryShelves,
+    readSidebarHistoryShelves,
+  );
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
@@ -2094,6 +2105,29 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  // The sidebar's Snoozed and Settled sections, while they have threads.
+  const revealHistoryShelf = historyShelves.reveal;
+  if (revealHistoryShelf && historyShelves.snoozed > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:sidebar-snoozed",
+      searchTerms: ["snoozed", "snooze", "later", "sidebar", "threads"],
+      title: gt`Show snoozed threads`,
+      icon: <AlarmClockIcon className={ITEM_ICON_CLASS} />,
+      run: async () => revealHistoryShelf("snoozed"),
+    });
+  }
+  if (revealHistoryShelf && historyShelves.settled > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:sidebar-settled",
+      searchTerms: ["settled", "done", "history", "archive", "sidebar", "threads"],
+      title: gt`Show settled threads`,
+      icon: <ArchiveIcon className={ITEM_ICON_CLASS} />,
+      run: async () => revealHistoryShelf("settled"),
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title =

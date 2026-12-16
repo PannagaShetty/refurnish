@@ -146,7 +146,6 @@ import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../provi
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
-import { Spinner } from "../ui/spinner";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -165,6 +164,8 @@ import {
   type SidebarRowToken,
 } from "./sidebarRowLayout";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
+import { firstTextLine, useThreadAsk } from "./useThreadAsk";
+import { isListedUnread, useUnreadExpiredBefore } from "./unreadExpiry";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -842,24 +843,6 @@ const INBOX_ATTENTION_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
   "limited",
 ]);
 
-// A detail line shows one line of text, so a long reply or error is cut before it reaches the DOM.
-const INBOX_REASON_MAX_LENGTH = 160;
-
-/** The first line of a reply or error that reads as text, without the markdown that starts it. */
-function inboxReasonLine(text: string | null | undefined): string | null {
-  if (!text) return null;
-  for (const raw of text.split("\n")) {
-    if (raw.trimStart().startsWith("```")) continue;
-    const line = raw
-      .replace(/^[\s#>*+|`-]+/, "")
-      .replaceAll("**", "")
-      .replaceAll("`", "")
-      .trim();
-    if (line.length > 0) return line.slice(0, INBOX_REASON_MAX_LENGTH);
-  }
-  return null;
-}
-
 /**
  * Why a thread sits where it does, from what the thread itself reports: the request it waits on,
  * its error, the work it waits for, or the first line of a reply nobody has read. Null for a read
@@ -912,7 +895,7 @@ function resolveInboxReason(
       )}`;
     }
     case "failed":
-      return inboxReasonLine(thread.runtime?.lastError) ?? gt`Failed`;
+      return firstTextLine(thread.runtime?.lastError) ?? gt`Failed`;
     case "limited":
       return gt`Usage limit reached`;
     case "waiting":
@@ -931,41 +914,27 @@ function resolveInboxReason(
       if (thread.hasActionableProposedPlan) return gt`Plan ready`;
       if (!input.isUnread) return statusLabel;
       const reply = thread.source.latestVisibleMessage;
-      return (reply?.role === "assistant" ? inboxReasonLine(reply.text) : null) ?? statusLabel;
+      return (reply?.role === "assistant" ? firstTextLine(reply.text) : null) ?? statusLabel;
     }
   }
 }
 
-/** An inbox row's status mark: a dot for attention or unread, a spinner while it works. */
-function InboxStatusMark(props: { status: ThreadListStatus; unread: boolean; woke: boolean }) {
-  const { status } = props;
-  if (status === "preparing" || status === "working") {
-    // The row names its status, so the spinner drops its own Loading label.
-    return (
-      <Spinner
-        aria-hidden
-        aria-label={undefined}
-        role={undefined}
-        tone="muted"
-        className="size-2.75"
-      />
-    );
-  }
-  if (status === "connecting" || status === "reconnecting" || status === "offline") {
-    return <UnplugIcon aria-hidden className="size-2.75 text-muted-foreground" />;
-  }
+/**
+ * The three kinds of default row, plus a failed run, which keeps its own look. A row that needs
+ * the user and an unread result stand out; everything else is one faint, still line.
+ */
+type InboxRowKind = "needs" | "failed" | "unread" | "quiet";
+
+/** A row's dot: amber when it needs the user, red when it failed, foreground when unread. */
+function InboxRowMark(props: { kind: InboxRowKind }) {
   const dotClassName =
-    status === "failed"
-      ? "bg-destructive"
-      : INBOX_ATTENTION_STATUSES.has(status)
-        ? "bg-warning"
-        : status === "waiting"
-          ? "border border-muted-foreground/70"
-          : props.woke
-            ? "bg-info"
-            : props.unread
-              ? "bg-sidebar-foreground"
-              : null;
+    props.kind === "needs"
+      ? "bg-warning"
+      : props.kind === "failed"
+        ? "bg-destructive"
+        : props.kind === "unread"
+          ? "bg-sidebar-foreground"
+          : null;
   return dotClassName === null ? null : (
     <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dotClassName)} />
   );
@@ -1241,6 +1210,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isSelected,
   });
   const isWokeStatus = topStatus?.icon === "woke";
+  // After a six hour gap a result stops counting as unread in the list; the thread keeps its mark.
+  const unreadExpiredBefore = useUnreadExpiredBefore();
+  const listedUnread =
+    (isUnread || isWoke) &&
+    isListedUnread(
+      isWoke ? props.wokeAt : (thread.latestRun?.completedAt ?? null),
+      unreadExpiredBefore,
+    );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1409,6 +1386,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Snoozed and settled rows have their own wake and restore actions.
   const grouped = variant === "outline" && variantAction === "settle";
   const inboxStyle = (variant === "card" || grouped) && sidebarRowUsesInboxStyle(props.layout);
+  // A subagent has no row of its own: its ask shows on this parent's second line, naming it.
+  const ask = useThreadAsk({
+    threadRef,
+    enabled: inboxStyle && leaseLiveStatus && (status === "approval" || status === "input"),
+    ownAsk: thread.hasPendingApprovals || thread.hasPendingUserInput,
+    childAsk: thread.pendingSubagentRequest != null,
+  });
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -1469,7 +1453,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync
+      ? gt`Pending`
+      : !listedUnread && (topStatus?.icon === "done" || topStatus?.icon === "woke")
+        ? null
+        : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -2061,7 +2049,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     );
 
   if (inboxStyle) {
-    const needsYou = INBOX_ATTENTION_STATUSES.has(status);
+    const planReady =
+      status === "ready" && thread.interactionMode === "plan" && thread.hasActionableProposedPlan;
+    const kind: InboxRowKind = pendingSync
+      ? "quiet"
+      : status === "failed"
+        ? "failed"
+        : INBOX_ATTENTION_STATUSES.has(status) || planReady
+          ? "needs"
+          : listedUnread && (status === "ready" || isWoke)
+            ? "unread"
+            : "quiet";
     const inboxTitle = isRenaming ? (
       title
     ) : (
@@ -2070,12 +2068,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "min-w-0 truncate text-start text-inbox-title transition-colors motion-reduce:transition-none",
           // A reply nobody has read is the one title that stands out by weight.
-          isUnread && status === "ready" ? "font-medium" : "font-normal",
+          kind === "unread" ? "font-medium" : "font-normal",
           isRegeneratingTitle
             ? "relative text-muted-foreground"
-            : props.isActive || isSelected || needsYou || isUnread || isWoke
+            : props.isActive || isSelected || kind !== "quiet"
               ? "text-sidebar-foreground"
-              : "text-sidebar-foreground/80 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
+              : "text-sidebar-foreground/60 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
         )}
         dir={textDirection(thread.title)}
       >
@@ -2085,52 +2083,48 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null}
       </span>
     );
-    // Working rows count from when the work started, as their status did; others show their age.
-    const durationStart =
+    // A row that asks shows no time. A quiet row says still what it is doing, or its age when
+    // idle; nothing on it moves or ticks.
+    const stillWord =
       status === "preparing" || status === "working"
-        ? resolveWorkingStartedAt(thread)
+        ? gt({ context: "sidebar row: the thread is at work" })`working`
         : status === "waiting"
-          ? (thread.latestRun?.completedAt ?? null)
-          : null;
+          ? gt({ context: "sidebar row: the thread waits on background work" })`waiting`
+          : status === "connecting" || status === "reconnecting" || status === "offline"
+            ? (topStatus?.label.toLocaleLowerCase() ?? null)
+            : null;
     const inboxTime = pendingSync ? (
       <PendingSyncLabel />
-    ) : durationStart !== null ? (
-      <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
+    ) : kind === "needs" ? null : kind === "quiet" && stillWord !== null ? (
+      <span>{stillWord}</span>
     ) : (
       <InboxTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
     );
-    const reason = pendingSync
-      ? null
-      : resolveInboxReason(gt, {
-          thread,
-          status,
-          statusLabel: topStatus?.label ?? null,
-          isUnread,
-        });
-    // Keep a single useful line. Project and machine remain available in the hover card.
-    const project = props.project?.isScratch ? null : props.projectDisplayName?.trim();
-    const machine = props.hidesEnvironment ? null : props.environmentLabel?.trim();
-    const detail = reason?.trim() || project || machine;
-    const trailingBadges =
-      runningTerminalIds.length > 0 ||
-      subagentsBadge !== null ||
-      prBadge !== null ||
-      issueBadge !== null ? (
-        <span
-          className={cn(
-            "flex min-w-0 items-center gap-1.5",
-            detail
-              ? "not-any-pointer-coarse:absolute not-any-pointer-coarse:pointer-events-none not-any-pointer-coarse:opacity-0 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
-              : "opacity-70 grayscale group-any-hover/sidebar-row:opacity-100 group-any-hover/sidebar-row:grayscale-0 focus-within:opacity-100 focus-within:grayscale-0",
-          )}
-        >
-          {runningTerminalIds.length > 0 ? terminalStatusIcon : null}
-          {subagentsBadge}
-          {prBadge}
-          {issueBadge}
-        </span>
-      ) : null;
-    const hasDetail = Boolean(detail || trailingBadges);
+    const reason =
+      kind === "quiet"
+        ? null
+        : resolveInboxReason(gt, {
+            thread,
+            status,
+            statusLabel: topStatus?.label ?? null,
+            isUnread,
+          });
+    // The default row names no project or machine; the hover card and the layout setting do.
+    const childAsk =
+      kind === "needs" && ask?.childTitle != null
+        ? { child: ask.childTitle, text: ask.text ?? reason?.trim() ?? "" }
+        : null;
+    // A row that needs the user says what it asks: the question, the command, the secret's label.
+    const ownAsk = kind === "needs" && ask?.childTitle == null ? ask?.text : null;
+    const detail =
+      kind === "quiet"
+        ? null
+        : childAsk
+          ? `${childAsk.child} · ${childAsk.text}`
+          : ownAsk?.trim() || reason?.trim() || null;
+    // Terminal, subagent, pull request and issue badges are off the default row; a custom row
+    // layout brings them back.
+    const hasDetail = Boolean(detail);
     const height = hasDetail ? SIDEBAR_INBOX_ROW_HEIGHT_REM : 2;
     return (
       <li
@@ -2200,7 +2194,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             }
           >
             <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
-              <InboxStatusMark status={status} unread={isUnread} woke={isWoke} />
+              <InboxRowMark kind={kind} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex h-[1.125rem] min-w-0 gap-2">
@@ -2222,19 +2216,25 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </div>
               {hasDetail ? (
                 <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
-                  {detail ? (
-                    <span
-                      className={cn(
-                        "min-w-0 truncate",
-                        trailingBadges &&
-                          "not-any-pointer-coarse:group-any-hover/sidebar-row:opacity-0 not-any-pointer-coarse:has-[+_:focus-within]:opacity-0",
-                      )}
-                      dir={textDirection(detail)}
-                    >
+                  {childAsk ? (
+                    <span className="flex min-w-0 items-center gap-1">
+                      {/* The child is named, but the ask keeps most of the line. */}
+                      <span
+                        className="max-w-1/2 shrink-0 truncate"
+                        dir={textDirection(childAsk.child)}
+                      >
+                        {childAsk.child}
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span className="min-w-0 truncate" dir={textDirection(childAsk.text)}>
+                        {childAsk.text}
+                      </span>
+                    </span>
+                  ) : detail ? (
+                    <span className="min-w-0 truncate" dir={textDirection(detail)}>
                       {detail}
                     </span>
                   ) : null}
-                  {sortable?.isDragging ? null : trailingBadges}
                 </div>
               ) : null}
             </div>
