@@ -96,6 +96,7 @@ import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./time
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {
+  loneImageFrameSize,
   resolvePreviewAnnotationImage,
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
@@ -104,6 +105,75 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
   "relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-black/9 dark:after:ring-white/12";
+
+// Attachments carry no dimensions. Remembering them lets a row that scrolls back into view
+// reserve the image's exact frame before it loads.
+const loneImageNaturalSizes = new Map<string, { width: number; height: number }>();
+
+function rememberLoneImageSize(id: string, size: { width: number; height: number }) {
+  loneImageNaturalSizes.delete(id);
+  loneImageNaturalSizes.set(id, size);
+  if (loneImageNaturalSizes.size > 256) {
+    const oldest = loneImageNaturalSizes.keys().next().value;
+    if (oldest !== undefined) loneImageNaturalSizes.delete(oldest);
+  }
+}
+
+/** The frame takes the image's own shape, so its corners clip the image and no band shows. */
+function LoneMessageImage({
+  id,
+  src,
+  name,
+  mimeType,
+}: {
+  readonly id: string;
+  readonly src: string;
+  readonly name: string;
+  readonly mimeType: string;
+}) {
+  const [natural, setNatural] = useState(() => loneImageNaturalSizes.get(id) ?? null);
+  const measure = (image: HTMLImageElement | null) => {
+    if (natural !== null || !image?.complete) return;
+    if (image.naturalWidth <= 0 || image.naturalHeight <= 0) return;
+    const size = { width: image.naturalWidth, height: image.naturalHeight };
+    rememberLoneImageSize(id, size);
+    setNatural(size);
+  };
+  const frame = natural ? loneImageFrameSize(natural) : null;
+  // The image element stays mounted as its size arrives, so a decoded HEIC or TIFF is kept.
+  return (
+    <span
+      className={
+        frame
+          ? "contents"
+          : "relative flex h-48 w-64 min-h-[72px] max-w-full items-center justify-center px-2 py-3 text-center text-2xs text-muted-foreground/70"
+      }
+    >
+      {frame ? null : name}
+      <AttachmentImage
+        ref={measure}
+        name={name}
+        mimeType={mimeType}
+        src={src}
+        alt={name}
+        decoding="async"
+        loading="lazy"
+        onLoad={(event) => measure(event.currentTarget)}
+        className={
+          frame
+            ? // A narrower column shrinks the frame through its aspect ratio, keeping the image's shape.
+              "block h-auto max-w-full transform-gpu object-cover"
+            : "invisible absolute inset-0 size-full"
+        }
+        style={
+          frame
+            ? { width: frame.width, aspectRatio: `${frame.width} / ${frame.height}` }
+            : undefined
+        }
+      />
+    </span>
+  );
+}
 
 // A scroller's own border-radius does not clip its classic scrollbar; an ancestor's clip does.
 const FOLDED_BODY_CLIP_CLASS_NAME = "overflow-hidden rounded-b-2xl";
@@ -941,23 +1011,30 @@ function UserTimelineRow({
                   ctx.onImageExpand(preview);
                 }}
               >
-                {/* Isolate the thumbnail raster from nearby activity repaints in Chromium. */}
-                <AttachmentImage
-                  name={image.name}
-                  mimeType={image.mimeType}
-                  src={image.previewUrl}
-                  alt={image.name}
-                  decoding="async"
-                  loading="lazy"
-                  className={cn(
-                    "block transform-gpu",
-                    standaloneMedia && image.source?.kind === "snap-shot"
-                      ? "h-auto max-h-48 w-auto min-w-24 max-w-full object-contain"
-                      : loneImage
-                        ? "h-48 w-auto min-w-24 max-w-full object-contain"
+                {loneImage && image.source?.kind !== "snap-shot" ? (
+                  <LoneMessageImage
+                    id={image.id}
+                    src={image.previewUrl}
+                    name={image.name}
+                    mimeType={image.mimeType}
+                  />
+                ) : (
+                  // Isolate the thumbnail raster from nearby activity repaints in Chromium.
+                  <AttachmentImage
+                    name={image.name}
+                    mimeType={image.mimeType}
+                    src={image.previewUrl}
+                    alt={image.name}
+                    decoding="async"
+                    loading="lazy"
+                    className={cn(
+                      "block transform-gpu",
+                      standaloneMedia && image.source?.kind === "snap-shot"
+                        ? "h-auto max-h-48 w-auto min-w-24 max-w-full object-contain"
                         : "size-full object-cover",
-                  )}
-                />
+                    )}
+                  />
+                )}
               </button>
             ) : (
               <div

@@ -11,6 +11,23 @@ export function userMessageFileLabel(
   return file.source?._tag === "pasted-text" ? resolve(msg("Pasted text")) : file.name;
 }
 
+const LONE_IMAGE_MAX_HEIGHT_PX = 192;
+const LONE_IMAGE_MIN_WIDTH_PX = 96;
+
+/**
+ * A lone image's frame at full column width, in CSS px. The frame keeps the image's own
+ * shape up to 192px tall and is never larger than the image; a narrower column shrinks
+ * it proportionally. Only a very tall image's frame is wider than its shape, so it crops.
+ */
+export function loneImageFrameSize(natural: { width: number; height: number }) {
+  const height = Math.min(natural.height, LONE_IMAGE_MAX_HEIGHT_PX);
+  const width = Math.max(
+    (height * natural.width) / natural.height,
+    Math.min(LONE_IMAGE_MIN_WIDTH_PX, natural.width),
+  );
+  return { width, height };
+}
+
 /** An annotation owns only the screenshot its record names; messages from before structured context matched by file name. */
 export function resolvePreviewAnnotationImage(input: {
   record: Extract<KnownComposerContextRecord, { kind: "preview-annotation" }>;
