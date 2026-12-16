@@ -232,9 +232,8 @@
     width: calc(100% - var(--model-space));
     z-index: 12;
   }
-  /* Give the prompt its full line. Keep the original tiles for upload,
-     error, and snapshot controls that need the extra room. */
-  --clip-bg: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  /* Give the prompt its full line. With attachments, their chips take the top of the card and
+     the prompt shares its last line with the + button and the actions. */
   &:has([data-composer-attachments], [data-composer-multiline]) {
     [data-chat-composer-body] {
       display: flex;
@@ -248,21 +247,21 @@
       }
     }
     [data-composer-prompt] {
-      order: -1;
       margin-inline: 10px;
       margin-bottom: 3px;
     }
-    /* The attach button already adds 6px to the body. Keep the chip row anchored. */
+    /* The attach button already adds 6px to the body. Keep the prompt anchored. */
     &:has([data-chat-composer-footer] > :not([data-chat-composer-actions])) [data-composer-prompt] {
       margin-inline-start: 4px;
     }
-
-    [data-composer-file-list] > div {
-      background: var(--clip-bg);
-      border-radius: 8px;
-      padding: 3px 4px 3px 7px;
-      font-size: 12px;
-      max-width: min(100%, 240px);
+    &:has([data-composer-attachments]) [data-composer-prompt] {
+      margin-inline: 10px 80px;
+    }
+    &:has([data-composer-attachments]):has(
+        [data-chat-composer-footer] > :not([data-chat-composer-actions])
+      )
+      [data-composer-prompt] {
+      margin-inline-start: 38px;
     }
     [data-chat-composer-footer] > :not([data-chat-composer-actions]) {
       z-index: 1;
@@ -273,82 +272,6 @@
       align-self: end;
       z-index: 1;
       margin: 0 14px 8px 0;
-    }
-  }
-  [data-chat-composer-expanded-image]:has([data-composer-image-name]) {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    padding: 3px;
-    width: max-content;
-    max-width: min(100%, 172px);
-    min-width: 0;
-    height: 30px;
-    border-radius: 8px;
-    background: var(--clip-bg);
-    border-color: color-mix(in srgb, var(--foreground) 6%, transparent);
-    & > button {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-      width: auto;
-      font-size: 12px;
-      color: var(--foreground);
-      border-radius: 5px;
-    }
-    & > button > span:first-child {
-      flex: none;
-      width: 22px;
-      height: 22px;
-      border-radius: 5px;
-      overflow: hidden;
-    }
-    [data-composer-image-name] {
-      display: block;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    & > span:last-child {
-      position: static;
-      flex: none;
-    }
-    & > span:last-child button {
-      width: 20px;
-      height: 20px;
-      padding: 0;
-      border: 0;
-      box-shadow: none;
-      background: none;
-      color: var(--muted-foreground);
-      border-radius: 5px;
-      & svg {
-        width: 13px;
-        height: 13px;
-      }
-      &:hover {
-        background: color-mix(in srgb, var(--foreground) 10%, transparent);
-        color: var(--foreground);
-      }
-    }
-  }
-  /* Measure the filename throughout intake. Put progress over it without reflow. */
-  [data-chat-composer-expanded-image]:has([data-composer-image-name]):has(
-      > span.pointer-events-none.bottom-0
-    ) {
-    [data-composer-image-name] {
-      visibility: hidden;
-    }
-    > span.pointer-events-none.bottom-0 {
-      inset: 0 26px 0 31px;
-      display: flex;
-      align-items: center;
-      background: none;
-      padding: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      color: var(--classic-muted);
     }
   }
   [data-chat-composer-body]:has([data-composer-attachments])
@@ -370,39 +293,9 @@
       color: var(--muted-foreground);
     }
   }
-  /* Attachments use the same row and never occupy a cursor position. */
+  /* Attachment chips (ComposerAttachmentStrip.css) span the card above the prompt. */
   [data-composer-attachments] {
-    display: flex;
-    flex-wrap: wrap;
-    margin: 0 80px 0 34px;
-    min-width: 0;
-    min-height: 30px;
-    align-items: center;
-    gap: 6px;
-    [data-composer-file-list],
-    [data-composer-queued-row],
-    [data-composer-media-row].flex-wrap {
-      display: contents;
-    }
-    [data-composer-media-row] {
-      margin: 0;
-    }
-    [data-composer-file-list] > div {
-      gap: 5px;
-      min-height: 30px;
-      border: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent);
-    }
-    [data-composer-file-list] > div > button:last-child {
-      width: 20px;
-      height: 20px;
-    }
-    [data-composer-file-list] > div > button:last-child svg {
-      width: 13px;
-      height: 13px;
-    }
-    [data-composer-recording] {
-      margin: 0;
-    }
+    margin: 0 10px;
   }
   &:has([data-chat-composer-top-drawer]) [data-composer-attachments] {
     margin-right: 210px;
@@ -430,51 +323,7 @@
     height: 32px;
     border-radius: 12px;
   }
-  [data-composer-recording] {
-    margin: 0;
-    width: 202px;
-    height: 30px;
-    padding: 2px;
-    gap: 6px;
-    background: var(--clip-bg);
-    color: var(--classic-muted);
-    border: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent);
-    border-radius: 8px;
-    & > button:first-of-type,
-    & > button:last-of-type {
-      height: 24px;
-      width: 24px;
-      background: none;
-      border-radius: 5px;
-      & svg {
-        width: 13px;
-        height: 13px;
-      }
-      &:hover {
-        background: color-mix(in srgb, var(--foreground) 10%, transparent);
-        color: var(--foreground);
-      }
-    }
-    & > button:first-of-type {
-      color: var(--foreground);
-    }
-    & > span {
-      height: 24px;
-    }
-    & > span > span {
-      max-height: 17px;
-    }
-    &:has(audio:not(:paused)) > span {
-      color: var(--foreground);
-    }
-  }
   @container composer-surface (max-width:550px) {
-    [data-composer-recording] {
-      width: 168px;
-    }
-    [data-chat-composer-expanded-image]:has([data-composer-image-name]) {
-      max-width: min(100%, 140px);
-    }
     [data-slot="composer-context-strip"] {
       font-size: 12px;
     }

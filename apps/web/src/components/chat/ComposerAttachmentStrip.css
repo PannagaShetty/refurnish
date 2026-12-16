@@ -1,0 +1,288 @@
+/* What the person added (images, snapshots, videos, files, voice clips, a queued message's
+   attachments): one row of neutral chips above the prompt, inside the composer surface. Same
+   chrome as the activity pill: a 5% foreground fill, 8% on hover or focus, a 1px neutral inset
+   ring for keyboard focus, and no accent. Remove shows on hover and focus. */
+[data-composer-attachments] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 8px;
+  --chip-fill: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --chip-fill-hover: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --chip-ring: color-mix(in srgb, var(--foreground) 45%, transparent);
+  --chip-name-width: 150px;
+}
+[data-composer-attachments]
+  :is([data-composer-media-row], [data-composer-file-list], [data-composer-queued-row]) {
+  display: contents;
+}
+[data-composer-chip] {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--chip-fill);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+[data-composer-chip][data-composer-chip-folded] {
+  display: none;
+}
+[data-composer-chip]:is(:hover, :focus-within) {
+  background: var(--chip-fill-hover);
+}
+[data-composer-chip]:has(:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--chip-ring);
+}
+[data-composer-chip] :focus-visible {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+/* Opening a chip previews it; its name and status sit inside the same target. */
+[data-composer-chip-open] {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding-inline-end: 6px;
+  border-radius: 8px;
+  color: inherit;
+}
+[data-composer-chip-open]:disabled {
+  cursor: default;
+}
+[data-composer-chip-thumb] {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--contrast-icon-muted);
+}
+[data-composer-chip-thumb] > svg {
+  width: 12px;
+  height: 12px;
+}
+[data-composer-chip-thumb] [role="img"] {
+  padding: 0;
+}
+[data-composer-chip-kind="video"] [data-composer-chip-thumb] {
+  background: #000;
+  color: #fff;
+}
+[data-composer-chip-kind="video"] [data-composer-chip-thumb] > svg {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+[data-composer-chip-icon] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: 5px;
+  color: var(--contrast-icon-muted);
+  /* A file type icon carries kind, not color. */
+  filter: grayscale(1);
+}
+[data-composer-chip-icon] svg {
+  width: 14px;
+  height: 14px;
+}
+[data-composer-chip-name] {
+  min-width: 0;
+  max-width: var(--chip-name-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-composer-chip-meta] {
+  flex: none;
+  padding-inline-end: 6px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+[data-composer-chip-open] [data-composer-chip-meta] {
+  padding-inline-end: 0;
+}
+[data-composer-chip-stale] [data-composer-chip-name] {
+  color: var(--muted-foreground);
+}
+[data-composer-chip-stale] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+[data-composer-chip-warning] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-inline: 3px;
+  color: var(--warning);
+}
+[data-composer-chip-warning] svg {
+  width: 13px;
+  height: 13px;
+}
+/* Chip actions: remove, retry, a snapshot's accessibility data. Small square ghost icons. */
+[data-composer-chip] > [data-slot="button"],
+[data-composer-chip] > span > [data-slot="button"] {
+  flex: none;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--contrast-icon-muted);
+}
+[data-composer-chip] [data-slot="button"] svg {
+  width: 12px;
+  height: 12px;
+}
+[data-composer-chip] [data-slot="button"]:enabled:hover {
+  background: var(--chip-fill-hover);
+  color: var(--foreground);
+}
+/* Remove appears on hover and focus, and always where there is no hover. */
+[data-composer-chip-remove] {
+  display: none;
+}
+[data-composer-chip]:is(:hover, :focus-within) [data-composer-chip-remove] {
+  display: flex;
+}
+@media (pointer: coarse) {
+  [data-composer-chip-remove] {
+    display: flex;
+  }
+}
+/* A voice clip brings its own player; it sits on the chip fill without the info tint. */
+[data-composer-chip-kind="voice"] {
+  padding: 0;
+  background: transparent;
+}
+[data-composer-chip-kind="voice"]:is(:hover, :focus-within) {
+  background: transparent;
+}
+[data-composer-attachments] [data-composer-recording] {
+  margin: 0;
+  width: 202px;
+  height: 30px;
+  padding: 2px;
+  gap: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--chip-fill);
+  color: var(--muted-foreground);
+}
+[data-composer-attachments] [data-composer-recording]:is(:hover, :focus-within) {
+  background: var(--chip-fill-hover);
+}
+[data-composer-attachments] [data-composer-recording] > button:first-of-type,
+[data-composer-attachments] [data-composer-recording] > button:last-of-type {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: none;
+}
+[data-composer-attachments] [data-composer-recording] > button:first-of-type {
+  color: var(--foreground);
+}
+[data-composer-attachments] [data-composer-recording] > button svg {
+  width: 13px;
+  height: 13px;
+}
+[data-composer-attachments]
+  [data-composer-recording]
+  > button:is(:first-of-type, :last-of-type):hover {
+  background: var(--chip-fill-hover);
+  color: var(--foreground);
+}
+[data-composer-attachments] [data-composer-recording] > span {
+  height: 24px;
+}
+[data-composer-attachments] [data-composer-recording] > span > span {
+  max-height: 17px;
+}
+[data-composer-attachments] [data-composer-recording]:has(audio:not(:paused)) > span {
+  color: var(--foreground);
+}
+[data-composer-attachments] [data-composer-recording] :focus-visible {
+  outline: 1px solid transparent;
+  box-shadow: inset 0 0 0 1px var(--chip-ring);
+}
+/* The fold: "+N" ends the row; opened, every chip wraps and a chevron folds them again. */
+[data-composer-chip-toggle] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 30px;
+  padding-inline: 9px;
+  border-radius: 10px;
+  background: var(--chip-fill);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+[data-composer-chip-toggle][hidden] {
+  display: none;
+}
+[data-composer-chip-toggle]:hover {
+  background: var(--chip-fill-hover);
+  color: var(--foreground);
+}
+[data-composer-chip-toggle]:focus-visible {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: var(--chip-fill-hover);
+  box-shadow: inset 0 0 0 1px var(--chip-ring);
+}
+[data-composer-chip-toggle] svg {
+  width: 13px;
+  height: 13px;
+}
+@container composer-surface (max-width: 550px) {
+  [data-composer-attachments] {
+    --chip-name-width: 90px;
+  }
+  [data-composer-attachments] [data-composer-recording] {
+    width: 168px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-composer-chip],
+  [data-composer-chip-toggle] {
+    transition:
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+}
+/* A snapshot still flying in holds a chip-sized place for itself. */
+[data-composer-chip-kind="snapshot"]:empty {
+  width: 120px;
+}

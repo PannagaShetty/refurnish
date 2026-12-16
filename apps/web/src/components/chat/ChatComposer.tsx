@@ -252,6 +252,7 @@ import {
   ComposerAttachmentMediaRow,
   ComposerFilePreviewDialog,
   ComposerQueuedAttachmentRow,
+  ComposerAttachmentZone,
   ComposerRestingImagePreviews,
 } from "./ComposerAttachmentStrip";
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
@@ -5004,11 +5005,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               {(composerAttachmentMediaRow ||
                 composerAttachmentFileList ||
                 (!isComposerCollapsedMobile && !!queuedTiles?.length)) && (
-                <div
-                  data-composer-attachments=""
-                  className="contents"
-                  inert={speechInput.freezesEditor || undefined}
-                >
+                <ComposerAttachmentZone inert={speechInput.freezesEditor}>
                   {!isComposerCollapsedMobile && queuedTiles && queuedTiles.length > 0 && (
                     <ComposerQueuedAttachmentRow
                       attachments={queuedTiles}
@@ -5021,7 +5018,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   {composerAttachmentMediaRow}
 
                   {composerAttachmentFileList}
-                </div>
+                </ComposerAttachmentZone>
               )}
 
               <div

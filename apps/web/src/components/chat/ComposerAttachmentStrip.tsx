@@ -10,6 +10,7 @@ import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
+  ChevronUpIcon,
   CircleAlertIcon,
   FileIcon,
   FolderIcon,
@@ -21,6 +22,7 @@ import {
 import {
   type ComponentProps,
   type CSSProperties,
+  type ReactNode,
   type Ref,
   useLayoutEffect,
   useRef,
@@ -48,6 +50,7 @@ import {
   shouldAnimateSnapShotArrival,
 } from "../../lib/snapShotAnimation";
 import { cn } from "~/lib/utils";
+import { observeResize } from "~/lib/observeResize";
 import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
@@ -70,10 +73,8 @@ import {
 } from "./ExpandedImagePreview";
 import type { EditedImage } from "./ImageAnnotationOverlay";
 import { PierreEntryIcon } from "./PierreEntryIcon";
-import {
-  SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
-  SnapShotAttachmentDetails,
-} from "./SnapShotAttachmentDetails";
+import { SnapShotContentsButton } from "./SnapShotAttachmentDetails";
+import "./ComposerAttachmentStrip.css";
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -212,17 +213,8 @@ export function ComposerAttachmentMediaRow({
   const pendingSnapShotIdSet = new Set(pendingSnapShotIds);
   const nonPersistedImageIdSet = new Set(nonPersistedImageIds);
   return (
-    <div
-      data-composer-media-row=""
-      className={cn(
-        "mb-3 flex max-w-full gap-2",
-        pendingSnapShotIds.length > 0 ||
-          expandedImages.some((image) => image.source?.kind === "snap-shot")
-          ? "snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1 scrollbar-thumb-foreground/18 scrollbar-track-transparent [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-3 [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-foreground/18 [&::-webkit-scrollbar-thumb]:bg-clip-content [&::-webkit-scrollbar-thumb:hover]:bg-foreground/28 [&::-webkit-scrollbar-track]:mx-1 [&::-webkit-scrollbar-track]:bg-transparent"
-          : "flex-wrap",
-      )}
-    >
-      {/* A preparing image renders through the same tile, keyed by the id its compressed image
+    <div data-composer-media-row="">
+      {/* A preparing image renders through the same chip, keyed by the id its compressed image
           takes, so the thumbnail element survives the swap. */}
       {[
         ...expandedImages.map((image) => ({ image, ready: image })),
@@ -232,32 +224,68 @@ export function ComposerAttachmentMediaRow({
           const upload =
             ready && supportsAttachmentUploads ? uploadsByImageId[image.id] : undefined;
           const source = ready?.source;
-          const snapShotAnimationPending =
-            source?.kind === "snap-shot" && pendingSnapShotIdSet.has(image.id);
+          const snapShot = source?.kind === "snap-shot" ? source : null;
+          const snapShotAnimationPending = snapShot !== null && pendingSnapShotIdSet.has(image.id);
           const snapShotArrival =
-            source?.kind === "snap-shot" && shouldAnimateSnapShotArrival(source.capturedAt);
+            snapShot !== null && shouldAnimateSnapShotArrival(snapShot.capturedAt);
+          const label = snapShot ? snapShot.appName : image.name;
+          const thumbnail = (
+            <span data-composer-chip-thumb="">
+              {!ready || ready.previewUrl ? (
+                <ComposerImageThumbnail
+                  file={image.file}
+                  alt={image.name}
+                  className="size-full object-cover"
+                  fallback={
+                    ready && isHeicImageFile({ name: ready.name, type: ready.mimeType }) ? (
+                      <AttachmentImage
+                        name={ready.name}
+                        mimeType={ready.mimeType}
+                        src={ready.previewUrl}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <ComposerImageFallback />
+                    )
+                  }
+                />
+              ) : (
+                <ComposerImageFallback />
+              )}
+            </span>
+          );
+          const status =
+            !ready || upload?.status === "uploading" ? (
+              <span data-composer-chip-meta="">
+                {upload?.status === "uploading" ? (
+                  <ComposerAttachmentUploadProgress id={image.id} upload={upload} />
+                ) : (
+                  gt({
+                    context: "attachment status while an image is being processed",
+                  })`Preparing`
+                )}
+              </span>
+            ) : null;
           return (
             <SnapShotAttachmentFrame
               key={image.id}
               data-chat-composer-expanded-image="true"
+              data-composer-chip=""
+              data-composer-chip-kind={snapShot ? "snapshot" : "image"}
               aria-hidden={snapShotAnimationPending || undefined}
               inert={snapShotAnimationPending || undefined}
               arrival={snapShotArrival}
               animateArrival={snapShotAnimations && !snapShotAnimationPending && snapShotArrival}
               animationId={snapShotAnimationPending ? image.id : undefined}
-              animationSource={snapShotAnimationPending ? source : undefined}
-              className={cn(
-                "group/attachment shrink-0 snap-start bg-background",
-                source?.kind === "snap-shot"
-                  ? SNAP_SHOT_ATTACHMENT_FRAME_CLASS
-                  : "relative h-16 w-16 overflow-hidden rounded-lg border border-border/80",
-                snapShotAnimationPending && "invisible",
-              )}
+              animationSource={snapShotAnimationPending ? (snapShot ?? undefined) : undefined}
+              className={cn(snapShotAnimationPending && "invisible")}
             >
               {!ready || ready.previewUrl ? (
                 <button
                   type="button"
-                  className={cn("h-full w-full", ready && "cursor-zoom-in")}
+                  data-composer-chip-open=""
+                  className={cn(ready && "cursor-zoom-in")}
                   aria-label={gt`Preview ${{ name: image.name }}`}
                   disabled={!ready}
                   onClick={() => {
@@ -271,41 +299,25 @@ export function ComposerAttachmentMediaRow({
                     onExpandImage(preview);
                   }}
                 >
-                  <ComposerImageThumbnail
-                    file={image.file}
-                    alt={image.name}
-                    className="h-full w-full object-cover"
-                    fallback={
-                      ready && isHeicImageFile({ name: ready.name, type: ready.mimeType }) ? (
-                        <AttachmentImage
-                          name={ready.name}
-                          mimeType={ready.mimeType}
-                          src={ready.previewUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <ComposerImageFallback />
-                      )
-                    }
-                  />
-                  {source?.kind !== "snap-shot" && upload?.status !== "failed" ? (
-                    <span data-composer-image-name="" className="hidden">
-                      {image.name}
-                    </span>
-                  ) : null}
+                  {thumbnail}
+                  <span data-composer-chip-name="" dir={textDirection(label)}>
+                    {label}
+                  </span>
+                  {status}
                 </button>
               ) : (
-                <ComposerImageFallback />
+                <span data-composer-chip-open="">
+                  {thumbnail}
+                  <span data-composer-chip-name="" dir={textDirection(label)}>
+                    {label}
+                  </span>
+                  {status}
+                </span>
               )}
-              {source?.kind === "snap-shot" ? (
-                <SnapShotAttachmentDetails
-                  source={source}
+              {snapShot ? (
+                <SnapShotContentsButton
+                  source={snapShot}
                   onCopySnapshot={ready ? () => onCopySnapshot(ready.id) : undefined}
-                  className={cn(
-                    upload?.status === "uploading" && "bottom-4",
-                    upload?.status === "failed" && "bottom-8",
-                  )}
                 />
               ) : null}
               {nonPersistedImageIdSet.has(image.id) && (
@@ -313,10 +325,10 @@ export function ComposerAttachmentMediaRow({
                   render={
                     <span
                       role="img"
+                      data-composer-chip-warning=""
                       aria-label={gt`Draft attachment may not persist`}
-                      className="absolute left-1 top-1 inline-flex items-center justify-center rounded bg-background/85 p-0.5 text-warning-foreground"
                     >
-                      <CircleAlertIcon className="size-3" />
+                      <CircleAlertIcon aria-hidden="true" />
                     </span>
                   }
                   label={
@@ -328,24 +340,12 @@ export function ComposerAttachmentMediaRow({
                   }
                 />
               )}
-              {(!ready || upload?.status === "uploading") && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
-                  {upload?.status === "uploading" ? (
-                    <ComposerAttachmentUploadProgress id={image.id} upload={upload} />
-                  ) : (
-                    gt({
-                      context: "attachment status while an image is being processed",
-                    })`Preparing`
-                  )}
-                </span>
-              )}
               {ready && upload?.status === "failed" && (
                 <SharedTooltipTrigger
                   render={
                     <Button
-                      variant="overlay"
+                      variant="ghost"
                       size="icon-xs"
-                      className="absolute bottom-1 left-1"
                       onClick={() =>
                         retryAttachmentUpload({
                           environmentId,
@@ -362,22 +362,15 @@ export function ComposerAttachmentMediaRow({
                   <RefreshIcon />
                 </SharedTooltipTrigger>
               )}
-              <span
-                className={cn(
-                  "absolute right-1 top-1 flex",
-                  source?.kind === "snap-shot" &&
-                    "opacity-0 transition-opacity pointer-coarse:opacity-100 group-hover/attachment:opacity-100 group-focus-within/attachment:opacity-100",
-                )}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                data-composer-chip-remove=""
+                onClick={() => onRemoveImage(image.id)}
+                aria-label={gt`Remove ${{ name: image.name }}`}
               >
-                <Button
-                  variant="media-close"
-                  size="icon-xs"
-                  onClick={() => onRemoveImage(image.id)}
-                  aria-label={gt`Remove ${{ name: image.name }}`}
-                >
-                  <XIcon />
-                </Button>
-              </span>
+                <XIcon />
+              </Button>
             </SnapShotAttachmentFrame>
           );
         })
@@ -386,14 +379,13 @@ export function ComposerAttachmentMediaRow({
             <SnapShotAttachmentFrame
               key={captureId}
               aria-hidden="true"
+              data-composer-chip=""
+              data-composer-chip-kind="snapshot"
               animationId={captureId}
               animationSource={
                 pendingSnapShotAnimations.find((capture) => capture.id === captureId)?.source
               }
-              className={cn(
-                SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
-                "invisible shrink-0 snap-start bg-background",
-              )}
+              className="invisible"
             />
           )),
         )}
@@ -403,13 +395,11 @@ export function ComposerAttachmentMediaRow({
           fileFitsUploadLimit(file, maxFileAttachmentBytes, environmentId);
         const upload = fileCanUpload ? uploadsByImageId[file.id] : undefined;
         return (
-          <div
-            key={file.id}
-            className="relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border/80 bg-black"
-          >
+          <div key={file.id} data-composer-chip="" data-composer-chip-kind="video">
             <button
               type="button"
-              className="flex h-full w-full cursor-zoom-in flex-col items-center justify-center gap-1 px-1 text-white"
+              data-composer-chip-open=""
+              className="cursor-zoom-in"
               aria-label={gt`Play ${{ name: file.name }}`}
               onClick={() => {
                 if (file.file !== null) {
@@ -421,26 +411,25 @@ export function ComposerAttachmentMediaRow({
                 onFileOpen({ ...file, id: file.uploadedAttachmentId });
               }}
             >
-              {file.file && (
-                <>
-                  <ComposerVideoThumbnail file={file.file} />
-                  <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10" />
-                </>
-              )}
-              <PlayIcon className="relative z-10 size-4 fill-current drop-shadow-md" />
-            </button>
-            {upload?.status === "uploading" && (
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
-                <ComposerAttachmentUploadProgress id={file.id} upload={upload} />
+              <span data-composer-chip-thumb="">
+                {file.file && <ComposerVideoThumbnail file={file.file} />}
+                <PlayIcon aria-hidden="true" />
               </span>
-            )}
+              <span data-composer-chip-name="" dir={textDirection(file.name)}>
+                {file.name}
+              </span>
+              {upload?.status === "uploading" && (
+                <span data-composer-chip-meta="">
+                  <ComposerAttachmentUploadProgress id={file.id} upload={upload} />
+                </span>
+              )}
+            </button>
             {upload?.status === "failed" && (
               <SharedTooltipTrigger
                 render={
                   <Button
-                    variant="overlay"
+                    variant="ghost"
                     size="icon-xs"
-                    className="absolute bottom-1 left-1"
                     onClick={() =>
                       retryAttachmentUpload({
                         environmentId,
@@ -458,9 +447,9 @@ export function ComposerAttachmentMediaRow({
               </SharedTooltipTrigger>
             )}
             <Button
-              variant="media-close"
+              variant="ghost"
               size="icon-xs"
-              className="absolute right-1 top-1"
+              data-composer-chip-remove=""
               onClick={() => onRemoveFile(file.id)}
               aria-label={gt`Remove ${{ name: file.name }}`}
             >
@@ -502,7 +491,7 @@ export function ComposerAttachmentFileList({
   const locale = useFormattingLocale();
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   return (
-    <div data-composer-file-list="" className="mb-3 flex flex-col gap-1">
+    <div data-composer-file-list="">
       {files.map((file) => {
         const fileCanUpload =
           supportsAttachmentUploads &&
@@ -512,45 +501,51 @@ export function ComposerAttachmentFileList({
         const duration = voiceMessageDuration(file);
         if (duration !== null && !needsReattach && upload?.status !== "failed") {
           return (
-            <InlineAudioPreview
-              key={file.id}
-              name={file.name}
-              voiceDuration={duration}
-              file={file.file}
-              environmentId={file.uploadEnvironmentId ?? environmentId}
-              resource={
-                !file.file && file.uploadedAttachmentId
-                  ? {
-                      _tag: "attachment",
-                      attachmentId: file.uploadedAttachmentId,
-                      fileName: file.name,
-                      mimeType: file.mimeType,
-                      disposition: "inline",
-                    }
-                  : undefined
-              }
-              onOpen={() => onPreviewFile(file.id)}
-              onRemove={() => onRemoveFile(file.id)}
-            />
+            <div key={file.id} data-composer-chip="" data-composer-chip-kind="voice">
+              <InlineAudioPreview
+                name={file.name}
+                voiceDuration={duration}
+                file={file.file}
+                environmentId={file.uploadEnvironmentId ?? environmentId}
+                resource={
+                  !file.file && file.uploadedAttachmentId
+                    ? {
+                        _tag: "attachment",
+                        attachmentId: file.uploadedAttachmentId,
+                        fileName: file.name,
+                        mimeType: file.mimeType,
+                        disposition: "inline",
+                      }
+                    : undefined
+                }
+                onOpen={() => onPreviewFile(file.id)}
+                onRemove={() => onRemoveFile(file.id)}
+              />
+            </div>
           );
         }
         const canReattachFile = fileStagingLimit !== null && file.sizeBytes <= fileStagingLimit;
         return (
           <div
             key={file.id}
-            className="flex min-w-0 items-center gap-2 py-1 text-sm text-foreground"
+            data-composer-chip=""
+            data-composer-chip-kind="file"
+            data-composer-chip-stale={needsReattach || undefined}
           >
-            <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
             <button
               type="button"
+              data-composer-chip-open=""
               disabled={needsReattach}
-              dir={textDirection(file.name)}
-              className="min-w-0 flex-1 truncate text-left hover:underline focus-visible:outline-2"
               onClick={() => onPreviewFile(file.id)}
             >
-              {file.name}
+              <span data-composer-chip-icon="">
+                <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
+              </span>
+              <span data-composer-chip-name="" dir={textDirection(file.name)}>
+                {file.name}
+              </span>
             </button>
-            <span className="shrink-0 text-xs text-secondary-label">
+            <span data-composer-chip-meta="">
               {needsReattach ? (
                 canReattachFile ? (
                   gt`Attach again`
@@ -592,6 +587,7 @@ export function ComposerAttachmentFileList({
             <Button
               variant="ghost"
               size="icon-xs"
+              data-composer-chip-remove=""
               onClick={() => onRemoveFile(file.id)}
               aria-label={gt`Remove ${{ name: file.name }}`}
             >
@@ -681,7 +677,7 @@ export function ComposerRestingImagePreviews({
         <button
           key={image.id}
           type="button"
-          className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border/70 bg-muted/60"
+          className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md bg-foreground/5"
           aria-label={gt`Preview ${{ name: image.name }}`}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
@@ -731,7 +727,7 @@ export function ComposerRestingImagePreviews({
       {counts.overflowCount > 0 ? (
         <button
           type="button"
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/70 bg-muted/60 font-medium text-secondary-label text-xs tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-foreground/5 font-medium text-muted-foreground text-xs tabular-nums outline-none hover:bg-foreground/8 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           aria-label={gt`${plural(
             { count: counts.overflowCount },
             {
@@ -766,46 +762,56 @@ export function ComposerQueuedAttachmentRow({
 }) {
   const gt = useGT();
   return (
-    <div data-composer-queued-row="" className="mb-3 flex flex-wrap gap-2">
+    <div data-composer-queued-row="">
       {attachments.map(({ attachment, url }) => {
         if (isQueuedFileAttachment(attachment)) {
           const duration = voiceMessageDuration(attachment);
           if (duration !== null) {
             return (
-              <InlineAudioPreview
-                key={attachment.id}
-                name={attachment.name}
-                voiceDuration={duration}
-                environmentId={environmentId}
-                resource={{
-                  _tag: "attachment",
-                  attachmentId: attachment.id,
-                  fileName: attachment.name,
-                  mimeType: attachment.mimeType,
-                  disposition: "inline",
-                }}
-                onOpen={() => onOpen(attachment)}
-                onRemove={() => onRemove(attachment.id)}
-              />
+              <div key={attachment.id} data-composer-chip="" data-composer-chip-kind="voice">
+                <InlineAudioPreview
+                  name={attachment.name}
+                  voiceDuration={duration}
+                  environmentId={environmentId}
+                  resource={{
+                    _tag: "attachment",
+                    attachmentId: attachment.id,
+                    fileName: attachment.name,
+                    mimeType: attachment.mimeType,
+                    disposition: "inline",
+                  }}
+                  onOpen={() => onOpen(attachment)}
+                  onRemove={() => onRemove(attachment.id)}
+                />
+              </div>
             );
           }
         }
+        const image = attachment.type === "image" && url;
         return (
           <div
             key={attachment.id}
-            className="relative h-16 w-16 overflow-hidden rounded-lg border border-border/80 bg-background"
+            data-composer-chip=""
+            data-composer-chip-kind={image ? "image" : "file"}
           >
-            {attachment.type === "image" && url ? (
-              <img src={url} alt={attachment.name} className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center px-1 text-center text-3xs text-secondary-label">
+            <span data-composer-chip-open="">
+              {image ? (
+                <span data-composer-chip-thumb="">
+                  <img src={url} alt="" className="size-full object-cover" />
+                </span>
+              ) : (
+                <span data-composer-chip-icon="">
+                  <FileIcon aria-hidden="true" />
+                </span>
+              )}
+              <span data-composer-chip-name="" dir={textDirection(attachment.name)}>
                 {attachment.name}
-              </div>
-            )}
+              </span>
+            </span>
             <Button
-              variant="media-close"
+              variant="ghost"
               size="icon-xs"
-              className="absolute right-1 top-1"
+              data-composer-chip-remove=""
               onClick={() => onRemove(attachment.id)}
               aria-label={gt`Remove ${{ name: attachment.name }}`}
             >
@@ -814,6 +820,101 @@ export function ComposerQueuedAttachmentRow({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const CHIP_SELECTOR = "[data-composer-chip]";
+const CHIP_HIDDEN = "data-composer-chip-folded";
+
+/**
+ * What the person added to the prompt: one row of chips above the text. Chips that would start a
+ * second row fold into a "+N" chip, which opens every chip; the person's last focus stays usable
+ * because folded chips leave the tab order with their layout.
+ */
+export function ComposerAttachmentZone({
+  children,
+  inert,
+}: {
+  readonly children: ReactNode;
+  readonly inert?: boolean | undefined;
+}) {
+  const gt = useGT();
+  const [zone, setZone] = useState<HTMLDivElement | null>(null);
+  const [folded, setFolded] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures which chips fit the first row in the DOM via ResizeObserver and MutationObserver
+  useLayoutEffect(() => {
+    if (!zone) return;
+    const measure = () => {
+      const chips = Array.from(zone.querySelectorAll<HTMLElement>(CHIP_SELECTOR)).filter(
+        (chip) => chip.parentElement?.closest(CHIP_SELECTOR) === null,
+      );
+      const toggle = zone.querySelector<HTMLElement>("[data-composer-chip-toggle]");
+      for (const chip of chips) chip.removeAttribute(CHIP_HIDDEN);
+      if (chips.length === 0 || !toggle) {
+        setFolded(0);
+        return;
+      }
+      toggle.hidden = true;
+      const firstTop = chips[0]!.offsetTop;
+      let fit = chips.findIndex((chip) => chip.offsetTop !== firstTop);
+      if (fit === -1) {
+        setFolded(0);
+        return;
+      }
+      toggle.hidden = false;
+      if (expanded) {
+        setFolded(chips.length - fit);
+        return;
+      }
+      for (const chip of chips.slice(fit)) chip.setAttribute(CHIP_HIDDEN, "");
+      while (fit > 1 && toggle.offsetTop !== firstTop) {
+        fit -= 1;
+        chips[fit]!.setAttribute(CHIP_HIDDEN, "");
+      }
+      setFolded(chips.length - fit);
+    };
+    measure();
+    const stopObserving = observeResize([zone], measure);
+    const mutations = new MutationObserver(measure);
+    mutations.observe(zone, { childList: true, subtree: true });
+    return () => {
+      stopObserving();
+      mutations.disconnect();
+    };
+  }, [zone, expanded]);
+
+  return (
+    <div
+      ref={setZone}
+      data-composer-attachments=""
+      data-expanded={expanded || undefined}
+      inert={inert || undefined}
+    >
+      {children}
+      <button
+        type="button"
+        data-composer-chip-toggle=""
+        hidden={folded === 0}
+        aria-expanded={expanded}
+        aria-label={
+          expanded
+            ? gt`Show fewer attachments`
+            : gt`${plural(
+                { count: folded },
+                {
+                  one: part`Show ${{ count: folded }} more attachment`,
+                  other: part`Show ${{ count: folded }} more attachments`,
+                },
+              )}`
+        }
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? <ChevronUpIcon aria-hidden="true" /> : `+${folded}`}
+      </button>
     </div>
   );
 }
