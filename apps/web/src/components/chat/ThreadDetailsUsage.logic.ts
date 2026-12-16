@@ -3,6 +3,7 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUsageLimits,
+  type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
@@ -12,7 +13,11 @@ import {
   displayLimitWindows,
   hubRoutes,
   instanceHubs,
+  paceOf,
+  paceRemainingPercent,
+  remainingPercent,
   sortUsageWindows,
+  usageLimitDisplayPercent,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
@@ -124,4 +129,85 @@ export function poolSources(window: Pick<LimitPoolWindow, "members">) {
   );
   const signedIn = window.members.some(({ account }) => account.environments.length > 0);
   return { hubs: [...new Set(hubs)], signedIn };
+}
+
+export type UsageTone = "error" | "warning" | null;
+
+export function limitTone(left: number, ahead: boolean): UsageTone {
+  if (left <= 10) return "error";
+  if (left <= 20 || ahead) return "warning";
+  return null;
+}
+
+export function limitReading(
+  window: ServerProviderUsageWindow | LimitPoolWindow,
+  now: number,
+  showUsed: boolean,
+) {
+  const pool = "members" in window ? window : null;
+  const weeklyMembers =
+    pool?.kind === "weekly" && pool.columns.length > 1
+      ? pool.columns.filter((column) => column.window !== null)
+      : null;
+  let left = pool ? pool.remainingPercent : remainingPercent(window);
+  if (weeklyMembers) {
+    // The Usage page weights some plans by capacity. Here each reporting account counts once.
+    const used = weeklyMembers.reduce((sum, member) => sum + member.window.usedPercent, 0);
+    left = Math.round(100 - used / weeklyMembers.length);
+  }
+  const displayed = usageLimitDisplayPercent(left, showUsed);
+  const pace = pool ? pool.pace : paceOf(window, now);
+  const timeLeft = pool ? pool.paceRemainingPercent : paceRemainingPercent(window, now);
+  const next = pool && nextPoolReset(pool, now);
+  // A pooled limit can be ahead on average but refill before it runs out.
+  const untilReset = pool ? next && paceRemainingPercent(next.member.window, now) : timeLeft;
+  const ahead =
+    pace === "ahead" && left > 0 && untilReset !== null && left < untilReset && untilReset < 100;
+  const tone = limitTone(left, ahead);
+  return { window, pool, weeklyMembers, left, displayed, pace, timeLeft, next, ahead, tone };
+}
+
+export type LimitReading = ReturnType<typeof limitReading>;
+
+/** When the reading next gives usage back: a pool's next refill, else the window's own reset. */
+export function limitResetsAt(reading: LimitReading): string | undefined {
+  const { window } = reading;
+  return "members" in window ? reading.next?.member.window.resetsAt : window.resetsAt;
+}
+
+/** A window scoped to some models, such as Claude's Fable allowance, binds only those models. */
+function limitAppliesTo(window: ServerProviderUsageWindow | LimitPoolWindow, model: string) {
+  const own = "members" in window ? window.members[0]?.window : window;
+  return (
+    (own?.modelIds === undefined || own.modelIds.includes(model)) &&
+    (own?.providerIds === undefined || own.providerIds.includes(model.split("/")[0] ?? ""))
+  );
+}
+
+/** The lowest reading among the limits the thread details panel shows for this instance. */
+export function tightestLimit(
+  providerInstanceId: ProviderInstanceId,
+  model: string | null,
+  providers: readonly ServerProvider[],
+  sources: UsageLimitSourceSnapshots,
+  now: number,
+  showUsed: boolean,
+): LimitReading | null {
+  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
+  const windows =
+    resolved?.kind === "pool"
+      ? resolved.windows
+      : resolved && limitsNotice(resolved.limits) === null
+        ? resolved.limits.windows
+        : [];
+  let tightest: LimitReading | null = null;
+  for (const window of [
+    ...windows,
+    ...resolveThreadHttpQuotas(providerInstanceId, sources).map((quota) => quota.window),
+  ]) {
+    if (model !== null && !limitAppliesTo(window, model)) continue;
+    const reading = limitReading(window, now, showUsed);
+    if (tightest === null || reading.left < tightest.left) tightest = reading;
+  }
+  return tightest;
 }

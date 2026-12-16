@@ -307,6 +307,7 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+import { SidebarUsageLimitWarning } from "./sidebar/SidebarUsageLimitWarning";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -4424,6 +4425,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      <SidebarUsageLimitWarning />
       <SidebarChromeFooter
         onRevealShelf={revealShelf}
         settledCount={settledCount}

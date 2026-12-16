@@ -6,7 +6,8 @@ import {
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
-import { T, useGT, plural, part } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import {
   createContext,
   memo,
@@ -25,6 +26,8 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
+import { limitResetsAt, limitTone } from "./ThreadDetailsUsage.logic";
+import { useLimitReader } from "./useLimitReader";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
@@ -89,6 +92,47 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
     body.style.overflow = previousBodyOverflow;
     body.style.paddingRight = previousBodyPaddingRight;
   };
+}
+
+/** The selected model's tightest limit under the list, as the thread details panel reads it. */
+function ModelPickerLimitLine(props: {
+  environmentId: EnvironmentId | null;
+  instanceId: ProviderInstanceId;
+  model: string;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const limits = useLimitReader(props.environmentId);
+  const reading = limits.read(props.instanceId, props.model);
+  if (reading === null) return null;
+  const tone = limitTone(reading.left, false);
+  const resetsAt = limitResetsAt(reading);
+  const resetAt = resetsAt ? Date.parse(resetsAt) : Number.NaN;
+  const duration = resetAt > limits.now ? formatDuration(resetAt - limits.now, m) : null;
+  return (
+    // No intrinsic width, so a long line never widens the picker.
+    <p
+      data-model-picker-limit
+      className="w-0 min-w-full truncate border-t px-3 py-2 text-xs text-muted-foreground"
+    >
+      {reading.window.label}{" "}
+      <span
+        className={cn(
+          "tabular-nums",
+          tone === "error"
+            ? "text-error-foreground"
+            : tone === "warning"
+              ? "text-warning-foreground"
+              : undefined,
+        )}
+      >
+        {limits.showUsed
+          ? gt`${{ used: reading.displayed }}% used`
+          : gt`${{ left: reading.displayed }}% left`}
+      </span>
+      {duration ? ` · ${gt`resets in ${{ duration }}`}` : null}
+    </p>
+  );
 }
 
 /** What a docked effort column needs from its picker: the model it serves. */
@@ -346,6 +390,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           : (props.getModelDisabledReason?.(instanceId, model) ?? null)
       }
       onInstanceModelChange={handleInstanceModelChange}
+      showLimits={props.isComposerOwned === true}
       {...(docked
         ? {
             docked,
@@ -537,6 +582,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         {!docked ? props.footer : null}
         {props.selectedModels === undefined && !docked ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
+        ) : null}
+        {props.isComposerOwned && props.selectedModels === undefined ? (
+          <ModelPickerLimitLine
+            environmentId={props.environmentId}
+            instanceId={activeInstanceId}
+            model={selectedModel?.slug ?? props.model}
+          />
         ) : null}
       </PopoverPopup>
     </Popover>
