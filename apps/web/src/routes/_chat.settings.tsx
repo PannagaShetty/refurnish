@@ -1,27 +1,14 @@
-import { workspaceAreaProps, requestWorkspaceContentFocus } from "../lib/workspaceFocus";
-import {
-  Outlet,
-  createFileRoute,
-  useLocation,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { workspaceAreaProps } from "../lib/workspaceFocus";
+import { Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { resolveEventKeys } from "@t3tools/shared/keybindings";
-import { ArrowLeftIcon, RotateCcwIcon, XIcon } from "~/classicIcons";
+import { RotateCcwIcon } from "~/classicIcons";
 import { Button } from "../components/ui/button";
-import { closeOpenPopups } from "../components/ui/open-popups";
-import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
-import { getCommandPaletteOpener } from "../commandPaletteStore";
-import { isElectron } from "../env";
-import { registerCommands } from "../shortcuts/dispatcher";
-import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
-import { useCloseAppModal } from "../components/sidebar/mainAppLocation";
-import { SettingsList } from "../components/settings/SettingsColumn";
-import { SETTINGS_LABEL, settingsPageLabel } from "../components/settings/settingsPageLabels";
+import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
+import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
+import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
   SettingsScopeProvider,
   useSettingsScope,
@@ -40,7 +27,6 @@ import {
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
   isSettingsSearchScopeAvailable,
-  type SettingsPath,
 } from "../components/settings/settingsSearch";
 
 function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void }) {
@@ -155,27 +141,11 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
   return children;
 }
 
-// Detail pages linked from another page go back to it.
-const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/diagnostics": "/settings/maintenance",
-  "/settings/open-source-licenses": "/settings/about",
-};
-
-/**
- * Settings is one narrow column in the main pane, over the thread it opened from; the app
- * sidebar stays. `/settings` is the list (a search field over the everyday settings); every
- * other settings route is its page in the same column, behind a back arrow.
- */
 function SettingsContentLayout() {
   const gt = useGT();
-  const m = useMessages();
-  const router = useRouter();
-  const navigate = useNavigate();
-  const closeSettings = useCloseAppModal();
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
+  const navPathname = useLocation({ select: (location) => location.pathname });
   const pathname = useRenderedSettingsPathname();
-  const normalizedPathname = pathname.replace(/\/+$/, "");
-  const isList = normalizedPathname === "/settings";
   const { search, environment } = useSettingsScope();
   const contentScopeKey =
     pathname === "/settings/diagnostics" ||
@@ -184,231 +154,32 @@ function SettingsContentLayout() {
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
-  // Kept here so a page opened from the results comes back to them.
-  const [query, setQuery] = useState("");
-  const paneRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const focusSearchOnListRef = useRef(false);
-  // History entries past this one were opened inside settings; Back and Esc step through them.
-  const [openIndex] = useState(() => router.state.location.state.__TSR_index);
-  const [opener] = useState(
-    () =>
-      getCommandPaletteOpener() ??
-      (document.activeElement instanceof HTMLElement ? document.activeElement : null),
-  );
-  const pageLabel = settingsPageLabel(normalizedPathname);
-
-  const leaveSettings = () => {
-    // Closing unmounts a focused field without a blur; blur first so commit-on-blur rows commit.
-    blurFocusedWithin(paneRef.current);
-    void closeSettings();
-    requestAnimationFrame(() => {
-      if (opener?.isConnected && opener !== document.body && !opener.closest("[inert]")) {
-        opener.focus({ preventScroll: true });
-      } else {
-        requestWorkspaceContentFocus();
-      }
-    });
-  };
-  const goBack = () => {
-    if (router.state.location.state.__TSR_index > openIndex) {
-      router.history.back();
-      return;
-    }
-    void navigate({
-      to: SETTINGS_DETAIL_PAGE_PARENTS[normalizedPathname] ?? "/settings",
-      hash: "",
-      replace: true,
-    });
-  };
-  const focusSearch = () => {
-    if (isList) {
-      searchInputRef.current?.focus();
-      searchInputRef.current?.select();
-      return;
-    }
-    focusSearchOnListRef.current = true;
-    void navigate({ to: "/settings", hash: "", state: { settingsFromList: true } });
-  };
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the pane on open, as the modal it replaces did; popups opened before it would stay drawn over it
-  useEffect(() => {
-    closeOpenPopups();
-    paneRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the search field once the list renders after a search shortcut on a page
-  useEffect(() => {
-    if (!isList || !focusSearchOnListRef.current) return;
-    focusSearchOnListRef.current = false;
-    searchInputRef.current?.focus();
-  }, [isList]);
-
-  // Leaving a page unmounts a focused field during a commit, when React no longer delivers its
-  // blur, so commit-on-blur rows would drop what was typed. Blur text fields before the
-  // navigation renders; other controls keep their focus. Not onBeforeNavigate: the router skips
-  // it while a past redirect is still recorded.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- router listener that blurs a field before navigation unmounts it
-  useEffect(
-    () =>
-      router.subscribe("onBeforeLoad", ({ pathChanged }) => {
-        const focused = document.activeElement;
-        if (pathChanged && focused?.matches("input, textarea, [contenteditable]")) {
-          blurFocusedWithin(paneRef.current);
-        }
-      }),
-    [router],
-  );
-
-  // Esc steps back to where she was: out of a search, back to the list from a page opened
-  // there, else out of settings. It observes after every other scope, so menus, dialogs and
-  // fields that use Esc keep it.
-  const onEscape = useEffectEvent(() => {
-    if (isList && query) {
-      setQuery("");
-      return;
-    }
-    if (!isList && router.state.location.state.__TSR_index > openIndex) {
-      router.history.back();
-      return;
-    }
-    leaveSettings();
-  });
-  const onSearchShortcut = useEffectEvent(focusSearch);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the pane's Esc and search shortcuts with the app's key dispatcher
-  useEffect(() => {
-    const ownsKey = (event: KeyboardEvent) => {
-      const target = event.target;
-      if (target === document.body) return true;
-      return (
-        target instanceof Element &&
-        paneRef.current?.contains(target) === true &&
-        target.closest(PANE_KEY_OWNER_SELECTOR) === null
-      );
-    };
-    return registerCommands(
-      {},
-      {
-        observe: (event, consumed) => {
-          if (consumed || event.repeat || event.isComposing || event.keyCode === 229) return;
-          if (event.key === "Escape") {
-            if (!ownsKey(event)) return;
-            event.preventDefault();
-            onEscape();
-            return;
-          }
-          const eventKeys = resolveEventKeys(event);
-          const isFindShortcut =
-            eventKeys.has("f") &&
-            (event.metaKey || event.ctrlKey) &&
-            !event.altKey &&
-            !event.shiftKey;
-          // Shift is allowed only when the layout types "/" with it (German Shift+7); Shift on
-          // the physical Slash key types "?" or "," instead.
-          const isSlashShortcut =
-            eventKeys.has("/") &&
-            (event.key === "/" || !event.shiftKey) &&
-            !event.metaKey &&
-            !event.ctrlKey &&
-            !event.altKey;
-          if (!isFindShortcut && !isSlashShortcut) return;
-          if (!ownsKey(event)) return;
-          const target = event.target;
-          if (
-            isSlashShortcut &&
-            target instanceof HTMLElement &&
-            (target.tagName === "INPUT" ||
-              target.tagName === "TEXTAREA" ||
-              target.isContentEditable)
-          ) {
-            return;
-          }
-          event.preventDefault();
-          onSearchShortcut();
-        },
-      },
-    );
-  }, []);
 
   return (
-    <div
-      ref={paneRef}
-      {...contentArea}
-      tabIndex={-1}
-      role="region"
-      aria-label={gt`Settings`}
-      // Keyboard guards that skip dialogs exempt this, because settings owns its shortcuts.
-      data-app-modal=""
-      data-settings-pane=""
-      className="absolute inset-0 z-40 flex min-h-0 flex-col bg-background text-foreground outline-none"
-    >
-      <WorkspacePageHeader electron={isElectron}>
-        <h1 data-settings-pane-title="" className="min-w-0 flex-1 truncate">
-          {m(SETTINGS_LABEL)}
-        </h1>
-        <SharedTooltipTrigger
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={gt`Close settings`}
-              data-settings-pane-close=""
-              onClick={leaveSettings}
-            />
-          }
-          label={gt`Close (Esc)`}
-          side="bottom"
-        >
-          <XIcon />
-        </SharedTooltipTrigger>
-      </WorkspacePageHeader>
-      {isList ? (
-        <SettingsList query={query} onQueryChange={setQuery} searchInputRef={searchInputRef} />
-      ) : (
-        <>
-          <div className="mx-auto w-full max-w-2xl shrink-0 px-4 sm:px-5">
-            <div data-settings-page-header="">
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={gt`Back`}
-                    data-settings-page-back=""
-                    onClick={goBack}
-                  />
-                }
-                label={gt`Back`}
-                side="bottom"
-              >
-                <ArrowLeftIcon />
-              </SharedTooltipTrigger>
-              <h2>{pageLabel ? m(pageLabel) : null}</h2>
-              {normalizedPathname === "/settings/general" ? (
+    <AppRouteModal label={gt`Settings`}>
+      <div className="relative flex min-h-0 flex-1">
+        <SettingsSidebarNav pathname={navPathname} />
+        <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
+            <SettingsBreadcrumb pathname={pathname} />
+            <div className="ms-auto flex shrink-0 items-center gap-1">
+              {pathname === "/settings/general" ? (
                 <RestoreDeviceDefaultsButton
                   onRestored={() => setRestoreSignal((value) => value + 1)}
                 />
               ) : null}
+              <AppRouteModalClose />
             </div>
-          </div>
+          </header>
           <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
             <SettingsScopeBoundary pathname={pathname}>
               <Outlet />
             </SettingsScopeBoundary>
           </div>
-        </>
-      )}
-    </div>
+        </div>
+      </div>
+    </AppRouteModal>
   );
-}
-
-// Layers inside the pane that own their keys.
-const PANE_KEY_OWNER_SELECTOR =
-  '[role="dialog"]:not([data-app-modal]), [role="alertdialog"], [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal]), [role="menu"], [role="listbox"], [data-popup-open], [data-context-menu="true"], [data-keybinding-capture]';
-
-function blurFocusedWithin(container: HTMLElement | null) {
-  const focused = document.activeElement;
-  if (focused instanceof HTMLElement && container?.contains(focused)) focused.blur();
 }
 
 function SettingsRouteLayout() {
