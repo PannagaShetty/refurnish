@@ -165,6 +165,7 @@ import {
   type SidebarRowToken,
 } from "./sidebarRowLayout";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
+import { firstTextLine, useThreadAsk } from "./useThreadAsk";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -842,24 +843,6 @@ const INBOX_ATTENTION_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
   "limited",
 ]);
 
-// A detail line shows one line of text, so a long reply or error is cut before it reaches the DOM.
-const INBOX_REASON_MAX_LENGTH = 160;
-
-/** The first line of a reply or error that reads as text, without the markdown that starts it. */
-function inboxReasonLine(text: string | null | undefined): string | null {
-  if (!text) return null;
-  for (const raw of text.split("\n")) {
-    if (raw.trimStart().startsWith("```")) continue;
-    const line = raw
-      .replace(/^[\s#>*+|`-]+/, "")
-      .replaceAll("**", "")
-      .replaceAll("`", "")
-      .trim();
-    if (line.length > 0) return line.slice(0, INBOX_REASON_MAX_LENGTH);
-  }
-  return null;
-}
-
 /**
  * Why a thread sits where it does, from what the thread itself reports: the request it waits on,
  * its error, the work it waits for, or the first line of a reply nobody has read. Null for a read
@@ -912,7 +895,7 @@ function resolveInboxReason(
       )}`;
     }
     case "failed":
-      return inboxReasonLine(thread.runtime?.lastError) ?? gt`Failed`;
+      return firstTextLine(thread.runtime?.lastError) ?? gt`Failed`;
     case "limited":
       return gt`Usage limit reached`;
     case "waiting":
@@ -931,7 +914,7 @@ function resolveInboxReason(
       if (thread.hasActionableProposedPlan) return gt`Plan ready`;
       if (!input.isUnread) return statusLabel;
       const reply = thread.source.latestVisibleMessage;
-      return (reply?.role === "assistant" ? inboxReasonLine(reply.text) : null) ?? statusLabel;
+      return (reply?.role === "assistant" ? firstTextLine(reply.text) : null) ?? statusLabel;
     }
   }
 }
@@ -1409,6 +1392,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Snoozed and settled rows have their own wake and restore actions.
   const grouped = variant === "outline" && variantAction === "settle";
   const inboxStyle = (variant === "card" || grouped) && sidebarRowUsesInboxStyle(props.layout);
+  // A subagent has no row of its own: its ask shows on this parent's second line, naming it.
+  const ask = useThreadAsk({
+    threadRef,
+    enabled: inboxStyle && leaseLiveStatus && (status === "approval" || status === "input"),
+    ownAsk: thread.hasPendingApprovals || thread.hasPendingUserInput,
+    childAsk: thread.pendingSubagentRequest != null,
+  });
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -2110,7 +2100,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // Keep a single useful line. Project and machine remain available in the hover card.
     const project = props.project?.isScratch ? null : props.projectDisplayName?.trim();
     const machine = props.hidesEnvironment ? null : props.environmentLabel?.trim();
-    const detail = reason?.trim() || project || machine;
+    const childAsk =
+      ask?.childTitle != null && !pendingSync
+        ? { child: ask.childTitle, text: ask.text ?? reason?.trim() ?? "" }
+        : null;
+    const detail = childAsk
+      ? `${childAsk.child} · ${childAsk.text}`
+      : reason?.trim() || project || machine;
     const trailingBadges =
       runningTerminalIds.length > 0 ||
       subagentsBadge !== null ||
@@ -2222,7 +2218,27 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </div>
               {hasDetail ? (
                 <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
-                  {detail ? (
+                  {childAsk ? (
+                    <span
+                      className={cn(
+                        "flex min-w-0 items-center gap-1",
+                        trailingBadges &&
+                          "not-any-pointer-coarse:group-any-hover/sidebar-row:opacity-0 not-any-pointer-coarse:has-[+_:focus-within]:opacity-0",
+                      )}
+                    >
+                      {/* The child is named, but the ask keeps most of the line. */}
+                      <span
+                        className="max-w-1/2 shrink-0 truncate"
+                        dir={textDirection(childAsk.child)}
+                      >
+                        {childAsk.child}
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span className="min-w-0 truncate" dir={textDirection(childAsk.text)}>
+                        {childAsk.text}
+                      </span>
+                    </span>
+                  ) : detail ? (
                     <span
                       className={cn(
                         "min-w-0 truncate",

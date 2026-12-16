@@ -11,6 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
+  resolveThreadListRowStatus,
   resolveThreadListStatus,
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
@@ -84,6 +85,21 @@ export function shouldNavigateAfterThreadPark(input: {
       ? input.thread.settledOverride === "settled"
       : effectiveSnoozed(input.thread, { now: input.now }))
   );
+}
+
+/**
+ * Whether a thread gets a sidebar row of its own. Subagents and side chats never reach the list,
+ * and a task another environment delegated here lists under its parent. A delegated task whose
+ * parent this client cannot list has nowhere to show its ask, so it keeps a row only while it
+ * waits on the user. Search still finds every one of them.
+ */
+export function listsOwnSidebarRow(
+  thread: Pick<SidebarThreadSummary, "delegatedFrom"> &
+    Parameters<typeof resolveThreadListRowStatus>[0],
+): boolean {
+  if (thread.delegatedFrom == null) return true;
+  const status = resolveThreadListRowStatus(thread);
+  return status === "approval" || status === "input" || status === "action";
 }
 
 export const THREAD_JUMP_HINT_SHOW_DELAY_MS = 200;

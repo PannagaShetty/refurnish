@@ -211,6 +211,7 @@ import {
   deleteSelectedThreadEntries,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
+  listsOwnSidebarRow,
   orderItemsByPreferredIds,
   planSidebarGroupMove,
   threadGroupDestinations,
@@ -556,7 +557,11 @@ function useSidebarThreads(input: {
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
-  const { pinnedThreads, workingThreads, snoozedThreads, settledThreads } = partition;
+  // A subagent exists only as its parent; see listsOwnSidebarRow. Search still lists it.
+  const pinnedThreads = partition.pinnedThreads.filter(listsOwnSidebarRow);
+  const workingThreads = partition.workingThreads.filter(listsOwnSidebarRow);
+  const snoozedThreads = partition.snoozedThreads.filter(listsOwnSidebarRow);
+  const settledThreads = partition.settledThreads.filter(listsOwnSidebarRow);
   const [pinnedExpanded, setPinnedExpanded] = useLocalStorage(
     "classic:sidebar:pinned-expanded",
     true,
@@ -575,6 +580,7 @@ function useSidebarThreads(input: {
   const needsThreads: EnvironmentThreadShell[] = [];
   const activeThreads: EnvironmentThreadShell[] = [];
   for (const thread of partition.activeThreads) {
+    if (!listsOwnSidebarRow(thread)) continue;
     const status = resolveThreadListRowStatus(thread);
     const needs =
       folderGroups === null &&
@@ -674,6 +680,10 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    pinnedThreads,
+    workingThreads,
+    snoozedThreads,
+    settledThreads,
     visiblePinned,
     pinnedExpanded,
     togglePinned: () => setPinnedExpanded((value) => !value),
@@ -684,12 +694,11 @@ function useSidebarThreads(input: {
     toggleNeeds: () => setNeedsExpanded((value) => !value),
     threads,
     searchableThreads: [
-      ...pinnedThreads,
-      ...needsThreads,
-      ...activeThreads,
-      ...workingThreads,
-      ...snoozedThreads,
-      ...settledThreads,
+      ...partition.pinnedThreads,
+      ...partition.activeThreads,
+      ...partition.workingThreads,
+      ...partition.snoozedThreads,
+      ...partition.settledThreads,
     ],
     settledVisibleCount,
     settledCount,
