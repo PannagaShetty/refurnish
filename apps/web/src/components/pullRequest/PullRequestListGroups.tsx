@@ -39,7 +39,7 @@ function PullRequestGroupHeader({
   count: number;
 }) {
   const resolve = useMessages();
-  // The sidebar's section heading: a small muted label, its count, then one hairline.
+  // The sidebar's section heading: a small muted label and its count.
   return (
     <div
       data-pull-request-group={group.key}
@@ -49,7 +49,6 @@ function PullRequestGroupHeader({
         {resolve(group.label)}{" "}
         <span className="ms-1 text-inbox-detail font-normal tabular-nums opacity-80">{count}</span>
       </h2>
-      <span aria-hidden className="h-px min-w-2 flex-1 bg-line" />
     </div>
   );
 }

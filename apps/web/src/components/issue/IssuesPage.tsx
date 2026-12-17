@@ -657,7 +657,6 @@ export function IssuesPage() {
                   },
                 )}`}
               </span>
-              <span aria-hidden className="h-px min-w-2 flex-1 bg-line" />
             </h2>
             {!group.tracker.configured ? (
               <p className="px-3 text-xs text-ink-muted">
