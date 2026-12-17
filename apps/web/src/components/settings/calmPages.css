@@ -6,3 +6,16 @@
 :root {
   --calm-page-line: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
+
+/* Hairlines between grouped settings rows, inset to the same column as the rows' text. */
+[data-slot="settings-group"][data-settings-divided] > * + * {
+  background-image: linear-gradient(var(--calm-page-line), var(--calm-page-line));
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 1.5rem) 1px;
+}
+@media (min-width: 40rem) {
+  [data-slot="settings-group"][data-settings-divided] > * + * {
+    background-size: calc(100% - 2rem) 1px;
+  }
+}
