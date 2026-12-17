@@ -155,6 +155,11 @@ export function UsagePage() {
     setPreferences(next);
     saveUsagePagePreferences(next);
   };
+  // The chart's measure is remembered with the period. Older saves hold "limits", which charts cost.
+  const spendMetric = preferences.metric === "tokens" ? "tokens" : "cost";
+  const selectSpendMetric = (metric: "cost" | "tokens") => {
+    if (metric !== spendMetric) updatePreferences({ metric });
+  };
   const selectWindow = (days: number) => {
     if (!isUsageWindowDays(days)) return;
     updatePreferences({ windowDays: days });
@@ -250,7 +255,8 @@ export function UsagePage() {
   }, []);
 
   // The page's own shortcuts: the usage toggle closes it, the period shortcuts pick a period,
-  // and the Limits, Cost and Tokens shortcuts bring their part of the page into view.
+  // and the Limits, Cost and Tokens shortcuts bring their part of the page into view; Cost and
+  // Tokens also pick what the chart shows.
   const onUsageKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
@@ -274,6 +280,7 @@ export function UsagePage() {
     event.stopPropagation();
     if (period) selectWindow(period.days);
     if (metric) {
+      if (metric.value !== "limits") selectSpendMetric(metric.value);
       const section = metric.value === "limits" ? limitsRef.current : spendRef.current;
       section?.scrollIntoView({ block: "start" });
     }
@@ -465,6 +472,8 @@ export function UsagePage() {
                     merged={merged}
                     environments={shown.environments}
                     busy={spendBusy}
+                    metric={spendMetric}
+                    onMetricChange={selectSpendMetric}
                     periods={{
                       keys: periodKeys,
                       resolution: shownHourly ? "hour" : "day",

@@ -443,37 +443,68 @@
 [data-usage-stats] {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 8px 32px;
   margin: 0 0 14px;
 }
-[data-usage-stats] > div {
-  display: flex;
+[data-usage-stat],
+[data-usage-stat-pick] {
+  display: inline-flex;
   align-items: baseline;
   gap: 7px;
 }
-[data-usage-stats] dd {
-  order: -1;
-  margin: 0;
+[data-usage-stat] {
+  gap: 4px;
+}
+[data-usage-stat-figure] {
   font-size: 24px;
   line-height: 30px;
   font-weight: 500;
   letter-spacing: -0.01em;
 }
-[data-usage-stats] dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+[data-usage-stat-label] {
   color: var(--muted-foreground);
 }
+[data-usage-stat] > [data-usage-stat-figure] {
+  margin-inline-end: 3px;
+}
+/* Cost and tokens pick what the chart shows: the charted one at full ink, the other muted. */
+[data-usage-stat-pick] {
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 100ms ease-out,
+    color 100ms ease-out;
+}
+[data-usage-stat-pick][aria-pressed="false"] {
+  color: var(--muted-foreground);
+}
+[data-usage-stat-pick]:hover {
+  background: var(--usage-hover);
+}
+[data-usage-stat-pick][aria-pressed="false"]:hover {
+  color: var(--foreground);
+}
+[data-usage-stat-pick]:focus-visible {
+  background: var(--usage-press);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
 
-/* The daily chart: cost (140px) over tokens (100px), y labels in a gutter, dates under both. */
-[data-usage-charts] {
+/* The daily chart: one 200px plot, y labels in a gutter, the period's dates under it. */
+[data-usage-chart] {
   position: relative;
   margin: 0 0 18px;
   border-radius: 6px;
   outline: none;
 }
-[data-usage-charts]:focus-visible {
+[data-usage-chart]:focus-visible {
   box-shadow:
     0 0 0 4px var(--background),
     0 0 0 5px var(--ring);
@@ -482,9 +513,9 @@
   position: relative;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
-  grid-template-rows: 140px 100px auto;
+  grid-template-rows: 200px auto;
   column-gap: 8px;
-  row-gap: 14px;
+  row-gap: 6px;
 }
 [data-usage-chart-ticks] {
   position: relative;
@@ -492,33 +523,38 @@
   line-height: 14px;
   color: var(--muted-foreground);
 }
-[data-usage-chart-ticks] > span {
+[data-usage-chart-ticks] > [data-usage-measure-layer] {
+  position: absolute;
+  inset: 0;
+}
+[data-usage-chart-ticks] [data-usage-measure-layer] > span {
   position: absolute;
   right: 0;
   transform: translateY(-50%);
   white-space: nowrap;
 }
 [data-usage-plot] {
-  grid-column: 2;
+  position: relative;
   min-width: 0;
-}
-[data-usage-chart-ticks] {
-  grid-column: 1;
-}
-/* Placed explicitly: the overlay spans both plots and would push auto-placed cells aside. */
-[data-usage-chart-ticks][data-metric="cost"],
-[data-usage-plot][data-metric="cost"] {
-  grid-row: 1;
-}
-[data-usage-chart-ticks][data-metric="tokens"],
-[data-usage-plot][data-metric="tokens"] {
-  grid-row: 2;
 }
 [data-usage-plot] > svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+/* Both measures are drawn; switching crossfades the shown one in place. */
+[data-usage-measure-layer] {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+[data-usage-measure-layer][data-shown] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-usage-measure-layer] {
+    transition: none;
+  }
 }
 [data-usage-gridline] {
   stroke: var(--usage-grid);
@@ -533,19 +569,11 @@
 }
 [data-usage-chart-axis] {
   grid-column: 2;
-  grid-row: 3;
   display: flex;
   justify-content: space-between;
-  margin-top: -8px;
   font-size: 11px;
   line-height: 14px;
   color: var(--muted-foreground);
-}
-[data-usage-chart-overlay] {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  position: relative;
-  pointer-events: none;
 }
 
 /* The card for the hovered or keyed period sits beside the cursor line, away from the edge. */
@@ -553,6 +581,7 @@
   position: absolute;
   top: 0;
   z-index: 10;
+  pointer-events: none;
   display: flex;
   width: 248px;
   flex-direction: column;
@@ -803,7 +832,7 @@
     font-size: 20px;
     line-height: 26px;
   }
-  [data-usage-stats] dd {
+  [data-usage-stat-figure] {
     font-size: 20px;
   }
 }

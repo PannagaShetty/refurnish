@@ -24,7 +24,13 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { UsageShareBar } from "./UsageShareBar";
-import { SpendTable, UsageSpendCharts, curvePath, totalsByPeriod } from "./UsageSpendChart";
+import {
+  SpendTable,
+  UsageSpendChart,
+  curvePath,
+  totalsByPeriod,
+  type SpendMetric,
+} from "./UsageSpendChart";
 import {
   cacheHitRate,
   costPerMillionTokens,
@@ -56,13 +62,16 @@ function providerName(provider: UsageProviderKind) {
 }
 
 /**
- * The period's cost, tokens and cache savings on one line, then the daily chart (cost over
- * tokens, one area per provider), then one row per provider that opens to its models.
+ * The period's cost, tokens and cache savings on one line, then the daily chart (one area per
+ * provider) of whichever of cost or tokens was picked from that line, then one row per provider
+ * that opens to its models.
  */
 export function UsageSpend({
   merged,
   environments,
   periods,
+  metric,
+  onMetricChange,
   busy = false,
   onSetPrice,
 }: {
@@ -70,6 +79,9 @@ export function UsageSpend({
   /** The environments `merged` came from; a day, provider or model is merged again from them. */
   readonly environments: readonly EnvironmentUsageStatus[];
   readonly periods: SpendPeriods;
+  /** What the chart and the share bars show. */
+  readonly metric: SpendMetric;
+  readonly onMetricChange: (metric: SpendMetric) => void;
   readonly busy?: boolean;
   readonly onSetPrice: (model: string) => void;
 }) {
@@ -115,48 +127,63 @@ export function UsageSpend({
 
   return (
     <div data-usage-spend="" data-busy={busy ? "" : undefined} aria-busy={busy}>
-      <dl data-usage-stats="">
-        <div>
-          <dd>{usd(merged.costUsd)}</dd>
-          <dt>
-            <T>cost</T>
-            {unpricedShare > 0 ? (
-              <Popover>
-                <PopoverTrigger
-                  openOnHover
-                  render={<InlineButton tone="muted" />}
-                  aria-label={gt`Unpriced usage details`}
-                >
-                  <InfoIcon className="size-3" aria-hidden />
-                </PopoverTrigger>
-                <PopoverPopup side="top" tooltipStyle>
-                  <T>
-                    API estimate excludes{" "}
-                    <Var>{formatPercent(unpricedShare, undefined, locale)}</Var> unpriced records.
-                  </T>
-                </PopoverPopup>
-              </Popover>
-            ) : null}
-          </dt>
-        </div>
-        <div>
-          <dd>{tokens(merged.totalTokens)}</dd>
-          <dt>
-            <T>tokens</T>
-          </dt>
-        </div>
-        <div>
-          <dd>{usd(merged.costQuality.cacheSavingsUsd)}</dd>
-          <dt>
+      <div data-usage-stats="">
+        <span data-usage-stat="">
+          <button
+            type="button"
+            data-usage-stat-pick=""
+            aria-pressed={metric === "cost"}
+            onClick={() => onMetricChange("cost")}
+          >
+            <span data-usage-stat-figure="">{usd(merged.costUsd)}</span>
+            <span data-usage-stat-label="">
+              <T>cost</T>
+            </span>
+          </button>
+          {unpricedShare > 0 ? (
+            <Popover>
+              <PopoverTrigger
+                openOnHover
+                render={<InlineButton tone="muted" />}
+                aria-label={gt`Unpriced usage details`}
+              >
+                <InfoIcon className="size-3" aria-hidden />
+              </PopoverTrigger>
+              <PopoverPopup side="top" tooltipStyle>
+                <T>
+                  API estimate excludes <Var>{formatPercent(unpricedShare, undefined, locale)}</Var>{" "}
+                  unpriced records.
+                </T>
+              </PopoverPopup>
+            </Popover>
+          ) : null}
+        </span>
+        <span data-usage-stat="">
+          <button
+            type="button"
+            data-usage-stat-pick=""
+            aria-pressed={metric === "tokens"}
+            onClick={() => onMetricChange("tokens")}
+          >
+            <span data-usage-stat-figure="">{tokens(merged.totalTokens)}</span>
+            <span data-usage-stat-label="">
+              <T>tokens</T>
+            </span>
+          </button>
+        </span>
+        <span data-usage-stat="">
+          <span data-usage-stat-figure="">{usd(merged.costQuality.cacheSavingsUsd)}</span>
+          <span data-usage-stat-label="">
             <T>cache saved</T>
-          </dt>
-        </div>
-      </dl>
+          </span>
+        </span>
+      </div>
 
-      <UsageSpendCharts
+      <UsageSpendChart
         keys={periods.keys}
         byPeriod={byPeriod}
         providers={providers}
+        metric={metric}
         formatCost={usd}
         formatTokens={tokens}
         periodLabel={periodLabel}
@@ -186,7 +213,7 @@ export function UsageSpend({
           periodLabel={longPeriodLabel}
           format={(cost, count) => gt`${{ cost: usd(cost) }}, ${{ tokens: tokens(count) }} tokens`}
         />
-      </UsageSpendCharts>
+      </UsageSpendChart>
 
       <div data-usage-rows="">
         {providers.map((provider) => (
@@ -194,6 +221,7 @@ export function UsageSpend({
             key={provider}
             provider={provider}
             merged={merged}
+            metric={metric}
             breakdown={breakdown}
             periods={periods}
             open={expanded === provider}
@@ -313,9 +341,20 @@ function ShareCell({ share, color }: { readonly share: number; readonly color: s
   );
 }
 
+/** A part's share of a whole in the charted measure; cost falls back to tokens when unpriced. */
+function measureShare(
+  metric: SpendMetric,
+  part: { readonly costUsd: number; readonly totalTokens: number },
+  whole: { readonly costUsd: number; readonly totalTokens: number },
+) {
+  if (metric === "cost" && whole.costUsd > 0) return part.costUsd / whole.costUsd;
+  return whole.totalTokens > 0 ? part.totalTokens / whole.totalTokens : 0;
+}
+
 function ProviderRow({
   provider,
   merged,
+  metric,
   breakdown,
   periods,
   open,
@@ -324,6 +363,7 @@ function ProviderRow({
 }: {
   readonly provider: UsageProviderKind;
   readonly merged: MergedUsage;
+  readonly metric: SpendMetric;
   readonly breakdown: Breakdown;
   readonly periods: SpendPeriods;
   readonly open: boolean;
@@ -335,7 +375,8 @@ function ProviderRow({
   const presentation = PROVIDER_PRESENTATION[provider];
   const label = providerName(provider);
   const totals = merged.providers.find((entry) => entry.provider === provider);
-  const share = merged.costUsd > 0 ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
+  const share =
+    metric === "cost" && merged.costUsd > 0 ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
   return (
     <div data-usage-row="" data-open={open ? "" : undefined}>
       <button
@@ -365,6 +406,7 @@ function ProviderRow({
           provider={provider}
           sessions={totals?.sessions ?? 0}
           merged={merged}
+          metric={metric}
           breakdown={breakdown}
           periods={periods}
           onSetPrice={onSetPrice}
@@ -379,6 +421,7 @@ function ProviderDetail({
   provider,
   sessions,
   merged,
+  metric,
   breakdown,
   periods,
   onSetPrice,
@@ -387,14 +430,16 @@ function ProviderDetail({
   readonly provider: UsageProviderKind;
   readonly sessions: number;
   readonly merged: MergedUsage;
+  readonly metric: SpendMetric;
   readonly breakdown: Breakdown;
   readonly periods: SpendPeriods;
   readonly onSetPrice: (model: string) => void;
 }) {
   const usage = breakdown((bucket) => bucket.provider === provider);
-  const providerCost = merged.providers.find((entry) => entry.provider === provider)?.costUsd ?? 0;
-  const providerTokens =
-    merged.providers.find((entry) => entry.provider === provider)?.totalTokens ?? 0;
+  const providerTotals = merged.providers.find((entry) => entry.provider === provider) ?? {
+    costUsd: 0,
+    totalTokens: 0,
+  };
   const models = merged.models
     .filter((model) => model.provider === provider)
     .toSorted(
@@ -410,13 +455,7 @@ function ProviderDetail({
           usage={breakdown(
             (bucket) => bucket.provider === provider && bucket.model === model.model,
           )}
-          share={
-            providerCost > 0
-              ? model.costUsd / providerCost
-              : providerTokens > 0
-                ? model.totalTokens / providerTokens
-                : 0
-          }
+          share={measureShare(metric, model, providerTotals)}
           periods={periods}
           onSetPrice={onSetPrice}
         />

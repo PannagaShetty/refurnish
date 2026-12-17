@@ -14,11 +14,12 @@ import {
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 
 // The daily chart the usage page has always had: one smooth area per provider, layered from zero,
-// in the provider's color. Cost and tokens share one time axis, so a day lines up in both.
+// in the provider's color, showing cost or tokens.
 
 const VIEW_WIDTH = 960;
 const TICK_COUNT = 2;
 const PLOT_TOP = 6;
+const PLOT_HEIGHT = 200;
 
 export type SpendMetric = "cost" | "tokens";
 
@@ -159,90 +160,78 @@ export function spendSeries(
   return { series: series as readonly Series[], scale, stepX, toY };
 }
 
-function SpendPlot({
-  keys,
-  byPeriod,
-  providers,
-  metric,
-  height,
-  active,
-  format,
-}: {
-  readonly keys: readonly string[];
-  readonly byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>;
-  readonly providers: readonly UsageProviderKind[];
+type DrawnMeasure = ReturnType<typeof spendSeries> & {
   readonly metric: SpendMetric;
-  readonly height: number;
-  readonly active: number | null;
   readonly format: (value: number) => string;
-}) {
-  const { series, scale, stepX, toY } = spendSeries(keys, byPeriod, providers, metric, height);
-  const activeX = active === null ? null : keys.length < 2 ? VIEW_WIDTH / 2 : active * stepX;
+};
+
+/** One measure's gridlines, areas and lines, drawn in the shared plot. */
+function MeasureLayer({ drawn, shown }: { readonly drawn: DrawnMeasure; readonly shown: boolean }) {
+  const { series, scale, toY } = drawn;
   return (
-    <>
-      <div data-usage-chart-ticks="" data-metric={metric} aria-hidden>
-        {scale.ticks.map((tick) => (
-          <span key={tick} style={{ top: `${(toY(tick) / height) * 100}%` }}>
-            {tick === 0 ? "0" : format(tick)}
-          </span>
-        ))}
-      </div>
-      <div data-usage-plot="" data-metric={metric}>
-        <svg viewBox={`0 0 ${VIEW_WIDTH} ${height}`} preserveAspectRatio="none" aria-hidden>
-          {scale.ticks.map((tick) => (
-            <line
-              key={tick}
-              data-usage-gridline={tick === 0 ? "base" : ""}
-              x1={0}
-              x2={VIEW_WIDTH}
-              y1={toY(tick)}
-              y2={toY(tick)}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-          {series.map(({ provider, area }) => (
-            <path
-              key={provider}
-              d={area}
-              fill={PROVIDER_PRESENTATION[provider].color}
-              fillOpacity={0.12}
-            />
-          ))}
-          {series.map(({ provider, line }) => (
-            <path
-              key={provider}
-              d={line}
-              fill="none"
-              stroke={PROVIDER_PRESENTATION[provider].color}
-              strokeWidth={1.75}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-          {activeX === null ? null : (
-            <line
-              data-usage-chart-cursor=""
-              x1={activeX}
-              x2={activeX}
-              y1={0}
-              y2={height}
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-        </svg>
-      </div>
-    </>
+    <g data-usage-measure-layer="" data-metric={drawn.metric} data-shown={shown ? "" : undefined}>
+      {scale.ticks.map((tick) => (
+        <line
+          key={tick}
+          data-usage-gridline={tick === 0 ? "base" : ""}
+          x1={0}
+          x2={VIEW_WIDTH}
+          y1={toY(tick)}
+          y2={toY(tick)}
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+      {series.map(({ provider, area }) => (
+        <path
+          key={provider}
+          d={area}
+          fill={PROVIDER_PRESENTATION[provider].color}
+          fillOpacity={0.12}
+        />
+      ))}
+      {series.map(({ provider, line }) => (
+        <path
+          key={provider}
+          d={line}
+          fill="none"
+          stroke={PROVIDER_PRESENTATION[provider].color}
+          strokeWidth={1.75}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </g>
+  );
+}
+
+/** One measure's y labels, in the gutter beside the plot. */
+function MeasureTicks({ drawn, shown }: { readonly drawn: DrawnMeasure; readonly shown: boolean }) {
+  const { scale, toY, format } = drawn;
+  return (
+    <span
+      data-usage-measure-layer=""
+      data-metric={drawn.metric}
+      data-shown={shown ? "" : undefined}
+    >
+      {scale.ticks.map((tick) => (
+        <span key={tick} style={{ top: `${(toY(tick) / PLOT_HEIGHT) * 100}%` }}>
+          {tick === 0 ? "0" : format(tick)}
+        </span>
+      ))}
+    </span>
   );
 }
 
 /**
- * Cost over tokens on one time axis. Pointer hover or the arrow keys pick a period, which
- * highlights it in both plots and shows its card beside the cursor line.
+ * The period's cost or tokens as one chart. Both measures are drawn as layers, so switching
+ * crossfades between them in place. Pointer hover or the arrow keys pick a period, which shows
+ * its card beside the cursor line.
  */
-export function UsageSpendCharts({
+export function UsageSpendChart({
   keys,
   byPeriod,
   providers,
+  metric,
   formatCost,
   formatTokens,
   periodLabel,
@@ -253,6 +242,8 @@ export function UsageSpendCharts({
   readonly keys: readonly string[];
   readonly byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>;
   readonly providers: readonly UsageProviderKind[];
+  /** The measure the chart shows. */
+  readonly metric: SpendMetric;
   readonly formatCost: (value: number) => string;
   readonly formatTokens: (value: number) => string;
   /** The short axis label for a period. */
@@ -260,20 +251,29 @@ export function UsageSpendCharts({
   /** What a screen reader hears for a period. */
   readonly optionLabel: (index: number) => string;
   readonly renderCard: (index: number) => ReactNode;
-  /** Carried after the plots for screen readers, such as a table of the same figures. */
+  /** Carried after the plot for screen readers, such as a table of the same figures. */
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
   const baseId = useId();
-  const plotsRef = useRef<HTMLDivElement>(null);
+  const plotRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<number | null>(null);
   const count = keys.length;
   const ordered = PROVIDER_ORDER.filter((provider) => providers.includes(provider));
+  const measures: readonly DrawnMeasure[] = (
+    [
+      { metric: "cost", format: formatCost },
+      { metric: "tokens", format: formatTokens },
+    ] as const
+  ).map((measure) => ({
+    ...measure,
+    ...spendSeries(keys, byPeriod, ordered, measure.metric, PLOT_HEIGHT),
+  }));
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const plots = plotsRef.current;
-    if (plots === null || count === 0) return;
-    const bounds = plots.getBoundingClientRect();
+    const plot = plotRef.current;
+    if (plot === null || count === 0) return;
+    const bounds = plot.getBoundingClientRect();
     if (bounds.width === 0) return;
     const fraction = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width));
     const index = Math.min(count - 1, Math.round(fraction * (count - 1)));
@@ -297,6 +297,8 @@ export function UsageSpendCharts({
     setActive(next);
   };
   const at = active === null ? 0 : count < 2 ? 0.5 : active / (count - 1);
+  const stepX = measures[0]!.stepX;
+  const activeX = active === null ? null : count < 2 ? VIEW_WIDTH / 2 : active * stepX;
   const axis = [
     { edge: "start", key: keys[0] },
     { edge: "middle", key: keys[Math.floor((count - 1) / 2)] },
@@ -309,7 +311,8 @@ export function UsageSpendCharts({
       tabIndex={0}
       aria-label={gt`Cost and tokens by period`}
       aria-activedescendant={active === null ? undefined : `${baseId}-${active}`}
-      data-usage-charts=""
+      data-usage-chart=""
+      data-metric={metric}
       onPointerMove={onPointerMove}
       onPointerLeave={() => setActive(null)}
       onFocus={() => setActive((current) => current ?? count - 1)}
@@ -317,30 +320,31 @@ export function UsageSpendCharts({
       onKeyDown={onKeyDown}
     >
       <div data-usage-chart-grid="">
-        <SpendPlot
-          keys={keys}
-          byPeriod={byPeriod}
-          providers={ordered}
-          metric="cost"
-          height={140}
-          active={active}
-          format={formatCost}
-        />
-        <SpendPlot
-          keys={keys}
-          byPeriod={byPeriod}
-          providers={ordered}
-          metric="tokens"
-          height={100}
-          active={active}
-          format={formatTokens}
-        />
-        <div data-usage-chart-axis="" aria-hidden>
-          {axis.map(({ edge, key }) => (
-            <span key={edge}>{key === undefined ? "" : periodLabel(key)}</span>
+        <div data-usage-chart-ticks="" aria-hidden>
+          {measures.map((measure) => (
+            <MeasureTicks key={measure.metric} drawn={measure} shown={measure.metric === metric} />
           ))}
         </div>
-        <div ref={plotsRef} data-usage-chart-overlay="">
+        <div ref={plotRef} data-usage-plot="">
+          <svg viewBox={`0 0 ${VIEW_WIDTH} ${PLOT_HEIGHT}`} preserveAspectRatio="none" aria-hidden>
+            {measures.map((measure) => (
+              <MeasureLayer
+                key={measure.metric}
+                drawn={measure}
+                shown={measure.metric === metric}
+              />
+            ))}
+            {activeX === null ? null : (
+              <line
+                data-usage-chart-cursor=""
+                x1={activeX}
+                x2={activeX}
+                y1={0}
+                y2={PLOT_HEIGHT}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </svg>
           {active === null ? null : (
             <div
               aria-hidden
@@ -351,6 +355,11 @@ export function UsageSpendCharts({
               {renderCard(active)}
             </div>
           )}
+        </div>
+        <div data-usage-chart-axis="" aria-hidden>
+          {axis.map(({ edge, key }) => (
+            <span key={edge}>{key === undefined ? "" : periodLabel(key)}</span>
+          ))}
         </div>
       </div>
       {keys.map((key, index) => (

@@ -11,6 +11,7 @@ import {
 import { formatDayShort } from "@t3tools/shared/usageFormat";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 
@@ -43,6 +44,7 @@ import { mergeAnsweredUsage, type EnvironmentUsageStatus } from "../../state/usa
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
 import { UsageMeters } from "./UsageMeters";
 import { UsageSpend } from "./UsageSpend";
+import type { SpendMetric } from "./UsageSpendChart";
 import "./UsagePane.css";
 
 const environmentId = EnvironmentId.make("primary");
@@ -270,6 +272,21 @@ function spendEnvironments(): readonly EnvironmentUsageStatus[] {
   ];
 }
 
+// The page keeps the chart's measure in its saved preferences; here it is plain state.
+function Spend({ environments }: { readonly environments: readonly EnvironmentUsageStatus[] }) {
+  const [metric, setMetric] = useState<SpendMetric>("cost");
+  return (
+    <UsageSpend
+      merged={mergeAnsweredUsage(environments)}
+      environments={environments}
+      periods={{ keys: DAYS, resolution: "day", timeZone: "UTC", hour12: false }}
+      metric={metric}
+      onMetricChange={setMetric}
+      onSetPrice={() => {}}
+    />
+  );
+}
+
 async function renderUsage(providers: Record<string, readonly Account[]>) {
   state.config = Atom.make({ settings: { providerInstances: {} } });
   const environments = spendEnvironments();
@@ -283,12 +300,7 @@ async function renderUsage(providers: Record<string, readonly Account[]>) {
             <UsageMeters presentations={limitFixture(providers)} now={NOW} />
           </section>
           <section data-usage-section="">
-            <UsageSpend
-              merged={mergeAnsweredUsage(environments)}
-              environments={environments}
-              periods={{ keys: DAYS, resolution: "day", timeZone: "UTC", hour12: false }}
-              onSetPrice={() => {}}
-            />
+            <Spend environments={environments} />
           </section>
         </div>
       </div>
@@ -324,42 +336,68 @@ it("draws four accounts as one meter per provider with the picker's thresholds",
   const card = page.getByText("Even pace");
   await expect.element(card).toBeVisible();
 
-  // Under the meters: the period's three numbers, the daily chart (cost over tokens, one area and
-  // line per provider) and a row per provider plus every provider together.
+  // Under the meters: the period's three numbers, one daily chart (one area and line per
+  // provider) and a row per provider plus every provider together.
   const spend = screen.container.querySelector("[data-usage-spend]")!;
-  expect(spend.querySelectorAll("[data-usage-stats] > div")).toHaveLength(3);
+  expect(spend.querySelectorAll("[data-usage-stat]")).toHaveLength(3);
   await expect.element(screen.getByText("$412.80").first()).toBeVisible();
-  const plots = spend.querySelectorAll("[data-usage-plot]");
-  expect([...plots].map((plot) => plot.getAttribute("data-metric"))).toEqual(["cost", "tokens"]);
-  for (const plot of plots) expect(plot.querySelectorAll("path")).toHaveLength(6);
+  const chart = spend.querySelector<HTMLElement>("[data-usage-chart]")!;
+  const plot = chart.querySelector<HTMLElement>("[data-usage-plot]")!;
+  expect(spend.querySelectorAll("[data-usage-plot]")).toHaveLength(1);
+  expect(plot.getBoundingClientRect().height).toBe(200);
+  const shownLayer = () =>
+    plot.querySelector("[data-usage-measure-layer][data-shown]")?.getAttribute("data-metric");
+  expect(shownLayer()).toBe("cost");
+  expect(
+    plot.querySelector("[data-usage-measure-layer][data-shown]")!.querySelectorAll("path"),
+  ).toHaveLength(6);
   expect(spend.querySelectorAll("[data-usage-chart-axis] > span")).toHaveLength(3);
   expect(spend.querySelectorAll("[data-usage-row]")).toHaveLength(4);
-  expect(spend.querySelectorAll('[data-usage-charts] [role="option"]')).toHaveLength(30);
+  expect(chart.querySelectorAll('[role="option"]')).toHaveLength(30);
 
-  // A day, by pointer and then by keys, highlights in both plots and shows one card with its
-  // cost, providers, tokens by type and models.
-  const charts = spend.querySelector<HTMLElement>("[data-usage-charts]")!;
-  const overlay = charts.querySelector<HTMLElement>("[data-usage-chart-overlay]")!;
-  const bounds = overlay.getBoundingClientRect();
-  const chartBounds = charts.getBoundingClientRect();
-  await userEvent.hover(charts, {
+  // Cost is charted, so its number is pressed and Claude's share is of cost. Picking tokens
+  // redraws the same chart as tokens and the shares follow; cache saved is no button.
+  const costPick = screen.getByRole("button", { name: /^\$[\d.,]+ cost$/ });
+  const tokensPick = screen.getByRole("button", { name: /^[\d.,]+[KMB]? tokens$/ });
+  await expect.element(costPick).toHaveAttribute("aria-pressed", "true");
+  await expect.element(tokensPick).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: /cache saved/ }).elements()).toHaveLength(0);
+  const claudeShare = () =>
+    spend.querySelector("[data-usage-row] [data-usage-row-value]")?.textContent;
+  expect(claudeShare()).toBe("61%");
+  await tokensPick.click();
+  await expect.element(tokensPick).toHaveAttribute("aria-pressed", "true");
+  await expect.element(costPick).toHaveAttribute("aria-pressed", "false");
+  await vi.waitFor(() => expect(shownLayer()).toBe("tokens"));
+  expect(chart.getAttribute("data-metric")).toBe("tokens");
+  expect(claudeShare()).toBe("58%");
+
+  // A day, by pointer and then by keys, shows one card with its cost and tokens, providers,
+  // tokens by type and models, whichever measure is charted.
+  const bounds = plot.getBoundingClientRect();
+  const chartBounds = chart.getBoundingClientRect();
+  await userEvent.hover(chart, {
     position: {
       x: bounds.left - chartBounds.left + bounds.width * (22 / 29),
       y: bounds.top - chartBounds.top + 40,
     },
   });
-  await vi.waitFor(() => expect(charts.querySelector("[data-usage-day-card]")).not.toBeNull());
-  expect(charts.querySelectorAll("[data-usage-chart-cursor]")).toHaveLength(2);
-  const dayCard = charts.querySelector("[data-usage-day-card]")!;
+  await vi.waitFor(() => expect(chart.querySelector("[data-usage-day-card]")).not.toBeNull());
+  expect(chart.querySelectorAll("[data-usage-chart-cursor]")).toHaveLength(1);
+  const dayCard = chart.querySelector("[data-usage-day-card]")!;
   expect(dayCard.textContent).toContain(formatDayShort(DAYS[22]!));
+  expect(dayCard.textContent).toMatch(/\$[\d.]+/);
+  expect(dayCard.textContent).toContain("tokens");
   expect(dayCard.textContent).toContain("claude-opus-4-5");
   expect(dayCard.textContent).toContain("Cache read");
   await commands.resetPointer();
-  await vi.waitFor(() => expect(charts.querySelector("[data-usage-day-card]")).toBeNull());
-  charts.focus();
+  await vi.waitFor(() => expect(chart.querySelector("[data-usage-day-card]")).toBeNull());
+  await costPick.click();
+  await vi.waitFor(() => expect(shownLayer()).toBe("cost"));
+  chart.focus();
   await userEvent.keyboard("{ArrowLeft}");
-  await vi.waitFor(() => expect(charts.getAttribute("aria-activedescendant")).toMatch(/-28$/));
-  expect(charts.querySelector("[data-usage-day-card]")?.textContent).toContain(
+  await vi.waitFor(() => expect(chart.getAttribute("aria-activedescendant")).toMatch(/-28$/));
+  expect(chart.querySelector("[data-usage-day-card]")?.textContent).toContain(
     formatDayShort(DAYS[28]!),
   );
 });
