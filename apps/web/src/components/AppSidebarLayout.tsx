@@ -404,16 +404,14 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       data-sidebar-control=""
     >
       {showSidebar ? (
-        // Touch has no shortcut, so the toggle stays there. With a keyboard the open sidebar hides
-        // on its shortcut alone and this corner holds back and forward; once hidden, the toggle
-        // comes back so there is always a visible way to reopen it.
+        // Keep the sidebar toggle visible whether the sidebar is open or hidden so collapsing
+        // never requires a keyboard shortcut; in desktop Electron, back and forward sit beside it.
         <SharedTooltipTrigger
           render={
             <SidebarTrigger
               variant={isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"}
               className={cn(
                 "pointer-events-auto",
-                isSidebarVisible && "md:hidden",
                 isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
               )}
               aria-label={gt`Toggle main sidebar`}
@@ -459,7 +457,7 @@ function HistoryNavigationButton({
         <Button
           aria-label={label}
           className={cn(
-            "[-webkit-app-region:no-drag]",
+            "size-[var(--workspace-titlebar-control-size)]! [-webkit-app-region:no-drag]",
             onBackdrop && "relative top-auto translate-y-0",
           )}
           disabled={!enabled}
@@ -550,6 +548,7 @@ export function AppSidebarLayout({
               side="left"
               collapsible="offcanvas"
               data-app-sidebar=""
+              data-has-history-controls={isElectron ? "true" : undefined}
               {...sidebarArea}
               role="navigation"
               aria-label={gt`Threads`}

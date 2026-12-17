@@ -73,16 +73,18 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
           aria-label={gt`Toggle main sidebar`}
         />
       </div>
-      <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
-        {/* Room for the back and forward buttons the shell draws in this corner. */}
+      <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center overflow-hidden">
+        {/* Full-height spacer for the left titlebar controls so a wrapping badge clips off-row instead of covering them. */}
         <div
           className={cn(
-            "hidden md:ml-[var(--workspace-titlebar-content-left)] md:block",
-            isElectron && "w-(--workspace-titlebar-control-size)",
+            "hidden h-8 shrink-0 md:block",
+            isElectron
+              ? "w-[calc(var(--workspace-controls-left)+var(--workspace-titlebar-control-size)*3+0.375rem)]"
+              : "w-[var(--workspace-titlebar-content-left)]",
           )}
         />
         {pillLabel ? (
-          <div className="ml-1 flex h-7 items-center">
+          <div className="ml-2 flex h-8 shrink-0 items-center pr-1 md:ml-0">
             <Badge data-environment-identification="pill" size="sm" variant="secondary">
               {pillLabel}
             </Badge>
@@ -109,12 +111,18 @@ export function SidebarBrandWidthProbe({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-3"
+      className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-2"
       ref={observeWidth}
     >
-      <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
-        <div className="w-22" />
-        {isElectron ? <div className="w-2" /> : null}
+      <div
+        className={cn(
+          "flex shrink-0",
+          isElectron
+            ? "ml-[calc(var(--workspace-controls-left)+var(--workspace-titlebar-control-size)*3+0.375rem)]"
+            : "ml-[var(--workspace-titlebar-content-left)]",
+        )}
+      >
+        <div className="w-[6.25rem]" />
       </div>
     </div>
   );
