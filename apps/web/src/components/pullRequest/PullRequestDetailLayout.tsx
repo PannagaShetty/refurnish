@@ -41,6 +41,7 @@ export function PullRequestDetailHeaderBody({
   head,
   files,
   diffStat,
+  state,
 }: {
   title: ReactNode;
   author: ReactNode;
@@ -50,20 +51,23 @@ export function PullRequestDetailHeaderBody({
   head: ReactNode;
   files: ReactNode;
   diffStat: ReactNode;
+  /** The one sentence for where the pull request stands, with the action it calls for. */
+  state?: ReactNode;
 }) {
   const gt = useGT();
+  // Title, then one muted line: who, when, which branches and how much changed.
   return (
-    <div className="col-span-2 mt-1 min-w-0 px-4 pb-4">
+    <div className="col-span-2 mt-1 min-w-0 px-4 pb-3">
       {title}
-      <div className="mt-2 flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
+      <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
         <PullRequestMetaLine className="min-w-0 whitespace-nowrap">
           {author}
           {updated}
         </PullRequestMetaLine>
-        {checkout}
-      </div>
-      <div className="mt-4 flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-muted-foreground/70">
+        <span aria-hidden className="text-ink-faint">
+          ·
+        </span>
+        <span className="flex min-w-0 max-w-full items-center gap-1.5 font-mono text-ink-faint">
           {base}
           <ArrowLeftIcon
             aria-label={gt({
@@ -74,14 +78,50 @@ export function PullRequestDetailHeaderBody({
           />
           {head}
         </span>
-        <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2">
-          <span className="inline-flex min-w-16 items-baseline justify-end gap-1.5 tabular-nums">
+        <span aria-hidden className="text-ink-faint">
+          ·
+        </span>
+        <span className="inline-flex shrink-0 items-baseline gap-2">
+          <span className="inline-flex items-baseline gap-1.5 tabular-nums">
             <FileDiffIcon aria-hidden className="size-3.5 self-center" />
             {files}
           </span>
           {diffStat}
         </span>
+        {checkout}
       </div>
+      {state}
+    </div>
+  );
+}
+
+/**
+ * Where the pull request stands, in one sentence on a soft fill, and the action it calls for.
+ */
+export function PullRequestDetailStateLine({
+  sentence,
+  attention,
+  children,
+}: {
+  sentence: ReactNode;
+  /** It needs the reader: the sidebar's dot leads the sentence. */
+  attention: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      data-pull-request-state-line
+      className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill-hover py-2 ps-3 pe-2"
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-body font-strong text-ink">
+        {attention ? (
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+        ) : null}
+        <span className="min-w-0">{sentence}</span>
+      </span>
+      {children ? (
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">{children}</span>
+      ) : null}
     </div>
   );
 }
@@ -114,14 +154,16 @@ export function PullRequestDetailTabBar<Tab extends string>({
   useEffect(() => () => clearTimeout(pointerIntent.current), []);
   return (
     <nav
-      className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/60 px-4 py-2"
+      className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 border-t border-line px-4 py-2"
       aria-label={gt`Pull request tabs`}
+      data-calm-tabs
       inert={inert}
     >
+      {/* Quiet text tabs: muted words, the chosen one on the fill tint, no bar and no accent. */}
       <ToggleGroup
         className="shrink-0"
-        size="segmented"
-        variant="segmented"
+        size="sm"
+        variant="default"
         value={[value]}
         onValueChange={(next) => {
           const nextTab = tabs.find((item) => item.value === next[0])?.value;
@@ -132,6 +174,7 @@ export function PullRequestDetailTabBar<Tab extends string>({
           <Toggle
             key={tab.value}
             value={tab.value}
+            variant="pill"
             onPointerEnter={
               onTabIntent
                 ? () => {

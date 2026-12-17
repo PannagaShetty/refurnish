@@ -103,6 +103,7 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import {
   PullRequestChecksStatusLine,
   PullRequestDetailHeaderBody,
+  PullRequestDetailStateLine,
   PullRequestPrivateBadge,
   PullRequestDetailTabBar,
 } from "./PullRequestDetailLayout";
@@ -188,9 +189,11 @@ import {
   pullRequestChecksState,
   pullRequestChecksStatePresentation,
   pullRequestReviewOutcomeToneClassName,
+  pullRequestStateSentence,
   resolvePullRequestState,
   summarizePullRequestChecks,
 } from "./pullRequestPresentation";
+import { pullRequestNeed } from "./pullRequestList.logic";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestGuideTab } from "./PullRequestGuideTab";
 import { guideRunKey, useGuideRunStore } from "./guide/guideRunStore";
@@ -1784,6 +1787,61 @@ export function PullRequestDetailPanel({
 
   const detailFailure = detailQuery.failure;
   const settingsProvider = pullRequestAuthenticationSettingsProvider(detailFailure);
+  // The action the state calls for: approving, merging, readying or resolving conflicts. It sits
+  // with the state sentence, and moves to the header's toolbar once the header condenses.
+  const stateActions = detail ? (
+    <>
+      {viewerReview !== null ? (
+        <PullRequestApproveAction
+          key={pullRequestKey}
+          environmentId={environmentId}
+          reference={reference}
+          pullRequestKey={pullRequestKey}
+          headSha={shownHeadSha}
+          viewerReview={viewerReview}
+          reviewsReadAt={activityQuery.dataUpdatedAt}
+          emphasized={
+            !approvalAdvisory &&
+            !stackOwnsMerge &&
+            primaryAction !== "merge" &&
+            primaryAction !== "enable-auto-merge"
+          }
+          approvalAdvisory={approvalAdvisory}
+          onFinishReview={() => setOpenReviewRequest((count) => count + 1)}
+          onApproved={refreshDetail}
+        />
+      ) : null}
+      <PullRequestPrimaryAction
+        mergeBlockedReason={mergeBlockedReason}
+        pullRequestKey={pullRequestKey}
+        primaryAction={primaryAction}
+        autoMergeArmed={autoMergeArmed}
+        armedAutoMergeLabel={armedAutoMergeLabel}
+        pendingAutoMergeLabel={pendingAutoMergeLabel}
+        selectedMergeMethod={selectedMergeMethod}
+        selectedMergeMethodLabel={selectedMergeMethodLabel}
+        statePresentation={statePresentation}
+        pendingAction={pendingAction}
+        perform={perform}
+        resolveConflicts={resolveConflictsControl}
+      />
+    </>
+  ) : null;
+  const viewerLogin = detail?.viewer?.trim().toLowerCase();
+  const stateNeed = detail
+    ? pullRequestNeed(
+        {
+          state: detail.state,
+          isDraft: detail.isDraft,
+          author: detail.author,
+          mergeability: detail.mergeability,
+          ...(detail.reviewDecision ? { reviewDecision: detail.reviewDecision } : {}),
+          ...(checksState === null ? {} : { checksState }),
+          viewerReviewRequested: matchingListEntry?.viewerReviewRequested === true,
+        },
+        viewerLogin ? viewerLogin : null,
+      )
+    : null;
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col bg-background">
@@ -1864,40 +1922,7 @@ export function PullRequestDetailPanel({
                   }}
                 />
               ) : null}
-              {viewerReview !== null ? (
-                <PullRequestApproveAction
-                  key={pullRequestKey}
-                  environmentId={environmentId}
-                  reference={reference}
-                  pullRequestKey={pullRequestKey}
-                  headSha={shownHeadSha}
-                  viewerReview={viewerReview}
-                  reviewsReadAt={activityQuery.dataUpdatedAt}
-                  emphasized={
-                    !approvalAdvisory &&
-                    !stackOwnsMerge &&
-                    primaryAction !== "merge" &&
-                    primaryAction !== "enable-auto-merge"
-                  }
-                  approvalAdvisory={approvalAdvisory}
-                  onFinishReview={() => setOpenReviewRequest((count) => count + 1)}
-                  onApproved={refreshDetail}
-                />
-              ) : null}
-              <PullRequestPrimaryAction
-                mergeBlockedReason={mergeBlockedReason}
-                pullRequestKey={pullRequestKey}
-                primaryAction={primaryAction}
-                autoMergeArmed={autoMergeArmed}
-                armedAutoMergeLabel={armedAutoMergeLabel}
-                pendingAutoMergeLabel={pendingAutoMergeLabel}
-                selectedMergeMethod={selectedMergeMethod}
-                selectedMergeMethodLabel={selectedMergeMethodLabel}
-                statePresentation={statePresentation}
-                pendingAction={pendingAction}
-                perform={perform}
-                resolveConflicts={resolveConflictsControl}
-              />
+              {condensed ? stateActions : null}
               {checkoutControl}
               <PullRequestActionsMenu
                 environmentId={environmentId}
@@ -2132,7 +2157,7 @@ export function PullRequestDetailPanel({
                       }}
                       copyLabel={gt`Copy checkout command`}
                       copiedLabel={gt`Checkout command copied`}
-                      className="ml-auto font-mono"
+                      className="font-mono"
                       tooltipSide="bottom"
                       onError={(error) => reportCheckoutCommandError(error, resolve)}
                     />
@@ -2187,6 +2212,18 @@ export function PullRequestDetailPanel({
                     className="shrink-0 font-mono text-xs"
                     eager
                   />
+                }
+                state={
+                  <PullRequestDetailStateLine
+                    attention={stateNeed !== null}
+                    sentence={pullRequestStateSentence(
+                      { ...detail, checksState },
+                      stateNeed,
+                      resolve,
+                    )}
+                  >
+                    {condensed ? null : stateActions}
+                  </PullRequestDetailStateLine>
                 }
               />
             ) : null}
