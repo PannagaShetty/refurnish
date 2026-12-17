@@ -3002,14 +3002,15 @@ code {
   --focus-ring: color-mix(in srgb, var(--foreground) 45%, transparent);
   --control-height: 1.75rem;
   --row-height: 2rem;
-  --float-shadow: 0 0 0 1px var(--line), 0 8px 24px -12px rgb(0 0 0 / 24%);
+  /* The soft drop under anything that floats. Its hairline is the surface's border. */
+  --float-shadow: 0 8px 24px -12px rgb(0 0 0 / 24%);
   --duration-hover: 100ms;
   --duration-open: 160ms;
 
   @variant dark {
     --fill-hover: color-mix(in srgb, var(--foreground) 8%, transparent);
     --fill-active: color-mix(in srgb, var(--foreground) 12%, transparent);
-    --float-shadow: 0 0 0 1px var(--line), 0 12px 32px -12px rgb(0 0 0 / 70%);
+    --float-shadow: 0 12px 32px -12px rgb(0 0 0 / 70%);
   }
 }
 
