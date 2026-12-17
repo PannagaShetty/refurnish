@@ -87,7 +87,7 @@ function LabsWarning({ targetHash }: { readonly targetHash: string }) {
         className="dialog-glass w-full max-w-md rounded-2xl border p-6"
       >
         <FlaskConicalIcon className="size-6 text-muted-foreground" aria-hidden />
-        <h2 id="labs-warning-title" className="mt-4 text-lg leading-tight font-semibold">
+        <h2 id="labs-warning-title" className="mt-4 text-lg leading-tight font-medium">
           <T>Labs features are not stable</T>
         </h2>
         <div id="labs-warning-description" className="mt-2 space-y-2 text-sm text-muted-foreground">

@@ -1,3 +1,4 @@
+import "./calmPages.css";
 import { SettingsGroup } from "./SettingsGroup";
 import { textDirection } from "../../textDirection";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
@@ -217,9 +218,19 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
   );
 }
 
+/** Section headings inside a settings page: a small muted label, never a second title. */
+export const SETTINGS_SECTION_HEADING_CLASSNAME =
+  "flex min-h-7 items-center gap-2 text-xs font-medium text-muted-foreground [&_svg]:size-3.5";
+
+/** The hairline that runs from a section heading to the end of the column. */
+export function SettingsSectionRule() {
+  return <span aria-hidden className="h-px min-w-4 flex-1 bg-(--calm-page-line)" />;
+}
+
 export function SettingsSection({
   title,
   hideTitle = false,
+  pageTitle = false,
   icon,
   titleAction,
   headerAction,
@@ -231,6 +242,8 @@ export function SettingsSection({
 }: Omit<ComponentPropsWithoutRef<"section">, "title"> & {
   title: ReactNode;
   hideTitle?: boolean;
+  /** The section titles its page (a provider's own step), so it keeps the page title's size. */
+  pageTitle?: boolean;
   icon?: ReactNode;
   titleAction?: ReactNode;
   headerAction?: ReactNode;
@@ -253,10 +266,16 @@ export function SettingsSection({
       ) : (
         <div
           data-settings-scroll-target
-          className="flex min-h-7 flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 sm:px-4"
+          className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-3 sm:px-4"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground">
+            <h2
+              className={
+                pageTitle
+                  ? "flex min-h-7 items-center gap-2 text-sm font-medium text-foreground/95"
+                  : SETTINGS_SECTION_HEADING_CLASSNAME
+              }
+            >
               {icon}
               <span dir={typeof title === "string" ? textDirection(title) : undefined}>
                 {title}
@@ -264,6 +283,7 @@ export function SettingsSection({
             </h2>
             {titleAction}
           </div>
+          {pageTitle ? <div className="min-w-0 flex-1" /> : <SettingsSectionRule />}
           {headerAction ? (
             <div className="flex min-h-7 min-w-7 items-center justify-end">{headerAction}</div>
           ) : null}
@@ -515,7 +535,7 @@ export function SettingsRow({
       <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
-            <h3 id={titleId} className="min-w-0 text-sm font-medium text-foreground">
+            <h3 id={titleId} className="min-w-0 text-inbox-title font-medium text-foreground">
               {title}
             </h3>
             {renderedReset ? (

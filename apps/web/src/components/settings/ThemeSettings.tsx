@@ -42,6 +42,7 @@ import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
+import { SETTINGS_SECTION_HEADING_CLASSNAME, SettingsSectionRule } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
 import {
@@ -880,14 +881,16 @@ export function ThemeLibrary({
     <div className="space-y-3">
       {/* Each half is its own search result, so the settings list can show one without the other. */}
       <div id={setting("color-scheme").id} className="space-y-3">
-        <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
-          {setting("color-scheme").title}
-        </h3>
+        <div className="flex min-h-7 items-center gap-2 px-3 sm:px-4">
+          <h3 className={SETTINGS_SECTION_HEADING_CLASSNAME}>{setting("color-scheme").title}</h3>
+          <SettingsSectionRule />
+        </div>
         {renderModeTiles()}
       </div>
       <div id={setting("theme").id} className="space-y-3">
-        <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 pt-5 sm:px-4">
-          <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
+        <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-2 px-3 pt-5 sm:px-4">
+          <h3 className={SETTINGS_SECTION_HEADING_CLASSNAME}>{setting("theme").title}</h3>
+          <SettingsSectionRule />
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               size="xs"

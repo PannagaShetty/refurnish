@@ -1,0 +1,8 @@
+/*
+ * Calm page layouts: settings, pull requests and issues.
+ * One hairline for every divider on these pages. When the shared `--line` token lands in
+ * index.css, this becomes `--calm-page-line: var(--line);`.
+ */
+:root {
+  --calm-page-line: color-mix(in srgb, var(--foreground) 8%, transparent);
+}

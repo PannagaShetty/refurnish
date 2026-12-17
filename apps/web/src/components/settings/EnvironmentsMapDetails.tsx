@@ -244,7 +244,7 @@ export function FleetDetails(props: FleetDetailsProps) {
 function Heading({ children, detail }: { children: ReactNode; detail?: ReactNode }) {
   return (
     <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      <h3 className="text-sm font-medium text-foreground">{children}</h3>
+      <h3 className="text-inbox-title font-medium text-foreground">{children}</h3>
       {detail ? <span className="text-muted-foreground">{detail}</span> : null}
     </div>
   );

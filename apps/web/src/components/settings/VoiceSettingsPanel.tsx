@@ -129,10 +129,12 @@ import { AdvancedSettings, useAdvancedSettingsOpen } from "./AdvancedSettings";
 import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SETTINGS_SECTION_HEADING_CLASSNAME,
   SettingsPageContainer,
   SettingsRow,
   SettingsSearchTarget,
   SettingsSection,
+  SettingsSectionRule,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
@@ -1083,9 +1085,10 @@ function SpeechModelSummaryRow({
 function AdvancedGroup(props: { title: string; id?: string; children: ReactNode }) {
   return (
     <SettingsSearchTarget id={props.id} role="group" aria-label={props.title}>
-      <h3 className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground sm:px-4">
-        {props.title}
-      </h3>
+      <div className="flex items-center gap-2 px-3 pt-4 pb-1 sm:px-4">
+        <h3 className={SETTINGS_SECTION_HEADING_CLASSNAME}>{props.title}</h3>
+        <SettingsSectionRule />
+      </div>
       <div className="*:not-first:border-t *:not-first:border-border/50">{props.children}</div>
     </SettingsSearchTarget>
   );
