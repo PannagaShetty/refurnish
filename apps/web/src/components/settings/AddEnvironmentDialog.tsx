@@ -400,7 +400,7 @@ export function AddEnvironmentDialog({
           "group flex min-h-24 items-start gap-3 rounded-lg border p-4 text-left",
           selected
             ? "border-primary/50 bg-primary/5 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2 forced-colors:focus-visible:outline-4 forced-colors:focus-visible:-outline-offset-4"
-            : "border-border/60 hover:bg-muted/40",
+            : "border-(--calm-page-line) hover:bg-muted/40",
         )}
         disabled={isAddingSavedBackend}
         onClick={() => {
@@ -414,7 +414,7 @@ export function AddEnvironmentDialog({
               "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border",
               selected
                 ? "border-primary/30 bg-primary/10 text-primary"
-                : "border-border/70 bg-background text-muted-foreground group-hover:text-foreground",
+                : "border-(--calm-page-line) bg-background text-muted-foreground group-hover:text-foreground",
             )}
           >
             {input.icon}

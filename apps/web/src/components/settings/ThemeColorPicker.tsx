@@ -169,7 +169,7 @@ function ThemeColorPickerPanel({
 
   return (
     <div className="w-72">
-      <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
+      <div className="flex items-center justify-between border-b border-(--calm-page-line) px-4 py-3">
         <div className="min-w-0">
           <p className="truncate text-xs font-medium text-foreground">{label}</p>
           <p className="text-2xs text-muted-foreground">
@@ -199,7 +199,7 @@ function ThemeColorPickerPanel({
             <span className="px-1 text-3xs font-medium uppercase tracking-widest text-muted-foreground">
               HEX
             </span>
-            <span className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2 focus-within:border-ring">
+            <span className="flex min-w-0 items-center gap-2 rounded-lg border border-(--calm-page-line) bg-background px-2 focus-within:border-ring">
               <span
                 className="size-3.5 shrink-0 rounded-full"
                 style={{ backgroundColor: currentColor }}
@@ -225,7 +225,7 @@ function ThemeColorPickerPanel({
             <span className="px-1 text-3xs font-medium uppercase tracking-widest text-muted-foreground">
               RGB
             </span>
-            <span className="flex min-w-0 items-center rounded-lg border border-input bg-background px-2 focus-within:border-ring">
+            <span className="flex min-w-0 items-center rounded-lg border border-(--calm-page-line) bg-background px-2 focus-within:border-ring">
               <input
                 aria-label={gt`${{ label }} picker RGB value`}
                 className="h-8 min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none"
