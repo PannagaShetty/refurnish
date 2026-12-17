@@ -664,6 +664,9 @@
   [data-slot="combobox-trigger"]:has(> [data-branch-glyph]) {
   margin-inline-start: -4px;
   padding-inline-start: 2px;
+  /* The pull left narrows the wrapper the trigger's max-width is a percentage of, which cut
+     "main" to "m…"; give those 4px back. */
+  max-width: calc(100% + 4px);
   & > [data-branch-glyph] {
     display: none;
   }
