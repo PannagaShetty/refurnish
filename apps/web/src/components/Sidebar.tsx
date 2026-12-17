@@ -2650,17 +2650,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     items.push({ kind: "marker", marker: "pinned-divider" });
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...rowsOf(activeThreads, "active"));
-    // Snoozed and settled threads leave the list. Search finds them, and the footer menu and the
-    // command palette ("Show snoozed threads", "Show settled threads") open them here under a
-    // heading that closes them again. Closed, a shelf lists only the open thread, so it never vanishes.
-    if (snoozedShelfExpanded && snoozedThreads.length > 0) {
+    // Snoozed and settled threads stay out of the list under their own collapsed headings, the
+    // way main draws them. A click on the heading or the command palette ("Show snoozed threads",
+    // "Show settled threads") opens one. Closed, a shelf lists only the open thread.
+    if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
     }
     items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
-    if (settledShelfExpanded) {
-      items.push({ kind: "marker", marker: "settled-header" });
-      items.push({ kind: "marker", marker: "settled-placeholder" });
-    }
+    items.push({ kind: "marker", marker: "settled-header" });
+    items.push({ kind: "marker", marker: "settled-placeholder" });
     items.push(...rowsOf(renderedSettledThreads, "settled"));
     return items;
   })();
@@ -4592,7 +4590,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         settledCount={settledCount}
         snoozedCount={snoozedThreads.length}
         isElectron={isElectron}
-        machine={primaryEnvironmentId ? environmentLabelById.get(primaryEnvironmentId) : undefined}
       />
     </SidebarFolderDrop>
   );
