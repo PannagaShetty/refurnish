@@ -12,9 +12,9 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
-  // Settings is a pane over the thread it opened from; Usage is a modal over the whole app.
+  // Settings and Usage are panes over the thread they opened from.
   const settingsOpen = useMatches({
-    select: (matches) => matches.some((match) => isSettingsPage(match.pathname)),
+    select: (matches) => matches.some((match) => isPanePage(match.pathname)),
   });
   const settingsPane = modalOpen && settingsOpen ? <Outlet /> : null;
   return (
@@ -35,8 +35,13 @@ function ChatRouteLayout() {
   );
 }
 
-function isSettingsPage(pathname: string) {
-  return pathname === "/settings" || pathname.startsWith("/settings/");
+function isPanePage(pathname: string) {
+  return (
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/") ||
+    pathname === "/usage" ||
+    pathname === "/usage/"
+  );
 }
 
 export const Route = createFileRoute("/_chat")({
