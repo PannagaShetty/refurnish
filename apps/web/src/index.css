@@ -3012,3 +3012,14 @@ code {
     --float-shadow: 0 0 0 1px var(--line), 0 12px 32px -12px rgb(0 0 0 / 70%);
   }
 }
+
+/* Calm controls: no blue for focus or "on". Focus everywhere is the composer's neutral ring
+   (themes used to set it from their accent), and the settings slider fills with ink instead of
+   the theme's action color. The theme selector repeats here so this outranks the theme block. */
+:root,
+html[data-theme-id]:not([data-theme-id=""]) {
+  --ring: var(--focus-ring);
+}
+.settings-slider {
+  --primary: var(--action);
+}
