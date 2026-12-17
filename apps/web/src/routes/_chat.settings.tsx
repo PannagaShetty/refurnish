@@ -29,7 +29,8 @@ import { isElectron } from "../env";
 import { registerCommands } from "../shortcuts/dispatcher";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useCloseAppModal } from "../components/sidebar/mainAppLocation";
-import { SettingsList } from "../components/settings/SettingsColumn";
+import { SettingsList, SettingsSlot } from "../components/settings/SettingsColumn";
+import { SettingsStepFrame, prefersReducedMotion } from "../components/settings/SettingsSteps";
 import { SETTINGS_LABEL, settingsPageLabel } from "../components/settings/settingsPageLabels";
 import {
   SettingsScopeProvider,
@@ -266,6 +267,13 @@ function SettingsContentLayout() {
   }, []);
 
   const stepKey = `${normalizedPathname}:${providerInstanceId ?? ""}`;
+  const stepDepth = isList
+    ? 0
+    : providerInstanceId || normalizedPathname in SETTINGS_DETAIL_PAGE_PARENTS
+      ? 2
+      : 1;
+  // A provider's own step keeps the providers title; its first section names the provider.
+  const paneTitle = isList || !pageLabel ? m(SETTINGS_LABEL) : m(pageLabel);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the search field once the list renders after a search shortcut on a page
   useEffect(() => {
@@ -374,23 +382,22 @@ function SettingsContentLayout() {
     >
       <FocusPaneOnStep key={stepKey} paneRef={paneRef} />
       <WorkspacePageHeader electron={isElectron}>
-        {isList ? (
-          <h1 data-settings-pane-title="" className="min-w-0 flex-1 truncate">
-            {m(SETTINGS_LABEL)}
-          </h1>
-        ) : (
-          <div className="flex min-w-0 flex-1 items-center">
-            <button
-              type="button"
-              data-settings-page-back=""
-              aria-label={gt`Back to ${{ page: backLabel }}`}
-              onClick={goBack}
-            >
-              <ChevronLeftIcon aria-hidden />
-              <span>{backLabel}</span>
-            </button>
-          </div>
-        )}
+        {/* One header for every step: the back step's place is kept on the list, and the title
+            changes in place, so nothing in it moves between the list and a page. */}
+        <div className="flex min-w-0 flex-1 items-center">
+          {/* No tooltip: one showing under a resting pointer would take the next Esc. */}
+          <button
+            type="button"
+            data-settings-page-back=""
+            aria-label={gt`Back to ${{ page: backLabel }}`}
+            aria-hidden={isList || undefined}
+            inert={isList}
+            onClick={goBack}
+          >
+            <ChevronLeftIcon aria-hidden />
+          </button>
+          <SettingsPaneTitle text={paneTitle} />
+        </div>
         <SharedTooltipTrigger
           render={
             <Button
@@ -407,31 +414,63 @@ function SettingsContentLayout() {
           <XIcon />
         </SharedTooltipTrigger>
       </WorkspacePageHeader>
-      {isList ? (
-        <SettingsList query={query} onQueryChange={setQuery} searchInputRef={searchInputRef} />
-      ) : (
-        <>
-          {/* A provider's own step is titled by its first section. */}
-          {providerInstanceId ? null : (
-            <div className="mx-auto w-full max-w-2xl shrink-0 px-4 sm:px-5">
-              <div data-settings-page-header="">
-                <h2>{pageLabel ? m(pageLabel) : null}</h2>
-                {normalizedPathname === "/settings/general" ? (
-                  <RestoreDeviceDefaultsButton
-                    onRestored={() => setRestoreSignal((value) => value + 1)}
-                  />
-                ) : null}
-              </div>
+      <SettingsStepFrame stepKey={stepKey} depth={stepDepth}>
+        {isList ? (
+          <SettingsList query={query} onQueryChange={setQuery} searchInputRef={searchInputRef} />
+        ) : (
+          <>
+            {/* The search field's place on the list: the page's own actions, if it has any. */}
+            <SettingsSlot>
+              {normalizedPathname === "/settings/general" ? (
+                <RestoreDeviceDefaultsButton
+                  onRestored={() => setRestoreSignal((value) => value + 1)}
+                />
+              ) : null}
+            </SettingsSlot>
+            <div
+              key={`${contentScopeKey}:${restoreSignal}`}
+              className="min-h-0 flex flex-1 flex-col"
+            >
+              <SettingsScopeBoundary pathname={pathname}>
+                <Outlet />
+              </SettingsScopeBoundary>
             </div>
-          )}
-          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
-            <SettingsScopeBoundary pathname={pathname}>
-              <Outlet />
-            </SettingsScopeBoundary>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </SettingsStepFrame>
     </div>
+  );
+}
+
+/**
+ * The pane's title. A new step's name fades in over the old one in the same place; under reduced
+ * motion it is swapped at once.
+ */
+function SettingsPaneTitle({ text }: { text: string }) {
+  const [shown, setShown] = useState<{ text: string; previous: string | null }>({
+    text,
+    previous: null,
+  });
+  if (shown.text !== text) {
+    setShown({ text, previous: prefersReducedMotion() ? null : shown.text });
+  }
+  const entering = shown.previous !== null;
+  return (
+    <h1 data-settings-pane-title="" className="min-w-0 flex-1">
+      <span key={shown.text} data-settings-title-text={entering ? "enter" : ""}>
+        {shown.text}
+      </span>
+      {shown.previous !== null ? (
+        <span
+          key={`was:${shown.previous}`}
+          aria-hidden
+          data-settings-title-text="leave"
+          onAnimationEnd={() => setShown((current) => ({ ...current, previous: null }))}
+        >
+          {shown.previous}
+        </span>
+      ) : null}
+    </h1>
   );
 }
 
@@ -443,7 +482,8 @@ function FocusPaneOnStep({ paneRef }: { paneRef: RefObject<HTMLDivElement | null
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves focus lost with the previous step to the pane in the commit that removed it
   useLayoutEffect(() => {
     const focused = document.activeElement;
-    if (focused === null || focused === document.body) {
+    // The back step stays in the header on the list, inert: focus on it is lost focus too.
+    if (focused === null || focused === document.body || focused.closest("[inert]") !== null) {
       paneRef.current?.focus({ preventScroll: true });
     }
   }, [paneRef]);

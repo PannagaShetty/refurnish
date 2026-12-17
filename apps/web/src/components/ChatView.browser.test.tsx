@@ -1203,22 +1203,50 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   expect(focusedKeys).toEqual([]);
 });
 
-it.each(["sidebar", "palette", "draft"] as const)(
+it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const)(
   "settings opened from the %s over a thread keeps the app and the thread's composer working",
-  async (from) => {
+  async (opener) => {
+    const reducedMotion = opener === "sidebar under reduced motion";
+    const from = reducedMotion ? "sidebar" : opener;
+    // Its own thread: the composer draft of an earlier case must not carry over.
+    const slug = reducedMotion ? "reduced-motion" : from;
     await page.viewport(1400, 900);
-    const thread = threadWithHistory(`settings-over-${from}`, 1);
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: reducedMotion ? "reduce" : "" }],
+    });
+    using _resetMedia = {
+      [Symbol.dispose]: () =>
+        void cdp().send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "" }],
+        }),
+    };
+    // Every step change that animated: a still copy of the old step in the ghost layer.
+    let animatedSteps = 0;
+    const stepObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        if (
+          record.target instanceof Element &&
+          record.target.matches("[data-settings-step-ghost]") &&
+          record.addedNodes.length > 0
+        ) {
+          animatedSteps += 1;
+        }
+      }
+    });
+    stepObserver.observe(document.body, { subtree: true, childList: true });
+    using _stopObserver = { [Symbol.dispose]: () => stepObserver.disconnect() };
+    const thread = threadWithHistory(`settings-over-${slug}`, 1);
     using _environment = installFakeEnvironment([thread]);
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
       onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
     });
-    const draftId = DraftId.make(`draft-settings-over-${from}`);
+    const draftId = DraftId.make(`draft-settings-over-${slug}`);
     if (from === "draft") {
       useComposerDraftStore
         .getState()
         .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
-          threadId: ThreadId.make(`thread-settings-over-${from}`),
+          threadId: ThreadId.make(`thread-settings-over-${slug}`),
         });
     }
     const threadPath = from === "draft" ? `/draft/${draftId}` : `/${ENVIRONMENT_ID}/${thread.id}`;
@@ -1252,7 +1280,17 @@ it.each(["sidebar", "palette", "draft"] as const)(
       await expect.element(search).toBeVisible();
       expect(router.state.location.pathname).toBe("/settings");
     };
+    const paneTitle = () => document.querySelector<HTMLElement>("[data-settings-pane-title]")!;
+    const box = (element: Element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    // Only the live page holds an editor; the fading copy of a step is plain, inert DOM.
+    const liveFontPreviews = () =>
+      document.querySelectorAll('[aria-label="Prompt font preview"][contenteditable="true"]')
+        .length;
     const openAppearance = async () => {
+      const listTitle = box(paneTitle());
       await userEvent.click(page.getByRole("button", { name: /^Appearance/ }));
       await vi.waitFor(
         () => expect(document.querySelector('[aria-label="Prompt font preview"]')).not.toBeNull(),
@@ -1260,10 +1298,28 @@ it.each(["sidebar", "palette", "draft"] as const)(
       );
       await expect.element(crash).not.toBeInTheDocument();
       expect(router.state.location.pathname).toBe("/settings/appearance");
+      expect(liveFontPreviews()).toBe(1);
+      // The header stays put: the title changes in place and keeps its box.
+      await vi.waitFor(() => expect(paneTitle().textContent).toBe("Appearance"));
+      expect(box(paneTitle())).toEqual(listTitle);
+      // Going in, focus is on the pane, so no control's tooltip takes the next Esc.
+      expect(document.activeElement).toBe(document.querySelector("[data-settings-pane]"));
       // Esc goes back one step, to the list.
       await userEvent.keyboard("{Escape}");
       await expect.element(search).toBeVisible();
       expect(router.state.location.pathname).toBe("/settings");
+      expect(liveFontPreviews()).toBe(0);
+      await vi.waitFor(() => expect(paneTitle().textContent).toBe("Settings"));
+      expect(box(paneTitle())).toEqual(listTitle);
+      // Going back, focus returns to the row the page was opened from.
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(
+          document.querySelector('[data-settings-return-key="/settings/appearance"]'),
+        ),
+      );
+      await vi.waitFor(() =>
+        expect(document.querySelector("[data-settings-step-ghost]")?.childElementCount).toBe(0),
+      );
     };
     const leaveSettings = async () => {
       await userEvent.keyboard("{Escape}");
@@ -1278,6 +1334,8 @@ it.each(["sidebar", "palette", "draft"] as const)(
     await openSettings();
     await openAppearance();
     await leaveSettings();
+    // Under reduced motion the steps swap at once: no copy of the old step is ever shown.
+    expect(animatedSteps > 0).toBe(!reducedMotion);
 
     await expect.element(crash).not.toBeInTheDocument();
     await userEvent.click(editor);

@@ -214,11 +214,8 @@ export function SettingsList({
   };
 
   return (
-    <div
-      className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-y-auto"
-      data-settings-list-scroll=""
-    >
-      <div className="mx-auto flex w-full max-w-2xl flex-col px-4 pt-2 pb-12">
+    <>
+      <SettingsSlot>
         <div data-settings-list-search="">
           <SearchIcon aria-hidden />
           {/* Native search inputs clear on Escape even during IME composition. */}
@@ -251,11 +248,33 @@ export function SettingsList({
             <Kbd>/</Kbd>
           )}
         </div>
-        {searching ? (
-          <SettingsSearchResults query={query} resultsRef={resultsRef} />
-        ) : (
-          <SettingsHome />
-        )}
+      </SettingsSlot>
+      <div
+        className="topbar-scroll-fade scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-y-auto"
+        data-settings-list-scroll=""
+      >
+        <div className="mx-auto flex w-full max-w-2xl flex-col px-4 pt-2 pb-12">
+          {searching ? (
+            <SettingsSearchResults query={query} resultsRef={resultsRef} />
+          ) : (
+            <SettingsHome />
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The row under the header that every step shares: the search field on the list, a page's own
+ * actions on a page. Same place and height on each, so a step's first row starts where the
+ * list's did. It keeps the scroll areas' gutters, so it lines up with their column.
+ */
+export function SettingsSlot({ children }: { children?: ReactNode }) {
+  return (
+    <div data-settings-slot="" className="scrollbar-gutter-both shrink-0 overflow-hidden">
+      <div className="mx-auto flex w-full max-w-2xl flex-col px-4 pt-2">
+        <div data-settings-slot-row="">{children}</div>
       </div>
     </div>
   );
@@ -302,6 +321,7 @@ function SettingsHome() {
         return (
           <SettingsLinkRow
             key={environmentId}
+            returnKey={`mcp:${environmentId}`}
             icon={<CircleAlertIcon data-settings-list-warning="" />}
             title={message}
             detail={mcpIssues.length > 1 ? label : undefined}
@@ -322,6 +342,7 @@ function SettingsHome() {
               {group.paths.map((path) => (
                 <SettingsLinkRow
                   key={path}
+                  returnKey={path}
                   icon={<SettingsPageIcon path={path} />}
                   title={m(SETTINGS_NAV_LABELS[path])}
                   value={<SettingsPageSummary path={path} />}
@@ -353,6 +374,7 @@ function SettingsPageSummary({ path }: { path: SettingsPath }) {
 
 /** A row that opens a page. */
 function SettingsLinkRow({
+  returnKey,
   icon,
   title,
   detail,
@@ -360,6 +382,8 @@ function SettingsLinkRow({
   onOpen,
   prefetch,
 }: {
+  /** Names the row, so focus comes back to it when its page goes back to the list. */
+  returnKey?: string;
   icon?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
@@ -372,6 +396,7 @@ function SettingsLinkRow({
     <button
       type="button"
       data-settings-list-link=""
+      data-settings-return-key={returnKey}
       onClick={onOpen}
       onPointerEnter={prefetch ? () => preloadSection(prefetch) : undefined}
       onFocus={prefetch ? () => preloadSection(prefetch) : undefined}
@@ -435,6 +460,7 @@ function SettingsSearchResults({
               <button
                 type="button"
                 aria-label={gt`Open ${{ label }}`}
+                data-settings-return-key={`group:${path}`}
                 onClick={() => openPage({ to: path })}
               >
                 {label}
@@ -536,6 +562,7 @@ function PageRows({
       {items.map((item) => (
         <div key={item.id} data-settings-list-fallback={item.id}>
           <SettingsLinkRow
+            returnKey={`result:${item.id}`}
             title={m(item.title)}
             onOpen={() => openPage({ to: item.to, hash: item.targetId ?? item.id })}
             prefetch={item.to}

@@ -798,10 +798,12 @@ export function SettingsPageContainer({
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
-        {/* Settings is one narrow column; only a page that asks for room grows past it. */}
+        {/* Settings is one narrow column; only a page that asks for room grows past it. Its
+            inset and top match the settings list's, so a step's first row starts where the
+            list's did. */}
         <WorkspacePageContainer
           width={width}
-          className={cn("gap-8", width === "readable" && "max-w-2xl", className)}
+          className={cn("gap-8 px-4 pt-2 sm:px-4", width === "readable" && "max-w-2xl", className)}
         >
           <SettingsScopeSentence />
           {children}
