@@ -65,7 +65,11 @@ import { holdScrollTop } from "../pullRequest/holdLinkedNodeInView";
 import { toastManager } from "../ui/toast";
 import { PullRequestCandidatePicker } from "../pullRequest/PullRequestCandidatePicker";
 import { PullRequestCommentBody } from "../pullRequest/PullRequestCommentBody";
-import { PullRequestDetailTitleRow } from "../pullRequest/PullRequestDetailLayout";
+import {
+  PullRequestDetailStateLine,
+  PullRequestDetailTitleRow,
+} from "../pullRequest/PullRequestDetailLayout";
+import { issueAssignedToViewer } from "./IssueRow";
 import { PullRequestEditButton } from "../pullRequest/PullRequestEditButton";
 import {
   PullRequestMarkdown,
@@ -784,10 +788,13 @@ export function IssueDetailPanel({
           ) : (
             <PullRequestDetailTitleRow className="group mt-1 gap-1">
               <h2
-                className="min-w-0 flex-1 text-base font-semibold leading-snug"
+                className="min-w-0 flex-1 text-title font-strong text-ink"
                 dir={textDirection(detail.title)}
               >
                 {detail.title}
+                <span aria-hidden className="ms-1.5 font-body text-ink-faint tabular-nums">
+                  {detail.displayKey}
+                </span>
               </h2>
               {canEdit ? (
                 <PullRequestEditButton
@@ -802,7 +809,7 @@ export function IssueDetailPanel({
             </PullRequestDetailTitleRow>
           )}
 
-          <PullRequestMetaLine className="mt-2 min-h-5 text-xs text-muted-foreground">
+          <PullRequestMetaLine className="mt-1.5 min-h-5 text-xs text-ink-muted">
             <PullRequestActorLabel actor={detail.author} />
             <span>
               <T>
@@ -822,6 +829,10 @@ export function IssueDetailPanel({
               </span>
             )}
           </PullRequestMetaLine>
+
+          {issueAssignedToViewer(detail, detail.viewer) ? (
+            <PullRequestDetailStateLine attention sentence={<T>Assigned to you</T>} />
+          ) : null}
 
           <WorkflowRunsAbout
             item={{

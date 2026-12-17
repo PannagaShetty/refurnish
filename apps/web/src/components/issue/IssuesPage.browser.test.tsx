@@ -237,4 +237,50 @@ describe("IssuesPage selection", () => {
 
     expect(writeText).toHaveBeenCalledWith("https://github.com/owner/repo/issues/7");
   });
+
+  it("reads an issue assigned to you at full strength, and every other one as a quiet line", async () => {
+    using setupState = setup();
+    const page = issuePage("7", "Selected issue", "next");
+    const base = page.entries[0]!;
+    setupState.registry.set(answers, [
+      [
+        environmentId,
+        {
+          ...page,
+          viewers: { "github.com": "maria" },
+          entries: [
+            {
+              ...base,
+              key: "8",
+              displayKey: "#8",
+              url: "https://github.com/owner/repo/issues/8",
+              title: "Composer drops the draft when the thread changes",
+              assignees: [{ login: "Maria", name: null, avatarUrl: null }],
+            },
+            { ...base, title: "Settings search misses nested rows" },
+            {
+              ...base,
+              key: "9",
+              displayKey: "#9",
+              url: "https://github.com/owner/repo/issues/9",
+              title: "Usage meters flicker on resume",
+              state: { category: "closed", name: "Closed", closeReason: "completed" },
+            },
+          ],
+        },
+      ],
+    ]);
+    state.search = { who: "mentioned", status: "all" };
+    await using screen = await render(
+      <RegistryContext value={setupState.registry}>
+        <IssuesPage />
+      </RegistryContext>,
+    );
+    await expect.element(screen.getByText("Assigned to you")).toBeVisible();
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-issue-row]")];
+    expect(rows.map((row) => row.dataset.issueRow)).toEqual(["needs", "quiet", "quiet"]);
+    // A quiet row names its state only when it is more than plainly open.
+    expect(rows[1]!.textContent).not.toContain("Open");
+    expect(rows[2]!.textContent).toContain("Closed");
+  });
 });

@@ -50,7 +50,7 @@ import {
 
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
-import { IssueRow, type IssueRowTarget } from "~/components/issue/IssueRow";
+import { IssueRow, issueAssignedToViewer, type IssueRowTarget } from "~/components/issue/IssueRow";
 import {
   issuePanelReference,
   useIssueIntentPrefetch,
@@ -84,7 +84,6 @@ import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { PanelLayoutControls } from "~/components/chat/PanelLayoutControls";
 import { Button } from "~/components/ui/button";
-import { Separator } from "~/components/ui/separator";
 import {
   Empty,
   EmptyContent,
@@ -586,7 +585,7 @@ export function IssuesPage() {
       error={gt`Update this environment's T3 Code server to browse issues.`}
     />
   ) : noneAnswered && list.isPending ? (
-    <PullRequestListGhost />
+    <PullRequestListGhost caption={gt`Loading issues…`} />
   ) : noneAnswered && list.error ? (
     <PullRequestsUnavailableState
       error={list.error}
@@ -641,15 +640,15 @@ export function IssuesPage() {
         const presentation = issueTrackerPresentation(group.tracker.tracker);
         const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
-          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-1">
-            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-muted-foreground">
+          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-px">
+            {/* The sidebar's section heading: label, count, one hairline. */}
+            <h2 className="flex h-8 min-w-0 items-center gap-2 whitespace-nowrap px-3 text-xs font-medium text-ink-muted">
               <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
               <span className="shrink-0">{presentation.providerName}</span>
-              <span className="min-w-0 truncate font-normal">
+              <span className="min-w-0 truncate font-normal text-ink-faint">
                 {presentation.providerName.toLowerCase() !== group.tracker.host
-                  ? `· ${group.tracker.host} `
+                  ? `${group.tracker.host} · `
                   : null}
-                ·{" "}
                 {gt`${plural(
                   { count: group.tracker.projectCount },
                   {
@@ -658,9 +657,10 @@ export function IssuesPage() {
                   },
                 )}`}
               </span>
+              <span aria-hidden className="h-px min-w-2 flex-1 bg-line" />
             </h2>
             {!group.tracker.configured ? (
-              <p className="px-3 text-sm text-muted-foreground">
+              <p className="px-3 text-xs text-ink-muted">
                 {group.tracker.detail === null
                   ? gt`This tracker cannot be read right now.`
                   : issueTrackerDetailText(group.tracker.detail, resolve)}
@@ -675,7 +675,7 @@ export function IssuesPage() {
               </p>
             ))}
             {group.tracker.configured && group.rows.length === 0 && group.errors.length === 0 ? (
-              <p className="px-3 text-sm text-muted-foreground">
+              <p className="px-3 text-xs text-ink-muted">
                 {debouncedQuery ? (
                   <T>Nothing matches that.</T>
                 ) : (
@@ -683,12 +683,15 @@ export function IssuesPage() {
                 )}
               </p>
             ) : null}
-            {group.rows.map((row, index) => {
+            {group.rows.map((row) => {
               return (
                 <Fragment key={`${row.environmentId}:${issueEntryKey(row)}`}>
-                  {index > 0 ? <Separator /> : null}
                   <IssueRow
                     entry={row}
+                    assignedToYou={issueAssignedToViewer(
+                      row,
+                      held.get(row.environmentId)?.answer.viewers[row.host],
+                    )}
                     selected={row === panelListEntry}
                     showScope={showScope}
                     showTracker={showTracker}
