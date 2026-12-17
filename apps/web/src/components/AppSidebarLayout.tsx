@@ -404,14 +404,16 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       data-sidebar-control=""
     >
       {showSidebar ? (
-        // Touch has no shortcut, so the toggle stays there. With a keyboard the sidebar hides on
-        // its shortcut alone and this corner holds back and forward.
+        // Touch has no shortcut, so the toggle stays there. With a keyboard the open sidebar hides
+        // on its shortcut alone and this corner holds back and forward; once hidden, the toggle
+        // comes back so there is always a visible way to reopen it.
         <SharedTooltipTrigger
           render={
             <SidebarTrigger
               variant={isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"}
               className={cn(
-                "pointer-events-auto md:hidden",
+                "pointer-events-auto",
+                isSidebarVisible && "md:hidden",
                 isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
               )}
               aria-label={gt`Toggle main sidebar`}
