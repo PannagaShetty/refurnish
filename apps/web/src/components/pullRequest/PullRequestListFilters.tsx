@@ -124,7 +124,7 @@ export function PullRequestSearchInput({
     if (onSubmit(next) === true) setDraft("");
   };
   return (
-    <InputGroup data-calm-search="" className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-7">
+    <InputGroup data-calm-search="" className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-6.5">
       <InputGroupAddon>
         {busy ? <Spinner aria-hidden /> : <SearchIcon aria-hidden />}
       </InputGroupAddon>
