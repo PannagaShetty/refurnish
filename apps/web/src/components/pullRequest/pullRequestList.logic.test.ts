@@ -28,6 +28,8 @@ import {
   type EnvironmentPullRequestEntry,
   applyPullRequestOverrides,
   settlePullRequestOverrides,
+  pullRequestNeed,
+  shapePullRequestGroups,
 } from "./pullRequestList.logic";
 import { pullRequestSurfaceId } from "~/rightPanelStore";
 import { pullRequestGroups } from "./pullRequestListGroups.logic";
@@ -582,5 +584,87 @@ describe("filter picker choices", () => {
     const authors = [{ actor: actor("rlefevre", "Ren\u00e9e"), count: 1, mergedCount: 0 }];
 
     expect(pullRequestAuthorChoices(authors, [], "Renee")).toEqual(authors);
+  });
+});
+
+describe("the inbox: what needs you, then the rest", () => {
+  const mine = { login: "bilal", name: null, avatarUrl: null };
+  const fix = entry({
+    number: 1,
+    author: mine,
+    reviewDecision: "changes-requested",
+    mergeability: "conflicting",
+    updatedAt: "2026-07-01T00:00:00Z",
+    createdAt: "2026-06-03T00:00:00Z",
+  });
+  const merge = entry({
+    number: 2,
+    author: mine,
+    reviewDecision: "approved",
+    checksState: "passing",
+    updatedAt: "2026-07-03T00:00:00Z",
+    createdAt: "2026-06-01T00:00:00Z",
+  });
+  const review = entry({
+    number: 3,
+    viewerReviewRequested: true,
+    updatedAt: "2026-07-04T00:00:00Z",
+    createdAt: "2026-06-04T00:00:00Z",
+  });
+  const waiting = entry({
+    number: 4,
+    author: mine,
+    checksState: "pending",
+    reviewDecision: "approved",
+    updatedAt: "2026-07-05T00:00:00Z",
+    createdAt: "2026-06-02T00:00:00Z",
+  });
+  const others = entry({
+    number: 5,
+    checksState: "failing",
+    mergeability: "conflicting",
+    updatedAt: "2026-07-06T00:00:00Z",
+    createdAt: "2026-06-05T00:00:00Z",
+  });
+  const rows = [fix, merge, review, waiting, others];
+  const shape = (inbox: boolean, sort: "ready" | "oldest") =>
+    shapePullRequestGroups(groupPullRequestsByInvolvement(rows, VIEWERS), {
+      inbox,
+      sort,
+      searchText: "",
+      involvement: "all",
+      viewers: VIEWERS,
+    });
+
+  it("says why each one needs you, from the list row alone", () => {
+    expect(pullRequestNeed(fix, "bilal")).toEqual({
+      kind: "fix",
+      changesRequested: true,
+      conflicting: true,
+      checksFailing: false,
+    });
+    expect(pullRequestNeed(merge, "bilal")).toEqual({ kind: "merge" });
+    expect(pullRequestNeed(review, "bilal")).toEqual({ kind: "review" });
+    // Approved but still checking waits on the checks, not on you.
+    expect(pullRequestNeed(waiting, "bilal")).toBeNull();
+    // Someone else's conflicts and failing checks are theirs to fix.
+    expect(pullRequestNeed(others, "bilal")).toBeNull();
+    expect(pullRequestNeed({ ...merge, state: "merged" }, "bilal")).toBeNull();
+    expect(pullRequestNeed({ ...review, isDraft: true }, "bilal")).toBeNull();
+  });
+
+  it("groups fixes, merges and reviews under Needs you, and the rest after them", () => {
+    const groups = shape(true, "ready");
+    expect(groups.map((group) => [group.key, group.entries.map((row) => row.number)])).toEqual([
+      ["needs", [1, 2, 3]],
+      ["rest", [4, 5]],
+    ]);
+  });
+
+  it("yields to any other sort with one flat list in that sort's order", () => {
+    const groups = shape(false, "oldest");
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.label).toBe("");
+    expect(groups[0]!.entries.map((row) => row.number)).toEqual([2, 4, 1, 3, 5]);
   });
 });

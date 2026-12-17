@@ -43,7 +43,9 @@ export interface EnvironmentPullRequestError extends PullRequestListProjectError
   readonly environmentId: EnvironmentId;
 }
 
-export type PullRequestGroupKey = "reviewRequested" | "authored" | "others";
+type PullRequestInvolvementGroupKey = "reviewRequested" | "authored" | "others";
+/** The involvement groups, and the inbox's two: what needs the viewer, then the rest. */
+export type PullRequestGroupKey = PullRequestInvolvementGroupKey | "needs" | "rest";
 
 export interface PullRequestGroup<Entry extends PullRequestListEntry = PullRequestListEntry> {
   readonly key: PullRequestGroupKey;
@@ -72,6 +74,8 @@ const GROUP_LABELS: Record<PullRequestGroupKey, string> = {
   reviewRequested: msg("Review requested"),
   authored: msg("Authored"),
   others: msg("Others"),
+  needs: msg("Needs you"),
+  rest: msg("Everything else"),
 };
 
 function normalize(value: string | null | undefined): string | null {
@@ -363,7 +367,7 @@ export function groupPullRequestsByInvolvement<Entry extends ScopedEntry>(
   entries: ReadonlyArray<Entry>,
   viewers: PullRequestViewers,
 ): ReadonlyArray<PullRequestGroup<Entry>> {
-  const buckets: Record<PullRequestGroupKey, Entry[]> = {
+  const buckets: Record<PullRequestInvolvementGroupKey, Entry[]> = {
     reviewRequested: [],
     authored: [],
     others: [],
@@ -881,7 +885,7 @@ export function sortPullRequestGroups<Entry extends PullRequestListEntry>(
   if (sort === "blocked") {
     if (searchText.trim().length > 0) return groups;
     const role = (key: PullRequestGroupKey) =>
-      key === "others" ? involvement : key === "authored" ? "authored" : "reviewing";
+      key === "authored" ? "authored" : key === "reviewRequested" ? "reviewing" : involvement;
     return groups.map((group) => {
       const groupRole = role(group.key);
       if (groupRole === "all") return group;
@@ -1155,4 +1159,129 @@ export function linkedPullRequestRowDetails(
         ? summary.updatedAt
         : snapshot?.updatedAt,
   };
+}
+
+/**
+ * Why an open pull request needs the viewer, from the list row alone: theirs with requested
+ * changes, conflicts or failing checks to fix; theirs approved and ready to merge; or someone
+ * else's waiting on their review. Null when it waits on someone or something else.
+ */
+export type PullRequestNeed =
+  | {
+      readonly kind: "fix";
+      readonly changesRequested: boolean;
+      readonly conflicting: boolean;
+      readonly checksFailing: boolean;
+    }
+  | { readonly kind: "merge" }
+  | { readonly kind: "review" };
+
+const NEED_ORDER: Record<PullRequestNeed["kind"], number> = { fix: 0, merge: 1, review: 2 };
+
+export function pullRequestNeed(
+  entry: Pick<
+    PullRequestListEntry,
+    | "state"
+    | "isDraft"
+    | "author"
+    | "mergeability"
+    | "reviewDecision"
+    | "checksState"
+    | "viewerReviewRequested"
+  >,
+  viewer: string | null,
+): PullRequestNeed | null {
+  if (entry.state !== "open") return null;
+  const mine = viewer !== null && normalize(entry.author?.login) === viewer;
+  if (mine) {
+    const changesRequested = entry.reviewDecision === "changes-requested";
+    const conflicting = entry.mergeability === "conflicting";
+    const checksFailing = entry.checksState === "failing";
+    if (changesRequested || conflicting || checksFailing) {
+      return { kind: "fix", changesRequested, conflicting, checksFailing };
+    }
+    if (!entry.isDraft && entry.reviewDecision === "approved" && entry.checksState !== "pending") {
+      return { kind: "merge" };
+    }
+    return null;
+  }
+  return entry.viewerReviewRequested && !entry.isDraft ? { kind: "review" } : null;
+}
+
+export function pullRequestNeedOf(
+  entry: ScopedEntry,
+  viewers: PullRequestViewers,
+): PullRequestNeed | null {
+  return pullRequestNeed(entry, pullRequestEntryViewer(entry, viewers));
+}
+
+/**
+ * The groups the list shows. The inbox (open pull requests, the default sort, nothing typed or
+ * filtered) puts what needs the viewer first, fixes then merges then reviews, and everything
+ * else after it in the order the sort gave. Any other sort or filter gets one flat list in its
+ * own order.
+ */
+export function shapePullRequestGroups<Entry extends ScopedEntry>(
+  groups: ReadonlyArray<PullRequestGroup<Entry>>,
+  {
+    inbox,
+    sort,
+    searchText,
+    hasMeasuredSize,
+    involvement,
+    viewers,
+  }: {
+    inbox: boolean;
+    sort: PullRequestListSort;
+    searchText: string;
+    hasMeasuredSize?: (entry: Entry) => boolean;
+    involvement: PullRequestInvolvement;
+    viewers: PullRequestViewers;
+  },
+): ReadonlyArray<PullRequestGroup<Entry>> {
+  const concat = (sorted: ReadonlyArray<PullRequestGroup<Entry>>) =>
+    sorted.flatMap((group) => group.entries);
+  if (inbox) {
+    const ordered = concat(sortPullRequestGroups(groups, sort, searchText, hasMeasuredSize));
+    const needs: Array<{ entry: Entry; order: number }> = [];
+    const rest: Entry[] = [];
+    for (const entry of ordered) {
+      const need = pullRequestNeedOf(entry, viewers);
+      if (need === null) rest.push(entry);
+      else needs.push({ entry, order: NEED_ORDER[need.kind] });
+    }
+    const needEntries = needs
+      .toSorted(
+        (left, right) =>
+          left.order - right.order || comparePullRequestsByRecency(left.entry, right.entry),
+      )
+      .map((need) => need.entry);
+    if (needEntries.length === 0) return rest.length === 0 ? [] : [flatGroup(rest)];
+    return [
+      { key: "needs", label: GROUP_LABELS.needs, entries: needEntries },
+      ...(rest.length === 0
+        ? []
+        : [{ key: "rest" as const, label: GROUP_LABELS.rest, entries: rest }]),
+    ];
+  }
+  // Ranked text matches and the per-role "blocked on me" order keep each group's order, read
+  // one after another. Every other sort orders the whole list at once.
+  const keepsGroupOrder = groups.length <= 1 || searchText.trim().length > 0 || sort === "blocked";
+  if (keepsGroupOrder) {
+    const entries = concat(
+      sortPullRequestGroups(groups, sort, searchText, hasMeasuredSize, involvement),
+    );
+    return entries.length === 0 ? [] : [flatGroup(entries)];
+  }
+  const merged = concat(groups).toSorted(comparePullRequestsByRecency);
+  const entries = concat(
+    sortPullRequestGroups([flatGroup(merged)], sort, searchText, hasMeasuredSize, "all"),
+  );
+  return entries.length === 0 ? [] : [flatGroup(entries)];
+}
+
+function flatGroup<Entry extends PullRequestListEntry>(
+  entries: ReadonlyArray<Entry>,
+): PullRequestGroup<Entry> {
+  return { key: "others", label: "", entries };
 }

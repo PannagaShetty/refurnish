@@ -31,7 +31,7 @@ import {
   resolveProjectScope,
   resolveQueryEnvironmentIds,
   resolveSelectedEnvironmentId,
-  sortPullRequestGroups,
+  shapePullRequestGroups,
   withDiffStat,
   type EnvironmentPullRequestEntry,
   type MergedPullRequestList,
@@ -288,6 +288,7 @@ export function usePullRequestDisplayGroups({
   sort,
   text,
   involvement,
+  inbox,
 }: {
   answered: MergedPullRequestList | null;
   allHostsAnswered: boolean;
@@ -304,6 +305,8 @@ export function usePullRequestDisplayGroups({
   sort: PullRequestListSort;
   text: string;
   involvement: PullRequestInvolvement;
+  /** The default view: what needs the viewer first, then the rest. Otherwise one flat list. */
+  inbox: boolean;
 }) {
   const [hostsState, setHostsState] = useState<{
     readonly scope: string;
@@ -356,15 +359,16 @@ export function usePullRequestDisplayGroups({
             : overridden,
       };
     });
-    return sortPullRequestGroups(
-      enriched,
+    return shapePullRequestGroups(enriched, {
+      inbox,
       sort,
-      text,
-      (entry) =>
+      searchText: text,
+      hasMeasuredSize: (entry) =>
         entry.additions + entry.deletions > 0 ||
         readPullRequestDiffStat(statsByRow, entry) !== undefined,
       involvement,
-    );
+      viewers,
+    });
   })();
   const shownCount = displayGroups.reduce((count, group) => count + group.entries.length, 0);
   const hostActionsOf = pullRequestHostActions(hosts);

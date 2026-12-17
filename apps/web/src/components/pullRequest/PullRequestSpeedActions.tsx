@@ -18,6 +18,7 @@ import {
 } from "./usePullRequestActions";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
+import { useInlineActionConfirm } from "./useInlineActionConfirm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 type PullRequestSpeedActionEntry = Pick<
@@ -50,38 +51,11 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const canWrite = useAtomValue(
-    pullRequestEnvironment.runAction.permissionAtom(entry.environmentId),
-  );
-  const resolveProjectDefault = usePullRequestDefaultMergeMethodResolver(
-    entry.environmentId,
-    entry.projectId,
-  );
-  const reference = {
-    projectId: entry.projectId,
-    host: entry.host,
-    repository: entry.repository,
-    number: entry.number,
-  };
-  const { actionPending, perform } = usePullRequestActionRunner({
-    environmentId: entry.environmentId,
-    reference,
+  const { canWrite, actionPending, perform } = usePullRequestRowActionRunner(
+    entry,
     terminology,
-    onSuccess: (action, reply) => onActed?.({ entry, action, reply }),
-    resolveMergeMethod: (detail) => {
-      const allowed = detail.capabilities.mergeMethods.filter(
-        (method) => detail.mergeCapabilities[method],
-      );
-      if (allowed.length === 0)
-        throw new Error(resolve(msg("No merge method is available for this repository.")));
-      return resolvePullRequestMergeMethod(
-        allowed,
-        null,
-        resolveProjectDefault(),
-        useUiStateStore.getState().pullRequestMergeMethod,
-      );
-    },
-  });
+    onActed,
+  );
   const actions = pullRequestQuickActions(entry, hostActions);
   const busy = actionPending || closing || sweeping;
   if (actions.length === 0) return null;
@@ -144,6 +118,123 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
         );
       })}
     </SpeedModeGroup>
+  );
+}
+
+/** Runs a list row's host action with the project's merge method, as the quick actions do. */
+function usePullRequestRowActionRunner<Entry extends PullRequestSpeedActionEntry>(
+  entry: Entry,
+  terminology: ChangeRequestTerminology,
+  onActed: ((result: PullRequestSpeedActionResult<Entry>) => void) | undefined,
+) {
+  const resolve = useMessages();
+  const canWrite = useAtomValue(
+    pullRequestEnvironment.runAction.permissionAtom(entry.environmentId),
+  );
+  const resolveProjectDefault = usePullRequestDefaultMergeMethodResolver(
+    entry.environmentId,
+    entry.projectId,
+  );
+  const reference = {
+    projectId: entry.projectId,
+    host: entry.host,
+    repository: entry.repository,
+    number: entry.number,
+  };
+  const { actionPending, perform } = usePullRequestActionRunner({
+    environmentId: entry.environmentId,
+    reference,
+    terminology,
+    onSuccess: (action, reply) => onActed?.({ entry, action, reply }),
+    resolveMergeMethod: (detail) => {
+      const allowed = detail.capabilities.mergeMethods.filter(
+        (method) => detail.mergeCapabilities[method],
+      );
+      if (allowed.length === 0)
+        throw new Error(resolve(msg("No merge method is available for this repository.")));
+      return resolvePullRequestMergeMethod(
+        allowed,
+        null,
+        resolveProjectDefault(),
+        useUiStateStore.getState().pullRequestMergeMethod,
+      );
+    },
+  });
+  return { canWrite, actionPending, perform };
+}
+
+/**
+ * The one action an inbox row calls for, shown while the row is hovered or focused: Merge (asked
+ * to confirm, as the detail's Merge is) for an approved pull request this host can merge from a
+ * row, otherwise opening it to review or fix.
+ */
+export function PullRequestNeedAction<Entry extends PullRequestSpeedActionEntry>({
+  entry,
+  kind,
+  hostActions,
+  terminology,
+  onActed,
+  onOpen,
+  busy = false,
+}: {
+  entry: Entry;
+  kind: "fix" | "merge" | "review";
+  hostActions: ReadonlySet<PullRequestAction>;
+  terminology: ChangeRequestTerminology;
+  onActed?: (result: PullRequestSpeedActionResult<Entry>) => void;
+  onOpen: () => void;
+  busy?: boolean;
+}) {
+  const gt = useGT();
+  // Holding Shift shows the row's quick actions in this place instead.
+  const speedMode = use(PullRequestSpeedModeContext);
+  const { canWrite, actionPending, perform } = usePullRequestRowActionRunner(
+    entry,
+    terminology,
+    onActed,
+  );
+  const confirm = useInlineActionConfirm(
+    `${entry.environmentId}:${entry.host}:${entry.repository}#${entry.number}`,
+  );
+  const merges =
+    kind === "merge" &&
+    entry.stack === undefined &&
+    canWrite &&
+    pullRequestQuickActions(entry, hostActions).includes("merge");
+  if (speedMode && !actionPending) return null;
+  if (merges) {
+    const armed = confirm.isArmed("merge");
+    return (
+      <Button
+        size="sm"
+        variant="default"
+        data-pull-request-action-pending={actionPending}
+        disabled={busy || actionPending}
+        aria-label={
+          armed
+            ? gt`Confirm merge #${{ number: entry.number }}?`
+            : gt`Merge #${{ number: entry.number }}`
+        }
+        {...confirm.props("merge", () => void perform("merge"))}
+      >
+        {actionPending ? <Spinner size="xs" /> : null}
+        {armed ? gt`Confirm merge?` : gt({ context: "verb, merge a pull request" })`Merge`}
+      </Button>
+    );
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-label={
+        kind === "review"
+          ? gt`Review #${{ number: entry.number }}`
+          : gt`Open #${{ number: entry.number }}`
+      }
+      onClick={onOpen}
+    >
+      {kind === "review" ? gt`Review` : gt({ context: "verb, open a pull request" })`Open`}
+    </Button>
   );
 }
 

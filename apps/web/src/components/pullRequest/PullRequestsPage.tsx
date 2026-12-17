@@ -344,6 +344,19 @@ export function PullRequestsPage() {
     localFilters,
     hasLocalFilters,
   } = usePullRequestQueryFilters(search, typedQuery);
+  // The inbox is the unfiltered default: open pull requests, merge readiness, nothing typed.
+  // Any other sort or filter gets one flat list in its own order.
+  const listFiltered =
+    menuFiltered ||
+    search.state !== "open" ||
+    search.involvement !== "all" ||
+    scopedProjectId !== undefined ||
+    search.host !== undefined;
+  const listIsInbox =
+    sort === "ready" &&
+    typedQuery.length === 0 &&
+    !listFiltered &&
+    search.environmentId === undefined;
   const turnRefreshes = usePullRequestTurnRefreshes([
     ...new Set(environmentQueries.map(({ environmentId }) => environmentId)),
   ]);
@@ -1063,6 +1076,7 @@ export function PullRequestsPage() {
     sort,
     text: typedParsed.text,
     involvement: search.involvement,
+    inbox: listIsInbox,
   });
   const showProvider = hostEntries.length > 1;
   const [closeSweepKeys, setCloseSweepKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -1367,14 +1381,14 @@ export function PullRequestsPage() {
   const listBody = (
     <>
       {!capabilityKnown ? (
-        <PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />
+        <PullRequestListGhost />
       ) : !pullRequestsSupported ? (
         <PullRequestsUnavailableState
           title={gt`Pull requests unavailable`}
           error={gt`Update your T3 Code servers to browse pull requests.`}
         />
       ) : firstLoad ? (
-        <PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />
+        <PullRequestListGhost />
       ) : listError && shownCount === 0 ? (
         <PullRequestsUnavailableState
           error={listError}
@@ -1383,20 +1397,14 @@ export function PullRequestsPage() {
           onRetry={listQuery.retry}
         />
       ) : carriedToNothing ? (
-        <PullRequestListGhost rows={7} />
+        <PullRequestListGhost />
       ) : shownCount === 0 ? (
         <PullRequestListEmptyState
           hasProjects={!projectsKnown || projects.length > 0}
           refreshing={refreshing}
           onRefresh={() => void refreshFromHost()}
           query={typedQuery}
-          filtered={
-            menuFiltered ||
-            search.state !== "open" ||
-            search.involvement !== "all" ||
-            scopedProjectId !== undefined ||
-            search.host !== undefined
-          }
+          filtered={listFiltered}
           searching={typedQuery.length > 0 && (!querySettled || showingCarried)}
           canLoadMore={listData?.truncated === true && (canContinue || pageSize < MAX_PAGE_SIZE)}
           loadingMore={loadingMore}
@@ -1406,6 +1414,7 @@ export function PullRequestsPage() {
       ) : (
         <PullRequestListGroups
           groups={displayGroups}
+          viewers={viewers}
           environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
           query={typedParsed.text}
           selected={selected}
@@ -1493,7 +1502,13 @@ export function PullRequestsPage() {
     <PullRequestCompactFilterMenu
       label={gt`Sort pull requests`}
       triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-      triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
+      triggerLabel={
+        sort === "ready"
+          ? gt({ context: "verb, sort a list" })`Sort`
+          : resolve(
+              SORT_OPTIONS.find((option) => option.value === sort)?.label ?? SORT_OPTIONS[0].label,
+            )
+      }
       toolbar
       value={sort}
       options={resolveFilterOptions(SORT_OPTIONS, resolve)}
