@@ -74,7 +74,13 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
-        <div className="hidden md:ml-[var(--workspace-titlebar-content-left)] md:block" />
+        {/* Room for the back and forward buttons the shell draws in this corner. */}
+        <div
+          className={cn(
+            "hidden md:ml-[var(--workspace-titlebar-content-left)] md:block",
+            isElectron && "w-(--workspace-titlebar-control-size)",
+          )}
+        />
         {pillLabel ? (
           <div className="ml-1 flex h-7 items-center">
             <Badge data-environment-identification="pill" size="sm" variant="secondary">
