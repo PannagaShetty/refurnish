@@ -2155,8 +2155,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         : childAsk
           ? `${childAsk.child} · ${childAsk.text}`
           : ownAsk?.trim() || reason?.trim() || projectLine || statusWord;
-    // Terminal, subagent, pull request and issue badges are off the default row; a custom row
-    // layout brings them back. Every default row is the same two lines tall.
+    // A thread's pull request and issues sit at the end of the second line. Terminal and subagent
+    // badges are off the default row; a custom row layout brings them back. Every default row is
+    // the same two lines tall.
     const height = SIDEBAR_INBOX_ROW_HEIGHT_REM;
     return (
       <li
@@ -2264,6 +2265,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ) : detail ? (
                     <span className="min-w-0 truncate" dir={textDirection(detail)}>
                       {detail}
+                    </span>
+                  ) : null}
+                  {prBadge || issueBadge ? (
+                    <span className="ms-auto flex max-w-3/5 shrink-0 items-center gap-1.5">
+                      {prBadge}
+                      {issueBadge}
                     </span>
                   ) : null}
                 </div>
