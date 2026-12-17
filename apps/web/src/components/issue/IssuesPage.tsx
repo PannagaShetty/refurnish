@@ -797,7 +797,7 @@ export function IssuesPage() {
                   label={gt`Sort issues`}
                   triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
                   triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
-                  outlined
+                  toolbar
                   value={search.order ?? "updated"}
                   options={resolveFilterOptions(SORT_OPTIONS, resolve)}
                   onChange={(order) =>
@@ -846,8 +846,8 @@ export function IssuesPage() {
                   />
                 ) : null}
                 <Button
-                  size="icon"
-                  variant="outline"
+                  size="icon-sm"
+                  variant="ghost-muted"
                   aria-label={gt`Refresh issues`}
                   onClick={list.refresh}
                   disabled={list.isPending}
@@ -991,7 +991,10 @@ function FilterMenu<Value extends string>({
   if (!current) return null;
   return (
     <Menu>
-      <MenuTrigger aria-label={`${label}: ${current.label}`} render={<Button variant="outline" />}>
+      <MenuTrigger
+        aria-label={`${label}: ${current.label}`}
+        render={<Button variant="ghost-muted" size="sm" />}
+      >
         <PullRequestFilterOptionIcon option={current} />
         <span className="truncate">{current.label}</span>
       </MenuTrigger>

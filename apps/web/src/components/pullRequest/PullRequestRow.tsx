@@ -2,7 +2,7 @@ import type { PullRequestAction } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { T, useMessages } from "gt-react";
-import { EyeIcon, SearchIcon, type LucideIcon } from "~/classicIcons";
+import { SearchIcon } from "~/classicIcons";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import { PullRequestStackPopover } from "./PullRequestStackPopover";
 import {
@@ -34,7 +34,6 @@ import {
   resolvePullRequestState,
   reviewDecisionPresentation,
 } from "./pullRequestPresentation";
-import type { PullRequestGlyphIcon } from "./pullRequestIcons";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const LABEL_SLOTS = [
@@ -73,21 +72,9 @@ function PullRequestRowLabels({ labels }: { labels: EnvironmentPullRequestEntry[
   );
 }
 
-function PullRequestRowStatusWord({
-  Icon,
-  toneClassName,
-  children,
-}: {
-  Icon: LucideIcon | PullRequestGlyphIcon;
-  toneClassName?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <Icon aria-hidden className={cn("size-3 shrink-0", toneClassName)} />
-      <span className="truncate">{children}</span>
-    </span>
-  );
+/** A status is a word on the row's muted line; only failing checks add a mark. */
+function PullRequestRowStatusWord({ children }: { children: ReactNode }) {
+  return <span className="min-w-0 truncate">{children}</span>;
 }
 
 /**
@@ -107,6 +94,7 @@ function pullRequestRowStatus(entry: EnvironmentPullRequestEntry, resolve: Messa
           allowStale: false,
         }}
         label={<span className="truncate">{label}</span>}
+        labelMark="failing-dot"
       />
     );
   if (entry.checksState === "failing") return checks(<T>Checks failing</T>);
@@ -115,10 +103,9 @@ function pullRequestRowStatus(entry: EnvironmentPullRequestEntry, resolve: Messa
   if (conflict) {
     return (
       <SharedTooltipTrigger
-        render={<span className="flex min-w-0 items-center gap-1" />}
+        render={<span className="flex min-w-0 items-center" />}
         label={conflict.label}
       >
-        <conflict.Icon aria-hidden className={cn("size-3 shrink-0", conflict.toneClassName)} />
         <span className="truncate">{conflict.label}</span>
       </SharedTooltipTrigger>
     );
@@ -126,23 +113,15 @@ function pullRequestRowStatus(entry: EnvironmentPullRequestEntry, resolve: Messa
   const review =
     entry.reviewDecision === undefined ? null : reviewDecisionPresentation(entry.reviewDecision);
   if (review && entry.reviewDecision === "changes-requested") {
-    return (
-      <PullRequestRowStatusWord Icon={review.Icon} toneClassName={review.toneClassName}>
-        {resolve(review.label)}
-      </PullRequestRowStatusWord>
-    );
+    return <PullRequestRowStatusWord>{resolve(review.label)}</PullRequestRowStatusWord>;
   }
   if (entry.isDraft) {
     const draft = resolvePullRequestState(entry, resolve);
-    return (
-      <PullRequestRowStatusWord Icon={draft.Icon} toneClassName={draft.toneClassName}>
-        {draft.label}
-      </PullRequestRowStatusWord>
-    );
+    return <PullRequestRowStatusWord>{draft.label}</PullRequestRowStatusWord>;
   }
   if (entry.viewerReviewRequested) {
     return (
-      <PullRequestRowStatusWord Icon={EyeIcon}>
+      <PullRequestRowStatusWord>
         <T>Your review</T>
       </PullRequestRowStatusWord>
     );
@@ -150,7 +129,7 @@ function pullRequestRowStatus(entry: EnvironmentPullRequestEntry, resolve: Messa
   if (entry.checksState === "pending") return checks(<T>Checks running</T>);
   if (review && entry.reviewDecision === "review-required") {
     return (
-      <PullRequestRowStatusWord Icon={review.Icon} toneClassName={review.toneClassName}>
+      <PullRequestRowStatusWord>
         <T>Review required</T>
       </PullRequestRowStatusWord>
     );
@@ -158,9 +137,7 @@ function pullRequestRowStatus(entry: EnvironmentPullRequestEntry, resolve: Messa
   if (review && entry.reviewDecision === "approved") {
     return (
       checks(<T>Ready to merge</T>) ?? (
-        <PullRequestRowStatusWord Icon={review.Icon} toneClassName={review.toneClassName}>
-          {resolve(review.label)}
-        </PullRequestRowStatusWord>
+        <PullRequestRowStatusWord>{resolve(review.label)}</PullRequestRowStatusWord>
       )
     );
   }

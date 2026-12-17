@@ -262,7 +262,7 @@ export function PullRequestsColumn({
               {savedViewsMenu}
               <PullRequestCompactFilterMenu
                 label={gt`Filter by provider`}
-                outlined
+                toolbar
                 iconOnly={host !== undefined}
                 triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
                 triggerLabel={gt({ context: "all providers" })`All`}
@@ -296,8 +296,8 @@ function PullRequestRefreshControl({
   const gt = useGT();
   return (
     <Button
-      size={compact ? "icon-sm" : "icon"}
-      variant={compact ? "ghost" : "outline"}
+      size="icon-sm"
+      variant={compact ? "ghost" : "ghost-muted"}
       aria-label={gt`Refresh pull requests`}
       onClick={onRefresh}
       disabled={refreshing}

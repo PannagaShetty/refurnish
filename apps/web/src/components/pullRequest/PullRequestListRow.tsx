@@ -3,7 +3,7 @@ import type {
   PullRequestMergeability,
   PullRequestState,
 } from "@t3tools/contracts";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -84,29 +84,70 @@ export function PullRequestRowLines({
   /** Page rows read title first with the number after it; narrow panels lead with the number. */
   layout?: "panel" | "page";
 }) {
-  const page = layout === "page";
-  return (
-    <span className="min-w-0 flex-1">
-      <span
-        className={cn(
-          "flex min-w-0 items-center gap-1.5",
-          // A narrow list gives the title its own line or two; the number and signals follow it.
-          page &&
-            "@max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-1 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
-        )}
-      >
-        {page ? null : number}
+  if (layout === "page") {
+    // A page row has no status column: what it waits on, its counts and its time follow the
+    // repository on the muted second line.
+    const trailing = [
+      metaStatus ? (
+        <span key="status" className="flex min-w-0 items-center gap-1.5">
+          {metaStatus}
+        </span>
+      ) : null,
+      status ? (
+        <span key="counts" className="flex shrink-0 items-center gap-1.5">
+          {status}
+        </span>
+      ) : null,
+      updatedAt ? (
+        <span key="time" className="shrink-0 whitespace-nowrap tabular-nums">
+          <RelativeTime timestamp={updatedAt} />
+        </span>
+      ) : null,
+    ].filter((part) => part !== null);
+    return (
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5 @max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-1 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1">
+          <span
+            className="min-w-0 truncate text-inbox-title text-foreground @max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere"
+            dir={textDirection(title)}
+          >
+            {title}
+          </span>
+          {number}
+          {signals ? (
+            <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
+          ) : null}
+        </span>
         <span
           className={cn(
-            "min-w-0 truncate text-sm",
-            page &&
-              "@max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere",
+            "mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted-foreground",
+            metaClassName,
           )}
-          dir={textDirection(title)}
         >
+          {meta ? (
+            <span className="flex min-w-0 shrink items-center gap-1.5 overflow-hidden">{meta}</span>
+          ) : null}
+          {trailing.map((part, index) => (
+            <Fragment key={part.key}>
+              {meta || index > 0 ? (
+                <span aria-hidden className="shrink-0 text-muted-foreground/70">
+                  ·
+                </span>
+              ) : null}
+              {part}
+            </Fragment>
+          ))}
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="flex min-w-0 items-center gap-1.5">
+        {number}
+        <span className="min-w-0 truncate text-sm" dir={textDirection(title)}>
           {title}
         </span>
-        {page ? number : null}
         {signals ? (
           <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
         ) : null}
