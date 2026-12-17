@@ -1,8 +1,8 @@
-/* Citations as quiet quote cards in the composer so the quoted passage and its attached comment
-   stay visibly grouped and distinct from surrounding prompt text. No accent color anywhere. */
+/* Citations as quote lines. In the composer a quote sits inside the prompt with its comment
+   under it as prompt text; a sent message shows the same quote. No accent color anywhere. */
 
 /* The quote fills its line, so the space Cite leaves after it hangs at the line end and the
-   prompt continues below. Stacked quotes keep consistent breathing room between cards. */
+   prompt continues below. Stacked quotes follow each other without blank lines. */
 .composer-tiptap span.react-renderer.composer-citation-node {
   display: inline-flex;
   flex-direction: column;
@@ -15,15 +15,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  margin-block: 6px;
-  padding: 7px 8px 7px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent);
-}
-[data-citation-quote="item"]:is([data-active="true"], :focus-within) {
-  background: color-mix(in srgb, var(--foreground) 4.8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
+  padding-block: 2px 4px;
 }
 
 [data-citation-quote="line"] {
@@ -31,22 +23,19 @@
   align-items: flex-start;
   gap: 6px;
   min-width: 0;
-  padding-block: 1px;
-  padding-inline: 9px 2px;
-  border-inline-start: 2px solid color-mix(in srgb, var(--foreground) 22%, transparent);
-  border-start-end-radius: 7px;
-  border-end-end-radius: 7px;
-  font-size: 12.5px;
-  line-height: 18px;
+  padding-block: 3px;
+  padding-inline: 11px 4px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+  border-start-end-radius: 9px;
+  border-end-end-radius: 9px;
+  font-size: 13px;
+  line-height: 19px;
   font-weight: 400;
   color: var(--muted-foreground);
 }
-[data-citation-quote="item"] [data-citation-quote="source"]:hover {
-  color: color-mix(in srgb, var(--foreground) 82%, transparent);
-}
-a[data-citation-quote="line"]:is(:hover, :focus-within) {
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-  color: color-mix(in srgb, var(--foreground) 82%, transparent);
+[data-citation-quote="line"]:is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
 }
 [data-citation-quote="line"]:has([data-citation-quote="source"]:focus-visible),
 a[data-citation-quote="line"]:focus-visible {
@@ -85,22 +74,20 @@ a[data-citation-quote="line"]:focus-visible {
   border-radius: 7px;
   background: transparent;
   color: var(--muted-foreground);
-  opacity: 0.45;
   cursor: pointer;
+  visibility: hidden;
 }
-[data-citation-quote="item"]:is(:hover, :focus-within, [data-active="true"])
-  [data-citation-quote="remove"] {
-  opacity: 0.85;
+[data-citation-quote="line"]:is(:hover, :focus-within) [data-citation-quote="remove"] {
+  visibility: visible;
 }
 @media (hover: none) {
   [data-citation-quote="remove"] {
-    opacity: 0.85;
+    visibility: visible;
   }
 }
 [data-citation-quote="remove"]:hover {
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
   color: var(--foreground);
-  opacity: 1;
 }
 [data-citation-quote="remove"] svg {
   width: 14px;
@@ -108,15 +95,12 @@ a[data-citation-quote="line"]:focus-visible {
   stroke-width: 1.25;
 }
 
-/* The comment stays inside the quote card under a quiet hairline so it reads clearly as a reply
-   to the excerpt rather than loose prompt text. */
+/* The comment reads like the prompt: same type, no field chrome. */
 [data-citation-quote="comment"] {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+  padding-top: 2px;
 }
 [data-citation-quote="comment-row"] {
   display: flex;
@@ -154,9 +138,7 @@ a[data-citation-quote="line"]:focus-visible {
 }
 /* An empty comment takes no room until it is focused; it stays in the tab order. */
 [data-citation-quote="comment"][data-empty]:not([data-active]) {
-  margin-top: 0;
   padding-top: 0;
-  border-top-width: 0;
 }
 [data-citation-quote="comment"][data-empty]:not([data-active])
   [data-citation-quote="comment-field"] {
@@ -216,9 +198,7 @@ a[data-citation-quote="line"]:focus-visible {
 /* In a sent message the whole quote is the link to its source; the comment follows as text. */
 a[data-citation-quote="line"] {
   display: block;
-  padding-block: 4px;
-  padding-inline: 11px 10px;
-  background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+  padding-inline-end: 8px;
   text-decoration: none;
 }
 [data-citation-quote="sent-comment"] {
@@ -229,13 +209,10 @@ a[data-citation-quote="line"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-citation-quote="item"],
   [data-citation-quote="line"],
   [data-citation-quote="remove"] {
     transition:
       background-color 120ms ease,
-      box-shadow 120ms ease,
-      color 120ms ease,
-      opacity 120ms ease;
+      color 120ms ease;
   }
 }
