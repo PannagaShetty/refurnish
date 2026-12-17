@@ -91,7 +91,7 @@ import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { formatChatTimestampTooltip } from "../../timestampFormat";
+import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -571,9 +571,18 @@ function AutomationMessageRow({
                 <T>Open automation</T>
               </Link>
             ) : null}
-            <time className="sr-only" dateTime={row.message.createdAt}>
-              {formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
-            </time>
+            <SharedTooltipTrigger
+              render={<time className="text-muted-foreground" dateTime={row.message.createdAt} />}
+              label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
+            >
+              {formatDayAwareTimestamp(
+                row.message.createdAt,
+                ctx.timestampFormat,
+                undefined,
+                undefined,
+                m,
+              )}
+            </SharedTooltipTrigger>
             <div className="flex items-center gap-0.5">
               {typeof revertTurnCount === "number" && (
                 <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
@@ -1137,9 +1146,18 @@ function UserTimelineRow({
           <T>Open thread</T>
         </InlineButton>
       ) : null}
-      <time className="sr-only" dateTime={row.message.createdAt}>
-        {formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
-      </time>
+      <SharedTooltipTrigger
+        render={<time className="text-muted-foreground" dateTime={row.message.createdAt} />}
+        label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
+      >
+        {formatDayAwareTimestamp(
+          row.message.createdAt,
+          ctx.timestampFormat,
+          undefined,
+          undefined,
+          m,
+        )}
+      </SharedTooltipTrigger>
       <div className={cn("flex items-center gap-0.5", floatActions && "flex-wrap justify-end")}>
         {typeof revertTurnCount === "number" && (
           <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
