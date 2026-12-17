@@ -861,14 +861,14 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Inbox rows have no outer padding. Custom cards include the li's py-0.5.
   it.each([
-    // A default row with nothing to ask or report is one line.
-    { name: "default", layout: {}, heights: [32, 32, 32, 32, 32] },
+    // Every default row is two lines, with or without anything to ask or report.
+    { name: "default", layout: {}, heights: [46, 46, 46, 46, 46] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [32, 32, 32, 32, 32],
+      heights: [46, 46, 46, 46, 46],
     },
     {
       name: "everything on one line",
@@ -1225,10 +1225,10 @@ describe("sidebar thread card layout", () => {
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
       }
       if (state === "working" && inbox) {
-        // One still line: how long it has worked where the time goes, no word and no project
-        // line; the Working heading names the state.
+        // How long it has worked where the time goes and no status word; the Working heading
+        // names the state. With no message to show, the second line names the project.
         expect(card.textContent!.replace(thread(state).title, "")).not.toMatch(/working/i);
-        expect(card.textContent).not.toContain(shortProject.title);
+        expect(card.textContent).toContain(shortProject.title);
       } else if (state === "working") {
         // The status takes the time's place: on its line, or the top line when the time is hidden.
         const timeLine =

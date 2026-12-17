@@ -855,6 +855,8 @@ function resolveInboxReason(
     readonly status: ThreadListStatus;
     readonly statusLabel: string | null;
     readonly isUnread: boolean;
+    /** What an unread row says when its reply is not known: the project, else its status. */
+    readonly fallback: string | null;
   },
 ): string | null {
   const { thread, status, statusLabel } = input;
@@ -913,15 +915,24 @@ function resolveInboxReason(
     case "ready": {
       if (thread.hasActionableProposedPlan) return gt`Plan ready`;
       if (!input.isUnread) return statusLabel;
-      const reply = thread.source.latestVisibleMessage;
-      return (reply?.role === "assistant" ? firstTextLine(reply.text) : null) ?? statusLabel;
+      return latestReplyLine(thread) ?? input.fallback ?? statusLabel;
     }
   }
 }
 
 /**
+ * The first line of the thread's latest visible message when the agent wrote it. Shell rows carry
+ * no message bodies today (the server sends null; thread detail owns them), so this is null until
+ * a server fills it, and rows fall back to the project name.
+ */
+function latestReplyLine(thread: SidebarThreadSummary): string | null {
+  const reply = thread.source.latestVisibleMessage;
+  return reply?.role === "assistant" ? firstTextLine(reply.text) : null;
+}
+
+/**
  * The three kinds of default row, plus a failed run, which keeps its own look. A row that needs
- * the user and an unread result stand out; everything else is one faint, still line.
+ * the user and an unread result stand out; everything else is faint. Every row has two lines.
  */
 type InboxRowKind = "needs" | "failed" | "unread" | "quiet";
 
@@ -2106,6 +2117,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ) : (
       <InboxTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
     );
+    // With no message to show, a row names its project, or else its status in a word.
+    const projectLine = props.project?.isScratch ? null : props.projectDisplayName?.trim() || null;
+    const statusWord = topStatus?.label ?? gt({ context: "thread status" })`Idle`;
     const reason =
       kind === "quiet"
         ? null
@@ -2114,7 +2128,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             status,
             statusLabel: topStatus?.label ?? null,
             isUnread,
+            fallback: projectLine,
           });
+    // A working, waiting or read row says the latest thing the agent said, so it reads as what the
+    // thread is doing; a waiting row without one says what it waits for.
+    const quietLine =
+      kind !== "quiet"
+        ? null
+        : (latestReplyLine(thread) ??
+          (status === "waiting"
+            ? (thread.pendingBackgroundTasks.find((task) => task.awaited === true)?.description ??
+              null)
+            : null) ??
+          projectLine ??
+          statusWord);
     // The default row names no project or machine; the hover card and the layout setting do.
     const childAsk =
       kind === "needs" && ask?.childTitle != null
@@ -2124,14 +2151,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const ownAsk = kind === "needs" && ask?.childTitle == null ? ask?.text : null;
     const detail =
       kind === "quiet"
-        ? null
+        ? quietLine
         : childAsk
           ? `${childAsk.child} · ${childAsk.text}`
-          : ownAsk?.trim() || reason?.trim() || null;
+          : ownAsk?.trim() || reason?.trim() || projectLine || statusWord;
     // Terminal, subagent, pull request and issue badges are off the default row; a custom row
-    // layout brings them back.
-    const hasDetail = Boolean(detail);
-    const height = hasDetail ? SIDEBAR_INBOX_ROW_HEIGHT_REM : 2;
+    // layout brings them back. Every default row is the same two lines tall.
+    const height = SIDEBAR_INBOX_ROW_HEIGHT_REM;
     return (
       <li
         data-thread-item={threadKey}
@@ -2190,8 +2216,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {/* A class height, as on cards, so unstyled contents cannot spill onto the next row. */}
           <div
             className={cn(
-              "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset)",
-              hasDetail ? "py-1.5" : "py-1.75",
+              "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset) py-1.5",
             )}
             style={
               {
@@ -2220,8 +2245,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   : renderStatusSlot(inboxTime, "h-[1.125rem]")}
                 {props.sweepAction !== null && !sortable?.isDragging ? dragDestination : null}
               </div>
-              {hasDetail ? (
-                <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail text-muted-foreground">
+              {detail ? (
+                <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail whitespace-nowrap text-muted-foreground">
                   {childAsk ? (
                     <span className="flex min-w-0 items-center gap-1">
                       {/* The child is named, but the ask keeps most of the line. */}
