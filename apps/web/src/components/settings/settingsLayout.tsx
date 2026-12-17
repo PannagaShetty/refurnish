@@ -259,7 +259,7 @@ export function SettingsSection({
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
-      className={cn(!hideTitle && "space-y-2.5", className)}
+      className={cn(!hideTitle && "space-y-1", className)}
     >
       {hideTitle ? (
         <h2 className="sr-only">{title}</h2>
