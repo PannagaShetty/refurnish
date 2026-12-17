@@ -880,3 +880,20 @@
   outline: none !important;
   box-shadow: none !important;
 }
+
+/* A thread row's pull request and issue markers wait for the pointer or focus, and stay grey. An
+   open marker menu keeps them shown. Touch has no hover, so they stay visible there. */
+[data-inbox-row-links] {
+  opacity: 0;
+  filter: grayscale(1);
+  transition: opacity 100ms;
+}
+[data-sidebar-row]:is(:hover, :focus-visible, :focus-within) [data-inbox-row-links],
+[data-inbox-row-links]:has([data-popup-open], [aria-expanded="true"]) {
+  opacity: 0.8;
+}
+@media (pointer: coarse) {
+  [data-inbox-row-links] {
+    opacity: 0.8;
+  }
+}

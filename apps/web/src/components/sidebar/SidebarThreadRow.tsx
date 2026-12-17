@@ -937,7 +937,21 @@ function latestReplyLine(thread: SidebarThreadSummary): string | null {
 type InboxRowKind = "needs" | "failed" | "unread" | "quiet";
 
 /** A row's dot: amber when it needs the user, red when it failed, foreground when unread. */
-function InboxRowMark(props: { kind: InboxRowKind }) {
+function InboxRowMark(props: { kind: InboxRowKind; activity: "working" | "waiting" | null }) {
+  // A quiet row that is running turns; one that waits on something holds still.
+  if (props.kind === "quiet" && props.activity !== null) {
+    return (
+      <span
+        aria-hidden
+        data-inbox-row-activity={props.activity}
+        className={cn(
+          "size-2.5 shrink-0 rounded-full border border-sidebar-foreground/25",
+          props.activity === "working" &&
+            "animate-spin border-t-sidebar-foreground/80 motion-reduce:animate-none",
+        )}
+      />
+    );
+  }
   const dotClassName =
     props.kind === "needs"
       ? "bg-warning"
@@ -2155,8 +2169,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         : childAsk
           ? `${childAsk.child} · ${childAsk.text}`
           : ownAsk?.trim() || reason?.trim() || projectLine || statusWord;
-    // A thread's pull request and issues sit at the end of the second line. Terminal and subagent
-    // badges are off the default row; a custom row layout brings them back. Every default row is
+    // A thread's pull request and issues show at the end of the second line while the row is
+    // hovered or focused, without their colors (classicLayout.css). Terminal and subagent badges
+    // are off the default row; a custom row layout brings them back. Every default row is
     // the same two lines tall.
     const height = SIDEBAR_INBOX_ROW_HEIGHT_REM;
     return (
@@ -2226,7 +2241,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             }
           >
             <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
-              <InboxRowMark kind={kind} />
+              <InboxRowMark
+                kind={kind}
+                activity={
+                  pendingSync
+                    ? null
+                    : status === "preparing" || status === "working"
+                      ? "working"
+                      : status === "waiting"
+                        ? "waiting"
+                        : null
+                }
+              />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex h-[1.125rem] min-w-0 gap-2">
@@ -2268,7 +2294,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     </span>
                   ) : null}
                   {prBadge || issueBadge ? (
-                    <span className="ms-auto flex max-w-3/5 shrink-0 items-center gap-1.5">
+                    <span
+                      data-inbox-row-links
+                      className="ms-auto flex max-w-3/5 shrink-0 items-center gap-1.5"
+                    >
                       {prBadge}
                       {issueBadge}
                     </span>
