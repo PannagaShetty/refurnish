@@ -384,7 +384,7 @@ function ProviderEnvironmentFieldRow(props: {
       description={props.field.description}
       managed={props.managedReason}
       control={
-        <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
+        <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-45">
           {props.field.sensitive === false ? (
             <DraftInput
               id={inputId}
@@ -1480,7 +1480,7 @@ export function ProviderInstanceCard({
                 aria-label={gt`Display name`}
                 dir="auto"
                 size="sm"
-                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
+                className="min-w-0 flex-1 @min-[32rem]/settings-row:w-45"
                 value={instance.displayName ?? ""}
                 onCommit={updateDisplayName}
                 placeholder={driverOption?.label ?? gt`Instance label`}

@@ -1111,7 +1111,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             >
               <SelectTrigger
                 size="sm"
-                className="w-full sm:w-56"
+                className="w-full sm:w-45"
                 aria-label={gt`WSL backend`}
                 disabled={isUpdatingWslBackend}
               >

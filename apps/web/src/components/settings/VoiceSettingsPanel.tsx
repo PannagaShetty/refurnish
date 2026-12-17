@@ -2047,7 +2047,7 @@ export function VoiceSettingsPanel() {
                     placeholder="sorry"
                     aria-label={gt`Correction cue`}
                     dir="auto"
-                    className="@min-[32rem]/settings-row:w-40"
+                    className="@min-[32rem]/settings-row:w-45"
                     onBlur={(event) => {
                       const next = event.target.value.trim();
                       if (next !== settings.speechCorrectionWord)

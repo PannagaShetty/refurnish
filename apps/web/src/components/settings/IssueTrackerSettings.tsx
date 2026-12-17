@@ -264,7 +264,7 @@ function TrackerRow({
                   </>
                 }
                 control={
-                  <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
+                  <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-45">
                     <SecretInput
                       id={inputId}
                       size="sm"
@@ -381,7 +381,7 @@ function ProjectBindings({
               >
                 <SelectTrigger
                   aria-label={gt`${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }} for ${{ project: project.title }}`}
-                  className="w-full @min-[32rem]/settings-row:w-56"
+                  className="w-full @min-[32rem]/settings-row:w-45"
                   size="sm"
                 >
                   <SelectValue>
@@ -437,7 +437,7 @@ function CredentialFieldRows({
       key={field.key}
       title={<label htmlFor={`${inputId}-${field.key}`}>{field.label}</label>}
       control={
-        <div className="w-full min-w-0 @min-[32rem]/settings-row:w-56">
+        <div className="w-full min-w-0 @min-[32rem]/settings-row:w-45">
           <Input
             id={`${inputId}-${field.key}`}
             size="sm"
@@ -500,7 +500,7 @@ function AddAccountRow({
           <SecretInput
             id={inputId}
             size="sm"
-            className="w-full min-w-0 @min-[32rem]/settings-row:w-56"
+            className="w-full min-w-0 @min-[32rem]/settings-row:w-45"
             value=""
             onCommit={(next) => {
               if (!next.trim()) return;
