@@ -1395,7 +1395,7 @@ describe("sidebar thread card layout", () => {
 });
 
 describe("sidebar order", () => {
-  it("lists pins, then needs and unread under Needs you, then the rest by creation", async () => {
+  it("lists pins, then needs and unread under Needs you, then Idle by latest activity", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
@@ -1418,6 +1418,17 @@ describe("sidebar order", () => {
       });
     const threads = [
       thread("old-idle", "2026-01-01T00:00:00.000Z"),
+      thread("recently-finished-idle", "2026-01-01T00:00:00.000Z", {
+        runtime: null,
+        latestRun: {
+          runId: RunId.make("run-finished-read"),
+          status: "completed",
+          requestedAt: "2026-01-08T00:00:00.000Z",
+          startedAt: "2026-01-08T00:00:00.000Z",
+          completedAt: "2026-01-08T00:05:00.000Z",
+          assistantMessageId: null,
+        },
+      }),
       thread("new-idle", "2026-01-03T00:00:00.000Z"),
       thread("pinned-idle", "2026-01-02T00:00:00.000Z", {
         pinnedAt: "2026-01-02T00:00:00.000Z",
@@ -1464,7 +1475,14 @@ describe("sidebar order", () => {
     const order = [...screen.container.querySelectorAll<HTMLElement>("li[data-thread-item]")].map(
       (row) => row.dataset.threadItem!.split(":").at(-1),
     );
-    expect(order).toEqual(["pinned-idle", "asks-approval", "unread-reply", "new-idle", "old-idle"]);
+    expect(order).toEqual([
+      "pinned-idle",
+      "asks-approval",
+      "unread-reply",
+      "recently-finished-idle",
+      "new-idle",
+      "old-idle",
+    ]);
     // Only sections with threads have a heading; settled and snoozed stay out of the list.
     const headings = () =>
       [...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row^='shelf:']")].map(
@@ -1474,8 +1492,8 @@ describe("sidebar order", () => {
     // The rest list under Idle, with their count, and arrow left from a row reaches the heading.
     await expect
       .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
-      .toHaveAccessibleName("Idle 2");
-    for (const id of ["new-idle", "old-idle"]) {
+      .toHaveAccessibleName("Idle 3");
+    for (const id of ["recently-finished-idle", "new-idle", "old-idle"]) {
       expect(
         screen.container.querySelector<HTMLElement>(`[data-sidebar-row$=":${id}"]`)?.dataset
           .sidebarParent,

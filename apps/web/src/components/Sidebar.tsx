@@ -221,7 +221,7 @@ import {
   orderItemsByPreferredIds,
   resolveSidebarLift,
   resolveThreadLastVisitedAt,
-  sortSidebarRowsByCreation,
+  sortSidebarRowsByActivity,
   type SidebarLift,
   planSidebarGroupMove,
   threadGroupDestinations,
@@ -723,8 +723,8 @@ function useSidebarThreads(input: {
     if (lift === null) unlifted.push(thread);
     else lifted.push({ thread, ...lift });
   }
-  // The rest list newest first by when they were made, so their order never changes on its own.
-  const activeThreads = folderGroups === null ? sortSidebarRowsByCreation(unlifted) : unlifted;
+  // Idle threads list most recent activity first so finished threads land at the top.
+  const activeThreads = folderGroups === null ? sortSidebarRowsByActivity(unlifted) : unlifted;
   // Newest ask first, then unread results, newest first.
   const needsThreads = lifted
     .toSorted(

@@ -164,16 +164,27 @@ export function resolveSidebarLift(
 }
 
 /**
- * The rows that keep their place, newest first by when they were made. A group lists as one
- * block at its newest member's place, its members in the order they came.
+ * The Idle rows, most recent activity first (completion, send, unsettle, or creation), so
+ * finished threads land at the top. A group lists as one block at its most recently active
+ * member's place, its members in the order they came.
  */
-export function sortSidebarRowsByCreation<
-  T extends Pick<SidebarThreadSummary, "createdAt" | "group">,
+export function sortSidebarRowsByActivity<
+  T extends Pick<
+    SidebarThreadSummary,
+    "createdAt" | "unsettledAt" | "latestUserMessageAt" | "latestRun" | "group"
+  >,
 >(threads: readonly T[]): T[] {
   const units = new Map<string, { at: number; index: number; members: T[] }>();
   for (const [index, thread] of threads.entries()) {
     const key = thread.group ? `group:${thread.group.id}` : `thread:${index}`;
-    const at = Date.parse(thread.createdAt) || 0;
+    const at = Math.max(
+      Date.parse(thread.createdAt) || 0,
+      Date.parse(thread.unsettledAt ?? "") || 0,
+      Date.parse(thread.latestUserMessageAt ?? "") || 0,
+      Date.parse(thread.latestRun?.requestedAt ?? "") || 0,
+      Date.parse(thread.latestRun?.startedAt ?? "") || 0,
+      Date.parse(thread.latestRun?.completedAt ?? "") || 0,
+    );
     const unit = units.get(key);
     if (unit) {
       unit.members.push(thread);

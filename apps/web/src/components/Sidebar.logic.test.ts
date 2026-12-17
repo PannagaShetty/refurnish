@@ -37,7 +37,7 @@ import {
   withoutRemovedCheckout,
   listsOwnSidebarRow,
   resolveSidebarLift,
-  sortSidebarRowsByCreation,
+  sortSidebarRowsByActivity,
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -92,6 +92,7 @@ describe("deleteSelectedThreadEntries", () => {
 });
 
 function makeLatestRun(overrides?: {
+  requestedAt?: string;
   completedAt?: string | null;
   startedAt?: string | null;
 }): NonNullable<Thread["latestRun"]> {
@@ -99,7 +100,7 @@ function makeLatestRun(overrides?: {
     runId: "turn-1" as never,
     status: "completed",
     assistantMessageId: null,
-    requestedAt: "2026-03-09T10:00:00.000Z",
+    requestedAt: overrides?.requestedAt ?? "2026-03-09T10:00:00.000Z",
     startedAt:
       overrides?.startedAt !== undefined ? overrides.startedAt : "2026-03-09T10:00:00.000Z",
     completedAt:
@@ -1217,13 +1218,22 @@ describe("resolveSidebarLift", () => {
   });
 });
 
-describe("sortSidebarRowsByCreation", () => {
-  it("lists newest first and keeps a group together at its newest member", () => {
+describe("sortSidebarRowsByActivity", () => {
+  it("lists most recently active threads first and keeps a group together at its newest member", () => {
     const group = { id: "group-1", name: "Group", icon: null } as unknown as NonNullable<
       Thread["group"]
     >;
     const rows = [
       makeThreadFixture({ id: ThreadId.make("old"), createdAt: "2026-01-01T00:00:00.000Z" }),
+      makeThreadFixture({
+        id: ThreadId.make("old-finished-recently"),
+        createdAt: "2026-01-01T00:00:00.000Z",
+        latestRun: makeLatestRun({
+          requestedAt: "2026-01-06T00:00:00.000Z",
+          startedAt: "2026-01-06T00:00:00.000Z",
+          completedAt: "2026-01-06T00:05:00.000Z",
+        }),
+      }),
       makeThreadFixture({
         id: ThreadId.make("grouped-old"),
         createdAt: "2026-01-02T00:00:00.000Z",
@@ -1236,7 +1246,8 @@ describe("sortSidebarRowsByCreation", () => {
         group,
       }),
     ];
-    expect(sortSidebarRowsByCreation(rows).map((thread) => thread.id)).toEqual([
+    expect(sortSidebarRowsByActivity(rows).map((thread) => thread.id)).toEqual([
+      "old-finished-recently",
       "new",
       "grouped-old",
       "grouped-new",
