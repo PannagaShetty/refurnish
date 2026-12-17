@@ -546,10 +546,12 @@ function useSidebarThreads(input: {
   const nowMinute = useNowMinute();
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
-  // History opens on demand. Don't restore a footer section from a previous session.
-  const [historyShelf, setHistoryShelf] = useState<"settled" | "snoozed" | null>(null);
-  const settledShelfExpanded = historyShelf === "settled";
-  const snoozedShelfExpanded = historyShelf === "snoozed";
+  // Snoozed and Settled stay out of the list until "Show all threads" reveals them, each under
+  // its own heading. A fresh load starts hidden.
+  const [history, setHistory] = useState({ revealed: false, snoozed: false, settled: false });
+  const historyRevealed = history.revealed;
+  const settledShelfExpanded = history.revealed && history.settled;
+  const snoozedShelfExpanded = history.revealed && history.snoozed;
   const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
     WORKING_SHELF_EXPANDED_KEY,
     true,
@@ -595,6 +597,11 @@ function useSidebarThreads(input: {
   );
   const [needsExpanded, setNeedsExpanded] = useLocalStorage(
     "classic:sidebar:needs-expanded",
+    true,
+    Schema.Boolean,
+  );
+  const [idleExpanded, setIdleExpanded] = useLocalStorage(
+    "classic:sidebar:idle-expanded",
     true,
     Schema.Boolean,
   );
@@ -728,6 +735,11 @@ function useSidebarThreads(input: {
   const visibleNeeds = needsExpanded
     ? needsThreads
     : routeThreadOnly(needsThreads, routeRowThreadKey);
+  // The rest list under Idle. Project folders draw them instead, with no Idle heading.
+  const visibleActiveThreads =
+    idleExpanded || folderGroups !== null
+      ? activeThreads
+      : routeThreadOnly(activeThreads, routeRowThreadKey);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -803,7 +815,7 @@ function useSidebarThreads(input: {
     ...visibleNeeds,
     ...visibleWorkingThreads,
     ...(projectFolders === null
-      ? activeThreads
+      ? visibleActiveThreads
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
@@ -833,6 +845,9 @@ function useSidebarThreads(input: {
     visibleNeeds,
     needsExpanded,
     toggleNeeds: () => setNeedsExpanded((value) => !value),
+    visibleActiveThreads,
+    idleExpanded,
+    toggleIdle: () => setIdleExpanded((value) => !value),
     threads,
     searchableThreads: [
       ...partition.pinnedThreads,
@@ -851,10 +866,27 @@ function useSidebarThreads(input: {
         scopeKey: current.scopeKey,
         count: current.count + THREAD_LIST_SETTLED_PAGE_COUNT,
       })),
+    historyRevealed,
+    toggleHistory: () =>
+      setHistory((current) =>
+        current.revealed
+          ? { revealed: false, snoozed: false, settled: false }
+          : { revealed: true, snoozed: true, settled: true },
+      ),
     settledShelfExpanded,
-    toggleSettledShelf: () => setHistoryShelf(settledShelfExpanded ? null : "settled"),
+    toggleSettledShelf: () =>
+      setHistory((current) => ({
+        ...current,
+        revealed: true,
+        settled: !(current.revealed && current.settled),
+      })),
     snoozedShelfExpanded,
-    toggleSnoozedShelf: () => setHistoryShelf(snoozedShelfExpanded ? null : "snoozed"),
+    toggleSnoozedShelf: () =>
+      setHistory((current) => ({
+        ...current,
+        revealed: true,
+        snoozed: !(current.revealed && current.snoozed),
+      })),
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
@@ -1594,6 +1626,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     visibleNeeds,
     needsExpanded,
     toggleNeeds,
+    visibleActiveThreads,
+    idleExpanded,
+    toggleIdle,
     workingThreads,
     snoozedThreads,
     settledThreads,
@@ -1605,6 +1640,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     olderSettledFailed,
     hiddenSettledCount,
     showMoreSettled,
+    historyRevealed,
+    toggleHistory,
     settledShelfExpanded,
     toggleSettledShelf,
     snoozedShelfExpanded,
@@ -1646,12 +1683,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
 
+  // A closed Idle section lists only the open thread, so it takes no drops, as a closed Pinned.
+  const idleCollapsed = projectFolders === null && !idleExpanded && activeThreads.length > 0;
   const setThreadGroups = useSetThreadGroups();
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
     useSidebarOutlines({
       sections: [
         ["pinned", pinnedExpanded ? pinnedThreads : []],
-        ["active", projectFolders === null ? activeThreads : []],
+        ["active", projectFolders === null && idleExpanded ? activeThreads : []],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
         ["settled", settledShelfExpanded ? renderedSettledThreads : []],
@@ -2487,12 +2526,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? '[data-testid="sidebar-pinned-divider"]'
         : '[data-testid="sidebar-pinned-header"]',
     );
+    // A group lifted in Active stays under the Idle heading.
+    const idleHeader = activeBoundary
+      ? list?.querySelector<HTMLElement>('[data-testid="sidebar-idle-header"]')
+      : null;
     if (list && header) {
       const listRect = list.getBoundingClientRect();
       const headerRect = header.getBoundingClientRect();
       // A lifted row stops under the Pinned heading. With nothing pinned, the boundary has no height.
       dragLabelOffsetRef.current =
-        (activeBoundary ? headerRect.top : headerRect.bottom) - listRect.top;
+        (idleHeader
+          ? idleHeader.getBoundingClientRect().bottom
+          : activeBoundary
+            ? headerRect.top
+            : headerRect.bottom) - listRect.top;
     } else {
       dragLabelOffsetRef.current = 0;
     }
@@ -2530,7 +2577,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : 0;
     const hints =
       Number(
-        activeThreads.length === 0 || (activeSection === "active" && activeThreads.length === 1),
+        !idleCollapsed &&
+          (activeThreads.length === 0 ||
+            (activeSection === "active" && activeThreads.length === 1)),
       ) +
       Number(
         settledShelfExpanded &&
@@ -2648,17 +2697,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
     items.push({ kind: "marker", marker: "pinned-divider" });
+    // The rest list under Idle, the way the other sections do. Project folders are their own
+    // headings, so they take no Idle heading.
+    if (projectFolders === null && activeThreads.length > 0) {
+      items.push({ kind: "marker", marker: "idle-header" });
+    }
     items.push({ kind: "marker", marker: "active-placeholder" });
-    items.push(...rowsOf(activeThreads, "active"));
-    // Snoozed and settled threads stay out of the list under their own collapsed headings, the
-    // way main draws them. A click on the heading or the command palette ("Show snoozed threads",
-    // "Show settled threads") opens one. Closed, a shelf lists only the open thread.
-    if (snoozedThreads.length > 0) {
+    items.push(...rowsOf(visibleActiveThreads, "active"));
+    // Snoozed and settled threads leave the list. Search finds them, and "Show all threads" at the
+    // end of the list or the command palette ("Show snoozed threads", "Show settled threads")
+    // brings them back under their own headings. Hidden or closed, a section lists only the open
+    // thread, so it never vanishes.
+    if (historyRevealed && snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
     }
     items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
-    items.push({ kind: "marker", marker: "settled-header" });
-    items.push({ kind: "marker", marker: "settled-placeholder" });
+    if (historyRevealed) {
+      items.push({ kind: "marker", marker: "settled-header" });
+      items.push({ kind: "marker", marker: "settled-placeholder" });
+    }
     items.push(...rowsOf(renderedSettledThreads, "settled"));
     return items;
   })();
@@ -2711,6 +2768,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
     pinnedExpanded,
+    idleExpanded,
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -2761,7 +2819,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const planDrop = (activeKey: string, overId: string) => {
     const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
     // A closed Pinned section lists only the open thread, so it has no order to drop into.
-    if (target === null || (target.section === "pinned" && !pinnedExpanded)) return null;
+    if (
+      target === null ||
+      (target.section === "pinned" && !pinnedExpanded) ||
+      (target.section === "active" && idleCollapsed)
+    )
+      return null;
     // Rows below the sections list by when they were made, so a drop among them changes nothing.
     const creationOrdered = projectFolders === null && target.section === "active";
     const outline = groupOutlines.get(activeKey);
@@ -4144,6 +4207,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             outline?.id ??
                             folderRow ??
                             (needsKeys.has(threadKey) ? "shelf:needs" : undefined) ??
+                            (section === "active" ? "shelf:idle" : undefined) ??
                             // Snoozed and Settled have a heading only while opened.
                             (section === "pinned" ||
                             section === "working" ||
@@ -4418,23 +4482,34 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             ),
                           );
                           break;
-                        case "pinned-divider":
+                        case "pinned-divider": {
+                          // The Idle heading marks where the pins end. Project folders have no Idle
+                          // heading, so they keep the room and the line.
+                          const marksEnd =
+                            projectFolders !== null &&
+                            needsThreads.length + workingThreads.length + pinnedThreads.length >
+                              0 &&
+                            activeThreads.length > 0;
                           items.push(
                             <SidebarDragBoundary
                               key="pinned-divider"
                               marker="pinned-divider"
-                              gap={
-                                needsThreads.length + workingThreads.length + pinnedThreads.length >
-                                  0 && activeThreads.length > 0
-                              }
+                              gap={marksEnd}
                               // The headings separate the sections. The line shows only while a
                               // row is carried, to mark where the pins end.
-                              divider={
-                                from !== null &&
-                                needsThreads.length + workingThreads.length + pinnedThreads.length >
-                                  0 &&
-                                activeThreads.length > 0
-                              }
+                              divider={from !== null && marksEnd}
+                            />,
+                          );
+                          break;
+                        }
+                        case "idle-header":
+                          items.push(
+                            <SidebarSectionHeader
+                              key="idle-shelf-header"
+                              marker="idle-header"
+                              label={gt({ context: "sidebar section" })`Idle`}
+                              count={activeThreads.length}
+                              toggle={{ expanded: idleExpanded, onToggle: toggleIdle }}
                             />,
                           );
                           break;
@@ -4443,9 +4518,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionPlaceholder
                               key="active-placeholder"
                               marker="active-placeholder"
-                              label={gt({ context: "sidebar section" })`Active`}
+                              label={gt({ context: "sidebar section" })`Idle`}
                               showHint={
                                 from !== null &&
+                                !idleCollapsed &&
                                 (activeThreads.length === 0 ||
                                   (from === "active" &&
                                     activeThreads.length === 1 &&
@@ -4575,6 +4651,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   other: part`Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more`,
                                 },
                               )}`}
+                      </button>
+                    </li>
+                  ) : null}
+                  {snoozedThreads.length + settledCount > 0 ? (
+                    <li className="mx-0.5 mt-2 list-none">
+                      <button
+                        type="button"
+                        data-sidebar-row="history:toggle"
+                        data-testid="sidebar-history-toggle"
+                        aria-expanded={historyRevealed}
+                        onClick={toggleHistory}
+                        className="flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-xs font-medium text-sidebar-muted-foreground hover:text-sidebar-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+                      >
+                        {historyRevealed ? gt`Hide snoozed and settled` : gt`Show all threads`}
                       </button>
                     </li>
                   ) : null}

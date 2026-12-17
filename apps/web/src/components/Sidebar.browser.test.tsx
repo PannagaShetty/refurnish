@@ -752,13 +752,22 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    // Settled threads leave the list until the palette's "Show settled threads" opens them.
-    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
-    await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
+    // Settled threads leave the list until "Show all threads" or the palette's "Show settled
+    // threads" opens them.
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
+    await expect
+      .element(screen.getByTestId("sidebar-history-toggle"))
+      .toHaveTextContent("Show all threads");
+    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
+    expect(screen.container.querySelector('[data-thread-item$=":settled-00"]')).toBeNull();
+    await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
+    // The palette's way in flips the row too.
+    await expect
+      .element(screen.getByTestId("sidebar-history-toggle"))
+      .toHaveTextContent("Hide snoozed and settled");
     const retryButton = screen.getByRole("button", {
       name: "Could not load older threads. Retry",
       exact: true,
@@ -815,13 +824,22 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    // Settled threads leave the list until the palette's "Show settled threads" opens them.
-    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
-    await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
+    // Settled threads leave the list until "Show all threads" or the palette's "Show settled
+    // threads" opens them.
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
+    await expect
+      .element(screen.getByTestId("sidebar-history-toggle"))
+      .toHaveTextContent("Show all threads");
+    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
+    expect(screen.container.querySelector('[data-thread-item$=":settled-00"]')).toBeNull();
+    await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
+    // The palette's way in flips the row too.
+    await expect
+      .element(screen.getByTestId("sidebar-history-toggle"))
+      .toHaveTextContent("Hide snoozed and settled");
     const more = () =>
       screen.container.querySelector<HTMLButtonElement>('[data-sidebar-row="settled:more"]')!;
     await expect.poll(() => more()).not.toBeNull();
@@ -1448,10 +1466,121 @@ describe("sidebar order", () => {
     );
     expect(order).toEqual(["pinned-idle", "asks-approval", "unread-reply", "new-idle", "old-idle"]);
     // Only sections with threads have a heading; settled and snoozed stay out of the list.
-    const headings = [
-      ...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row^='shelf:']"),
-    ].map((heading) => heading.dataset.sidebarRow);
-    expect(headings).toEqual(["shelf:pinned", "shelf:needs"]);
+    const headings = () =>
+      [...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row^='shelf:']")].map(
+        (heading) => heading.dataset.sidebarRow,
+      );
+    expect(headings()).toEqual(["shelf:pinned", "shelf:needs", "shelf:idle"]);
+    // The rest list under Idle, with their count, and arrow left from a row reaches the heading.
+    await expect
+      .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
+      .toHaveAccessibleName("Idle 2");
+    for (const id of ["new-idle", "old-idle"]) {
+      expect(
+        screen.container.querySelector<HTMLElement>(`[data-sidebar-row$=":${id}"]`)?.dataset
+          .sidebarParent,
+      ).toBe("shelf:idle");
+    }
+    // One quiet row at the end brings Snoozed and Settled back under their headings, and hides
+    // them again.
+    const toggle = screen.getByTestId("sidebar-history-toggle");
+    await expect.element(toggle).toHaveTextContent("Show all threads");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    await expect
+      .poll(headings)
+      .toEqual(["shelf:pinned", "shelf:needs", "shelf:idle", "shelf:snoozed", "shelf:settled"]);
+    await expect.element(screen.getByText("snoozed", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("settled", { exact: true })).toBeVisible();
+    await expect.element(toggle).toHaveTextContent("Hide snoozed and settled");
+    await userEvent.click(toggle);
+    await expect.poll(headings).toEqual(["shelf:pinned", "shelf:needs", "shelf:idle"]);
+    expect(screen.container.querySelector('[data-thread-item$=":snoozed"]')).toBeNull();
+  });
+
+  it("closes Idle down to the open thread and remembers it", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    const storageKey = "classic:sidebar:idle-expanded";
+    const previous = window.localStorage.getItem(storageKey);
+    stack.defer(() =>
+      previous === null
+        ? window.localStorage.removeItem(storageKey)
+        : window.localStorage.setItem(storageKey, previous),
+    );
+    window.localStorage.removeItem(storageKey);
+    const proj = project("idle");
+    const thread = (
+      id: string,
+      createdAt: string,
+      extra: Parameters<typeof makeThreadFixture>[0] = {},
+    ) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        projectId: proj.id,
+        id: ThreadId.make(id),
+        title: id,
+        createdAt,
+        lastVisitedAt: "2026-01-10T00:00:00.000Z",
+        ...extra,
+      });
+    const pinned = thread("pinned-one", "2026-01-02T00:00:00.000Z", {
+      pinnedAt: "2026-01-02T00:00:00.000Z",
+      pinOrderKey: "a0",
+    });
+    const open = thread("open-idle", "2026-01-01T00:00:00.000Z");
+    const other = thread("other-idle", "2026-01-03T00:00:00.000Z");
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([pinned, open, other]);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          proj.environmentId,
+          { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(open.environmentId, open.id),
+    });
+    const listed = (container: HTMLElement) =>
+      [...container.querySelectorAll<HTMLElement>("li[data-thread-item]")].map((row) =>
+        row.dataset.threadItem!.split(":").at(-1),
+      );
+    {
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      await expect.element(screen.getByText("other-idle")).toBeVisible();
+      expect(listed(screen.container)).toEqual(["pinned-one", "other-idle", "open-idle"]);
+      await userEvent.click(screen.getByTestId("sidebar-idle-shelf-toggle"));
+      // Closed, Idle keeps its heading and count and lists only the open thread.
+      await expect.poll(() => listed(screen.container)).toEqual(["pinned-one", "open-idle"]);
+      await expect
+        .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
+        .toHaveAttribute("aria-expanded", "false");
+      await expect
+        .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
+        .toHaveAccessibleName("Idle 2");
+      expect(window.localStorage.getItem(storageKey)).toBe("false");
+    }
+    // Opening another thread hides the one left behind; the closed state is remembered.
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("pinned-one")).toBeVisible();
+    expect(listed(screen.container)).toEqual(["pinned-one"]);
+    await expect
+      .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
+      .toHaveAttribute("aria-expanded", "false");
   });
 });
 

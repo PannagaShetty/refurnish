@@ -106,7 +106,13 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "pinned-header" | "needs-header" | "working-header" | "snoozed-header" | "settled-header";
+  marker:
+    | "pinned-header"
+    | "needs-header"
+    | "working-header"
+    | "idle-header"
+    | "snoozed-header"
+    | "settled-header";
   label: string;
   /** Shown beside the label so every section keeps its divider. */
   count: number;
@@ -133,6 +139,7 @@ export function SidebarSectionHeader(props: {
         aria-label={`${props.label} ${props.count}`}
         onClick={props.toggle.onToggle}
         expanded={props.toggle.expanded}
+        variant="plain"
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
       >

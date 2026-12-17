@@ -32,7 +32,10 @@ const isLiveHeader = (item: SidebarListItem) =>
 
 const endsSection = (item: SidebarListItem) =>
   item.kind === "marker" &&
-  (item.marker === "pinned-divider" || isLiveHeader(item) || isShelfHeader(item));
+  (item.marker === "pinned-divider" ||
+    item.marker === "idle-header" ||
+    isLiveHeader(item) ||
+    isShelfHeader(item));
 
 /**
  * The row a dragged group is over. A heading and its member rows move as one block, which can be
@@ -203,6 +206,8 @@ export function createSidebarSortingStrategy(input: {
   const divider = items.findIndex(
     (item) => item.kind === "marker" && item.marker === "pinned-divider",
   );
+  // The Idle heading lists only while that section has rows, and stays for the whole drag.
+  const idleHeader = items.some((item) => item.kind === "marker" && item.marker === "idle-header");
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] = [];
@@ -310,6 +315,7 @@ export function createSidebarSortingStrategy(input: {
     projected.push(...groups.pinned);
     if (liveStart >= 0) projected.push(...items.slice(liveStart, divider));
     marker("pinned-divider");
+    if (idleHeader) marker("idle-header");
     section("active");
     if (
       groups.snoozed.length > 0 ||

@@ -324,6 +324,7 @@ export type SidebarListMarker =
   | "pinned-divider"
   | "needs-header"
   | "working-header"
+  | "idle-header"
   | "snoozed-header"
   | "settled-header";
 
@@ -495,9 +496,11 @@ export function resolveSidebarDropTarget(
     const item = moved[index];
     if (!item) return null;
     if (item.kind === "marker") {
-      // The Pinned label and the placeholders sit inside a section, before its rows. A drop on
-      // one still has the section's first row as its bound; without it the keys sort last.
-      return item.marker === "pinned-header" || item.marker.endsWith("-placeholder")
+      // The Pinned and Idle labels and the placeholders sit inside a section, before its rows. A
+      // drop on one still has the section's first row as its bound; without it the keys sort last.
+      return item.marker === "pinned-header" ||
+        item.marker === "idle-header" ||
+        item.marker.endsWith("-placeholder")
         ? lead(index + step, step)
         : null;
     }

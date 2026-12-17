@@ -356,7 +356,8 @@ export function SidebarThreadGroup(props: {
       <button
         type="button"
         data-sidebar-row={id}
-        data-sidebar-parent={section === "active" ? undefined : `shelf:${section}`}
+        // Groups list in Active only without project folders, under the Idle heading.
+        data-sidebar-parent={section === "active" ? "shelf:idle" : `shelf:${section}`}
         aria-expanded={!collapsed}
         onClick={props.onToggle}
         className={cn(

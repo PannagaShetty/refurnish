@@ -330,6 +330,55 @@ describe("sidebar drag projection", () => {
     },
   );
 
+  // The Idle heading sits under the drag boundary and travels with the rest, both ways.
+  it("keeps the Idle heading above its rows when a row moves between Pinned and Idle", () => {
+    const items = [
+      pinnedHeader,
+      thread("p", "pinned"),
+      divider,
+      marker("idle-header"),
+      thread("a1", "active"),
+      thread("a2", "active"),
+      settledHeader,
+      thread("s", "settled"),
+    ];
+    const input = { items, settledOrder: [], settledExpanded: true };
+    const idle = sidebarMarkerId("idle-header");
+    const unpin = preview(input, "p", "a1");
+    expect(
+      [sidebarMarkerId("pinned-divider"), idle, "a1", "a2"].map((id) => unpin.get(id)?.y),
+    ).toEqual([-83, -83, -83, 0]);
+    const pin = preview(input, "a1", "p");
+    expect(
+      ["p", sidebarMarkerId("pinned-divider"), idle, "a2"].map((id) => pin.get(id)?.y),
+    ).toEqual([83, 83, 83, 0]);
+    expect(pin.get(sidebarMarkerId("settled-header"))?.y).toBe(0);
+    // A drop on the heading lands first in Idle; a drop above the boundary pins.
+    expect(resolveSidebarDropTarget(items, "p", idle)).toMatchObject({
+      section: "active",
+      pinnedOrder: [],
+      activeOrder: ["p", "a1", "a2"],
+    });
+    expect(resolveSidebarDropTarget(items, "a2", "p")).toMatchObject({
+      section: "pinned",
+      pinnedOrder: ["a2", "p"],
+      activeOrder: ["a1"],
+    });
+    // The lone Idle row leaving shows the empty slot under the heading.
+    const lone = items.filter((item) => sidebarListItemId(item) !== "a2");
+    const leaving = preview(
+      {
+        items: [...lone.slice(0, 4), marker("active-placeholder"), ...lone.slice(4)],
+        settledOrder: [],
+        settledExpanded: true,
+      },
+      "a1",
+      "p",
+    );
+    expect(leaving.get(idle)?.y).toBe(83);
+    expect(leaving.get(sidebarMarkerId("active-placeholder"))?.y).toBe(83);
+  });
+
   it("uses the canonical settled rank and the destination's slim height", () => {
     const items = [
       pinnedHeader,
