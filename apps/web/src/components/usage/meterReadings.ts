@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow, UsageProviderKind } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   displayLimitWindows,
   remainingPercent,
@@ -7,7 +7,6 @@ import {
   type LimitPool,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
-import type { DailyTotals, HourlyTotals, MergedUsage } from "@t3tools/shared/usageMerge";
 
 import {
   limitReading,
@@ -15,7 +14,6 @@ import {
   type LimitReading,
   type UsageTone,
 } from "../chat/ThreadDetailsUsage.logic";
-import { providersWithUsage, rankProvidersByMetric } from "./usageProviders";
 
 export function accountInitials(email: string): string {
   const [local = "", domain = ""] = email.split("@");
@@ -135,63 +133,4 @@ export function meterRows(
 /** Where the even pace tick sits on a meter, in the same direction as its fill. */
 export function paceTickPercent(reading: LimitReading, showUsed: boolean): number | null {
   return reading.timeLeft === null ? null : usageLimitDisplayPercent(reading.timeLeft, showUsed);
-}
-
-export interface HeatCell {
-  readonly key: string;
-  readonly costUsd: number;
-  readonly totalTokens: number;
-  /** 0 to 1, against the busiest cell of any provider in the period. */
-  readonly strength: number;
-}
-
-export interface HeatRow {
-  readonly provider: UsageProviderKind;
-  readonly costUsd: number;
-  readonly totalTokens: number;
-  readonly cells: readonly HeatCell[];
-}
-
-/**
- * One strip per provider with usage, by cost. A cell's strength is its cost against the
- * period's busiest provider cell; when nothing in the period is priced, tokens carry it.
- */
-export function heatRows(
-  merged: Pick<MergedUsage, "providers" | "daily" | "hourly">,
-  periods: readonly string[],
-  resolution: "day" | "hour",
-): readonly HeatRow[] {
-  const totals = new Map<string, DailyTotals | HourlyTotals>(
-    resolution === "hour"
-      ? merged.hourly.map((entry) => [entry.hourStart, entry])
-      : merged.daily.map((entry) => [entry.day, entry]),
-  );
-  const providers = rankProvidersByMetric(
-    providersWithUsage(merged.providers),
-    merged.providers,
-    "cost",
-  );
-  const raw = providers.map((provider) => ({
-    provider,
-    cells: periods.map((key) => {
-      const entry = totals.get(key)?.byProvider.get(provider);
-      return { key, costUsd: entry?.costUsd ?? 0, totalTokens: entry?.totalTokens ?? 0 };
-    }),
-  }));
-  const peakCost = Math.max(0, ...raw.flatMap((row) => row.cells.map((cell) => cell.costUsd)));
-  const peakTokens = Math.max(
-    0,
-    ...raw.flatMap((row) => row.cells.map((cell) => cell.totalTokens)),
-  );
-  const strength = (cell: { costUsd: number; totalTokens: number }) =>
-    peakCost > 0 ? cell.costUsd / peakCost : peakTokens > 0 ? cell.totalTokens / peakTokens : 0;
-  return raw.map(({ provider, cells }) => {
-    const total = merged.providers.find((entry) => entry.provider === provider);
-    return {
-      provider,
-      costUsd: total?.costUsd ?? 0,
-      totalTokens: total?.totalTokens ?? 0,
-      cells: cells.map((cell) => ({ ...cell, strength: strength(cell) })),
-    };
-  });
 }

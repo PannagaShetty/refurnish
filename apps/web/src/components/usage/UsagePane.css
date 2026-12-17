@@ -1,7 +1,8 @@
 /* Usage as one page in the main pane (UsagePage.tsx, UsageMeters.tsx, UsageSpend.tsx).
    The graphic leads: one 30px meter per provider whose segments are its accounts, then the
-   period's numbers and a heat strip per provider. Colors come from the theme's foreground:
-   no accent, warning and error only for limits at 20% and 10% left or below. */
+   period's numbers over the daily chart (cost over tokens, one area per provider in its color)
+   and one row per provider. Everything else comes from the theme's foreground: warning and
+   error only for limits at 20% and 10% left or below. */
 
 [data-usage-pane] {
   --ring: color-mix(in srgb, var(--foreground) 45%, transparent);
@@ -18,8 +19,10 @@
   --usage-icon: color-mix(in srgb, var(--muted-foreground) 85%, var(--background));
   --usage-name-col: 168px;
   --usage-end-col: 88px;
+  --usage-share-col: 36px;
   --usage-value-col: 72px;
   --usage-token-col: 56px;
+  --usage-grid: color-mix(in srgb, var(--foreground) 5%, transparent);
   --usage-gap: 16px;
 }
 
@@ -79,7 +82,7 @@
 
 /* Shared quiet row button: a name that opens its row's detail in place. */
 [data-usage-meter-head],
-[data-usage-heat-name] {
+[data-usage-row-name] {
   display: flex;
   min-width: 0;
   margin: -4px -6px;
@@ -95,13 +98,13 @@
   transition: background-color 100ms ease-out;
 }
 [data-usage-meter-head]:hover,
-[data-usage-heat-name]:hover,
+[data-usage-row-name]:hover,
 [data-usage-meter-head][aria-expanded="true"],
-[data-usage-heat-name][aria-expanded="true"] {
+[data-usage-row-name][aria-expanded="true"] {
   background: var(--usage-hover);
 }
 [data-usage-meter-head]:focus-visible,
-[data-usage-heat-name]:focus-visible {
+[data-usage-row-name]:focus-visible {
   background: var(--usage-press);
   box-shadow: inset 0 0 0 1px var(--ring);
 }
@@ -463,95 +466,281 @@
   color: var(--muted-foreground);
 }
 
-[data-usage-heat] {
+/* The daily chart: cost (140px) over tokens (100px), y labels in a gutter, dates under both. */
+[data-usage-charts] {
+  position: relative;
+  margin: 0 0 18px;
+  border-radius: 6px;
+  outline: none;
+}
+[data-usage-charts]:focus-visible {
+  box-shadow:
+    0 0 0 4px var(--background),
+    0 0 0 5px var(--ring);
+}
+[data-usage-chart-grid] {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: 140px 100px auto;
+  column-gap: 8px;
+  row-gap: 14px;
+}
+[data-usage-chart-ticks] {
+  position: relative;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted-foreground);
+}
+[data-usage-chart-ticks] > span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+[data-usage-plot] {
+  grid-column: 2;
+  min-width: 0;
+}
+[data-usage-chart-ticks] {
+  grid-column: 1;
+}
+/* Placed explicitly: the overlay spans both plots and would push auto-placed cells aside. */
+[data-usage-chart-ticks][data-metric="cost"],
+[data-usage-plot][data-metric="cost"] {
+  grid-row: 1;
+}
+[data-usage-chart-ticks][data-metric="tokens"],
+[data-usage-plot][data-metric="tokens"] {
+  grid-row: 2;
+}
+[data-usage-plot] > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-usage-gridline] {
+  stroke: var(--usage-grid);
+  stroke-width: 1;
+}
+[data-usage-gridline="base"] {
+  stroke: var(--usage-line);
+}
+[data-usage-chart-cursor] {
+  stroke: color-mix(in srgb, var(--foreground) 40%, transparent);
+  stroke-width: 1;
+}
+[data-usage-chart-axis] {
+  grid-column: 2;
+  grid-row: 3;
+  display: flex;
+  justify-content: space-between;
+  margin-top: -8px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted-foreground);
+}
+[data-usage-chart-overlay] {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  position: relative;
+  pointer-events: none;
+}
+
+/* The card for the hovered or keyed period sits beside the cursor line, away from the edge. */
+[data-usage-day-card] {
+  position: absolute;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  width: 248px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--usage-line);
+  border-radius: 10px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 8%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}
+[data-usage-day-card][data-side="right"] {
+  left: calc(var(--usage-at) + 10px);
+}
+[data-usage-day-card][data-side="left"] {
+  right: calc(100% - var(--usage-at) + 10px);
+}
+[data-usage-card-head] {
   display: flex;
   flex-direction: column;
 }
-[data-usage-heat-row] {
+[data-usage-card-head] > span:last-child {
+  font-size: 13px;
+  line-height: 18px;
+}
+[data-usage-card-head] > span:last-child > [data-usage-muted] {
+  font-size: 11px;
+}
+[data-usage-card-list] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--usage-line);
+}
+[data-usage-card-list] > span {
+  display: contents;
+}
+[data-usage-card-list] > span > span:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+[data-usage-card-list] > span[data-usage-muted] {
+  display: block;
+  grid-column: 1 / -1;
+}
+[data-usage-card-name] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+[data-usage-card-name] > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-usage-swatch] {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+}
+[data-usage-card-types],
+[data-usage-model-figures] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+[data-usage-card-types] {
+  padding-top: 6px;
+  border-top: 1px solid var(--usage-line);
+}
+
+/* One row per provider under the chart, its share as a thin bar in the chart's color. */
+[data-usage-rows] {
+  display: flex;
+  flex-direction: column;
+}
+[data-usage-row] {
   display: grid;
   grid-template-columns:
-    var(--usage-name-col) minmax(0, 1fr) var(--usage-value-col)
+    var(--usage-name-col) minmax(0, 1fr) var(--usage-share-col) var(--usage-value-col)
     var(--usage-token-col);
   column-gap: var(--usage-gap);
   align-items: center;
   min-height: 30px;
 }
-[data-usage-heat-name] {
+[data-usage-total-row] {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--usage-line);
+}
+[data-usage-row-name] {
   align-items: center;
   gap: 6px;
   color: var(--muted-foreground);
   white-space: nowrap;
 }
-[data-usage-heat-name] > span {
+[data-usage-row-name] > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-[data-usage-heat-value] {
+[data-usage-row-icon-gap] {
+  width: 16px;
+  flex: none;
+}
+[data-usage-row-value] {
   text-align: right;
   white-space: nowrap;
 }
+[data-usage-row-bar] {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--usage-track);
+}
+[data-usage-row-bar] > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
 
-[data-usage-strip] {
-  position: relative;
+/* A provider opened in place: its share bars, then its models. */
+[data-usage-detail] {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(var(--usage-cells, 30), minmax(0, 1fr));
-  gap: 2px;
-  height: 16px;
-  border-radius: 3px;
-  outline: none;
+  grid-template-columns: subgrid;
+  padding: 4px 0 12px;
 }
-[data-usage-strip][data-dense] {
-  gap: 1px;
+[data-usage-detail-bars] {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 24px;
+  padding: 4px 0 10px 22px;
 }
-[data-usage-strip]:focus-visible {
-  box-shadow:
-    0 0 0 1px var(--background),
-    0 0 0 2px var(--ring);
-}
-[data-usage-cell] {
+[data-usage-share] {
+  display: flex;
   min-width: 0;
-  border-radius: 3px;
-  background: color-mix(
-    in srgb,
-    var(--foreground) calc(5% + var(--usage-strength, 0) * 70%),
-    transparent
-  );
-}
-[data-usage-strip][data-dense] [data-usage-cell] {
-  border-radius: 1px;
-}
-[data-usage-cell][data-active] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 70%, transparent);
-}
-[data-usage-cell-card] {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: var(--usage-at);
-  z-index: 10;
-  display: flex;
-  gap: 8px;
-  padding: 3px 8px;
-  border: 1px solid var(--usage-line);
-  border-radius: 8px;
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--foreground) 10%, transparent);
-  font-size: 11px;
-  line-height: 16px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-[data-usage-heat-axis] {
-  display: flex;
-  justify-content: space-between;
-  padding-inline: calc(var(--usage-name-col) + var(--usage-gap))
-    calc(var(--usage-value-col) + var(--usage-token-col) + 2 * var(--usage-gap));
-  margin-top: 2px;
+  flex-direction: column;
+  gap: 6px;
   font-size: 11px;
   line-height: 15px;
+}
+[data-usage-share-head] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--muted-foreground);
+}
+[data-usage-share-bar] {
+  display: flex;
+  height: 4px;
+  gap: 2px;
+}
+[data-usage-share-bar] > span {
+  min-width: 3px;
+  border-radius: 1px;
+}
+[data-usage-share-bar] > span:first-child {
+  border-start-start-radius: 2px;
+  border-end-start-radius: 2px;
+}
+[data-usage-share-bar] > span:last-child {
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
+}
+[data-usage-share-legend] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-usage-share-legend] > li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+[data-usage-share-swatch] {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
 }
 
 [data-usage-model-row] {
@@ -560,13 +749,17 @@
   grid-template-columns: subgrid;
   align-items: center;
   min-height: 28px;
+  padding-top: 4px;
+}
+[data-usage-model-row] + [data-usage-model-row] {
+  border-top: 1px solid var(--usage-grid);
 }
 [data-usage-model-name] {
-  grid-column: 1 / 3;
+  grid-column: 1 / 2;
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding-left: 22px;
 }
 [data-usage-model-name] > span {
@@ -575,12 +768,33 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+[data-usage-model-trend] {
+  display: block;
+  height: 20px;
+  min-width: 0;
+}
+[data-usage-model-trend] > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+[data-usage-model-figures] {
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: 0 0 4px 22px;
+  font-size: 11px;
+  line-height: 15px;
+}
+[data-usage-set-price] {
+  margin-left: auto;
+}
 
 /* Narrow panes keep one row per provider; the name column and figures shrink. */
 @container (max-width: 560px) {
   [data-usage-pane] [data-usage-column] > * {
     --usage-name-col: 112px;
     --usage-end-col: 64px;
+    --usage-share-col: 30px;
     --usage-value-col: 60px;
     --usage-token-col: 44px;
     --usage-gap: 10px;

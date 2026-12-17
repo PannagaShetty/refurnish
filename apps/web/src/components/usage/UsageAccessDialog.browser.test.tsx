@@ -3,14 +3,16 @@ import {
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
+  USAGE_CONTRACT_VERSION,
   UsageLimitSourceId,
   type UsageProviderKind,
+  type UsageSummary,
 } from "@t3tools/contracts";
+import { formatDayShort } from "@t3tools/shared/usageFormat";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
-import type { MergedUsage } from "@t3tools/shared/usageMerge";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { commands, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -37,6 +39,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 }));
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { mergeAnsweredUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
 import { UsageMeters } from "./UsageMeters";
 import { UsageSpend } from "./UsageSpend";
@@ -159,86 +162,117 @@ const TWELVE_ACCOUNTS = {
 const DAYS = Array.from({ length: 30 }, (_, index) =>
   new Date(NOW - (29 - index) * 86_400_000).toISOString().slice(0, 10),
 );
-function spendFixture(): MergedUsage {
-  const providers: readonly [UsageProviderKind, number, number][] = [
-    ["claude", 252.5, 1_060_000_000],
-    ["codex", 118.4, 612_000_000],
-    ["antigravity", 41.9, 168_000_000],
-  ];
-  const weight = (day: number) => 0.4 + ((day * 7) % 11) / 10 + (day === 22 ? 1.5 : 0);
-  const totalWeight = DAYS.reduce((sum, _, day) => sum + weight(day), 0);
-  const daily = DAYS.map((day, index) => {
-    const byProvider = new Map(
-      providers.map(([provider, cost, tokens]) => [
-        provider,
-        {
-          costUsd: (cost * weight(index)) / totalWeight,
-          totalTokens: (tokens * weight(index)) / totalWeight,
-        },
-      ]),
+// Thirty days of buckets for three providers and five models, read back through the page's own
+// merge so the chart, a day's card and a provider's models all agree.
+const SPEND: readonly (readonly [
+  UsageProviderKind,
+  number,
+  number,
+  readonly [string, number][],
+])[] = [
+  [
+    "claude",
+    252.5,
+    1_060_000_000,
+    [
+      ["claude-opus-4-5", 0.62],
+      ["claude-sonnet-4-5", 0.38],
+    ],
+  ],
+  [
+    "codex",
+    118.4,
+    612_000_000,
+    [
+      ["gpt-5.2-codex", 0.8],
+      ["gpt-5.2", 0.2],
+    ],
+  ],
+  ["antigravity", 41.9, 168_000_000, [["gemini-3-pro", 1]]],
+];
+function spendEnvironments(): readonly EnvironmentUsageStatus[] {
+  const weight = (day: number, slot: number) =>
+    0.4 + ((day * 7 + slot * 3) % 11) / 10 + (day === 22 && slot === 0 ? 1.5 : 0);
+  const buckets = SPEND.flatMap(([provider, cost, tokens, models], slot) => {
+    const total = DAYS.reduce((sum, _, day) => sum + weight(day, slot), 0);
+    return DAYS.flatMap((day, index) =>
+      models.map(([model, modelShare]) => {
+        const part = (weight(index, slot) / total) * modelShare;
+        const count = Math.round(tokens * part);
+        const costUsd = cost * part;
+        const output = Math.round(count * 0.06);
+        return {
+          day,
+          provider,
+          model,
+          totals: {
+            uncachedInputTokens: Math.round(count * 0.1),
+            cachedInputTokens: Math.round(count * 0.82),
+            cacheCreationTokens: Math.round(count * 0.02),
+            outputTokens: output,
+            reasoningTokens: Math.round(output * 0.4),
+          },
+          costUsd,
+          cacheSavingsUsd: costUsd * 2.9,
+          categoryCostUsd: {
+            input: costUsd * 0.3,
+            cacheRead: costUsd * 0.25,
+            cacheWrite: costUsd * 0.05,
+            output: costUsd * 0.4,
+          },
+          fastCostUsd: provider === "codex" ? costUsd * 0.2 : 0,
+          speedPremiumUsd: provider === "codex" ? costUsd * 0.05 : 0,
+          costSource: "modelPriced" as const,
+          records: 10,
+          unpricedRecords: 0,
+          unpricedTokens: 0,
+          sessions: 2,
+        };
+      }),
     );
-    const values = [...byProvider.values()];
-    return {
-      day,
-      byProvider,
-      costUsd: values.reduce((sum, entry) => sum + entry.costUsd, 0),
-      totalTokens: values.reduce((sum, entry) => sum + entry.totalTokens, 0),
-    };
   });
-  const costUsd = providers.reduce((sum, [, cost]) => sum + cost, 0);
-  const totalTokens = providers.reduce((sum, [, , tokens]) => sum + tokens, 0);
-  const tokens = {
-    uncachedInputTokens: 0,
-    cachedInputTokens: 0,
-    cacheCreationTokens: 0,
-    outputTokens: 0,
-    reasoningTokens: 0,
-  };
-  return {
-    costUsd,
-    ...tokens,
-    totalTokens,
-    records: 900,
-    sessions: 120,
-    providers: providers.map(([provider, cost, providerTokens]) => ({
-      provider,
-      costUsd: cost,
-      totalTokens: providerTokens,
-      records: 300,
-      sessions: 40,
-      costShare: cost / costUsd,
-      tokenShare: providerTokens / totalTokens,
+  const summary = {
+    contractVersion: USAGE_CONTRACT_VERSION,
+    readAt: new Date(NOW).toISOString(),
+    timeZone: "UTC",
+    sinceDay: DAYS[0],
+    untilDay: DAYS.at(-1),
+    buckets,
+    sources: SPEND.map(([provider]) => ({
+      fingerprint: {
+        hostId: "cups",
+        provider,
+        resolvedHomePath: `/home/${provider}`,
+        volumeId: "1",
+      },
+      status: "ok" as const,
+      scannedFiles: 10,
+      skippedFiles: 0,
+      malformedRecords: 0,
+      distinctSessions: 40,
+      message: null,
     })),
-    models: providers.map(([provider, cost, providerTokens]) => ({
-      model: `${provider}-model`,
-      provider,
-      costUsd: cost,
-      totalTokens: providerTokens,
-      tokens,
-      records: 300,
-      unpricedRecords: 0,
-      unpricedTokens: 0,
-      costShare: cost / costUsd,
-      tokenShare: providerTokens / totalTokens,
-    })),
-    daily,
-    hourly: [],
-    costQuality: {
-      providerReportedShare: 0,
-      modelPricedShare: 1,
-      unpricedShare: 0,
-      cacheSavingsUsd: 1206,
+    pricing: { status: "fresh" as const, source: "test", fetchedAt: null, knownModels: 5 },
+    scanDurationMs: 1,
+  } as unknown as UsageSummary;
+  return [
+    {
+      environmentId,
+      label: "cups",
+      pinned: false,
+      isPending: false,
+      canReadDiagnostics: true,
+      accessRequests: [],
+      isConnected: true,
+      error: null,
+      summary,
     },
-    categoryCost: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, unsplit: costUsd },
-    speedCost: { standard: costUsd, fast: 0, ultrafast: 0, premium: 0 },
-    duplicateSources: [],
-    contributingEnvironments: [environmentId],
-    contractMismatches: [],
-  };
+  ];
 }
 
 async function renderUsage(providers: Record<string, readonly Account[]>) {
   state.config = Atom.make({ settings: { providerInstances: {} } });
+  const environments = spendEnvironments();
   const container = document.createElement("div");
   container.style.width = "760px";
   return render(
@@ -250,7 +284,8 @@ async function renderUsage(providers: Record<string, readonly Account[]>) {
           </section>
           <section data-usage-section="">
             <UsageSpend
-              merged={spendFixture()}
+              merged={mergeAnsweredUsage(environments)}
+              environments={environments}
               periods={{ keys: DAYS, resolution: "day", timeZone: "UTC", hour12: false }}
               onSetPrice={() => {}}
             />
@@ -289,11 +324,44 @@ it("draws four accounts as one meter per provider with the picker's thresholds",
   const card = page.getByText("Even pace");
   await expect.element(card).toBeVisible();
 
+  // Under the meters: the period's three numbers, the daily chart (cost over tokens, one area and
+  // line per provider) and a row per provider plus every provider together.
   const spend = screen.container.querySelector("[data-usage-spend]")!;
   expect(spend.querySelectorAll("[data-usage-stats] > div")).toHaveLength(3);
-  expect(spend.querySelectorAll("[data-usage-heat-row]")).toHaveLength(3);
-  expect(spend.querySelectorAll("[data-usage-heat-row] [data-usage-cell]")).toHaveLength(90);
-  await expect.element(screen.getByText("$412.80")).toBeVisible();
+  await expect.element(screen.getByText("$412.80").first()).toBeVisible();
+  const plots = spend.querySelectorAll("[data-usage-plot]");
+  expect([...plots].map((plot) => plot.getAttribute("data-metric"))).toEqual(["cost", "tokens"]);
+  for (const plot of plots) expect(plot.querySelectorAll("path")).toHaveLength(6);
+  expect(spend.querySelectorAll("[data-usage-chart-axis] > span")).toHaveLength(3);
+  expect(spend.querySelectorAll("[data-usage-row]")).toHaveLength(4);
+  expect(spend.querySelectorAll('[data-usage-charts] [role="option"]')).toHaveLength(30);
+
+  // A day, by pointer and then by keys, highlights in both plots and shows one card with its
+  // cost, providers, tokens by type and models.
+  const charts = spend.querySelector<HTMLElement>("[data-usage-charts]")!;
+  const overlay = charts.querySelector<HTMLElement>("[data-usage-chart-overlay]")!;
+  const bounds = overlay.getBoundingClientRect();
+  const chartBounds = charts.getBoundingClientRect();
+  await userEvent.hover(charts, {
+    position: {
+      x: bounds.left - chartBounds.left + bounds.width * (22 / 29),
+      y: bounds.top - chartBounds.top + 40,
+    },
+  });
+  await vi.waitFor(() => expect(charts.querySelector("[data-usage-day-card]")).not.toBeNull());
+  expect(charts.querySelectorAll("[data-usage-chart-cursor]")).toHaveLength(2);
+  const dayCard = charts.querySelector("[data-usage-day-card]")!;
+  expect(dayCard.textContent).toContain(formatDayShort(DAYS[22]!));
+  expect(dayCard.textContent).toContain("claude-opus-4-5");
+  expect(dayCard.textContent).toContain("Cache read");
+  await commands.resetPointer();
+  await vi.waitFor(() => expect(charts.querySelector("[data-usage-day-card]")).toBeNull());
+  charts.focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await vi.waitFor(() => expect(charts.getAttribute("aria-activedescendant")).toMatch(/-28$/));
+  expect(charts.querySelector("[data-usage-day-card]")?.textContent).toContain(
+    formatDayShort(DAYS[28]!),
+  );
 });
 
 it("keeps twelve accounts on three rows and opens one provider's windows at a time", async () => {
@@ -318,4 +386,26 @@ it("keeps twelve accounts on three rows and opens one provider's windows at a ti
   await vi.waitFor(() => expect(heads[1]!.getAttribute("aria-expanded")).toBe("true"));
   expect(heads[0]!.getAttribute("aria-expanded")).toBe("false");
   expect(screen.container.querySelectorAll("[data-usage-meter-detail]")).toHaveLength(1);
+
+  // A provider row opens in place to its share bars and models, one provider at a time.
+  const rows = screen.container.querySelectorAll<HTMLButtonElement>("[data-usage-row-name]");
+  rows[0]!.click();
+  await vi.waitFor(() =>
+    expect(screen.container.querySelectorAll("[data-usage-detail]")).toHaveLength(1),
+  );
+  const detail = screen.container.querySelector("[data-usage-detail]")!;
+  expect(detail.querySelectorAll("[data-usage-model-row]")).toHaveLength(2);
+  expect(detail.textContent).toContain("Cost by type");
+  expect(detail.textContent).toContain("Tokens by type");
+  expect(detail.textContent).toContain("40 sessions");
+  expect(detail.querySelectorAll("[data-usage-model-trend] path")).toHaveLength(4);
+  await expect
+    .element(screen.getByRole("button", { name: "Set price for claude-opus-4-5" }))
+    .toBeVisible();
+  rows[1]!.click();
+  await vi.waitFor(() => expect(rows[1]!.getAttribute("aria-expanded")).toBe("true"));
+  expect(rows[0]!.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.container.querySelector("[data-usage-detail]")?.textContent).toContain(
+    "Cost by speed",
+  );
 });

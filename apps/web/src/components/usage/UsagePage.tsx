@@ -84,8 +84,8 @@ const providerLabel = (provider: UsageProviderKind) => PROVIDER_PRESENTATION[pro
 
 /**
  * Usage is a pane over the thread it opened from, like Settings, and one page: limits as one
- * meter per provider, then the period's cost, tokens and cache savings with a heat strip per
- * provider. Esc or the close control returns to the thread as it was.
+ * meter per provider, then the period's cost, tokens and cache savings over the daily chart and
+ * one row per provider. Esc or the close control returns to the thread as it was.
  */
 export function UsagePage() {
   const gt = useGT();
@@ -463,12 +463,14 @@ export function UsagePage() {
                 ) : (
                   <UsageSpend
                     merged={merged}
+                    environments={shown.environments}
                     busy={spendBusy}
                     periods={{
                       keys: periodKeys,
                       resolution: shownHourly ? "hour" : "day",
                       timeZone: shownWindow.timeZone,
                       hour12,
+                      referenceTime: shownWindow.untilTime,
                     }}
                     onSetPrice={(model) => setPriceDialog({ model })}
                   />
@@ -510,7 +512,7 @@ function LimitsWhileLoading(props: Parameters<typeof UsageMeters>[0]) {
 
 // Layers inside the pane that own their keys.
 const PANE_KEY_OWNER_SELECTOR =
-  '[role="dialog"]:not([data-app-modal]), [role="alertdialog"], [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal]), [role="menu"], [role="listbox"]:not([data-usage-strip]), [data-popup-open][aria-expanded="true"], [data-context-menu="true"], [data-keybinding-capture]';
+  '[role="dialog"]:not([data-app-modal]), [role="alertdialog"], [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal]), [role="menu"], [role="listbox"]:not([data-usage-charts]), [data-popup-open][aria-expanded="true"], [data-context-menu="true"], [data-keybinding-capture]';
 
 function UsageCoverageNotice({
   environments,

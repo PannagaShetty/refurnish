@@ -1,22 +1,38 @@
-import type { UsageProviderKind } from "@t3tools/contracts";
+import type { UsageBucket, UsageProviderKind } from "@t3tools/contracts";
 import {
+  formatCount,
   formatDayShort,
   formatHourShort,
   formatPercent,
   formatTokens,
   formatUsd,
 } from "@t3tools/shared/usageFormat";
-import { isModelCostUnknown, type MergedUsage } from "@t3tools/shared/usageMerge";
-import { T, useGT, useLocale, Var } from "gt-react";
-import { useId, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { formatRelativeHourShort } from "@t3tools/shared/usageFormatCopy";
+import {
+  isModelCostUnknown,
+  splitOutputTokens,
+  type MergedUsage,
+  type ModelTotals,
+} from "@t3tools/shared/usageMerge";
+import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
+import { useId, useState } from "react";
 
 import { InfoIcon } from "~/classicIcons";
+import { mergeAnsweredUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { heatRows, type HeatRow } from "./meterReadings";
-import { PROVIDER_PRESENTATION } from "./usageProviders";
+import { UsageShareBar } from "./UsageShareBar";
+import { SpendTable, UsageSpendCharts, curvePath, totalsByPeriod } from "./UsageSpendChart";
+import {
+  cacheHitRate,
+  costPerMillionTokens,
+  costTypeSegments,
+  speedCostSegments,
+  tokenTypeSegments,
+} from "./usageBreakdown";
+import { PROVIDER_PRESENTATION, providersWithUsage, rankProvidersByMetric } from "./usageProviders";
 
 export interface SpendPeriods {
   /** Day keys (YYYY-MM-DD) or hour starts (ISO), oldest first. */
@@ -24,46 +40,84 @@ export interface SpendPeriods {
   readonly resolution: "day" | "hour";
   readonly timeZone: string;
   readonly hour12: boolean;
+  /** The window's end, so hour labels can say today or yesterday. */
+  readonly referenceTime?: string | undefined;
 }
 
-/** Cost, tokens and cache savings for the period, then one heat strip per provider. */
+type Breakdown = (keep: (bucket: UsageBucket) => boolean) => MergedUsage;
+type Expanded = UsageProviderKind | "total" | null;
+
+const MAX_CARD_MODELS = 4;
+
+/** The name the provider's meter above uses. */
+function providerName(provider: UsageProviderKind) {
+  const presentation = PROVIDER_PRESENTATION[provider];
+  return providerClients.get(presentation.driverKind)?.label ?? presentation.label;
+}
+
+/**
+ * The period's cost, tokens and cache savings on one line, then the daily chart (cost over
+ * tokens, one area per provider), then one row per provider that opens to its models.
+ */
 export function UsageSpend({
   merged,
+  environments,
   periods,
   busy = false,
   onSetPrice,
 }: {
   readonly merged: MergedUsage;
+  /** The environments `merged` came from; a day, provider or model is merged again from them. */
+  readonly environments: readonly EnvironmentUsageStatus[];
   readonly periods: SpendPeriods;
   readonly busy?: boolean;
   readonly onSetPrice: (model: string) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const locale = useLocale();
-  const [expanded, setExpanded] = useState<UsageProviderKind | null>(null);
-  const rows = heatRows(merged, periods.keys, periods.resolution);
-  if (rows.length === 0) {
+  const [expanded, setExpanded] = useState<Expanded>(null);
+  const providers = rankProvidersByMetric(
+    providersWithUsage(merged.providers),
+    merged.providers,
+    "cost",
+  );
+  if (providers.length === 0) {
     return (
       <p data-usage-muted-line="">
         <T>No usage in this period</T>
       </p>
     );
   }
+  const breakdown: Breakdown = (keep) => mergeAnsweredUsage(environments, keep);
+  const hourly = periods.resolution === "hour";
+  const byPeriod = totalsByPeriod(merged, periods.resolution);
   const periodLabel = (key: string) =>
-    periods.resolution === "hour"
+    hourly
       ? formatHourShort(key, periods.timeZone, periods.hour12, locale)
       : formatDayShort(key, locale);
+  const longPeriodLabel = (key: string) =>
+    hourly && periods.referenceTime !== undefined
+      ? formatRelativeHourShort(
+          key,
+          periods.referenceTime,
+          periods.timeZone,
+          periods.hour12,
+          m,
+          locale,
+        )
+      : periodLabel(key);
+  const usd = (value: number) => formatUsd(value, locale);
+  const tokens = (value: number) => formatTokens(value, locale);
   const unpricedShare = merged.costQuality.unpricedShare;
-  const axis = [
-    { edge: "start", key: periods.keys[0] },
-    { edge: "middle", key: periods.keys[Math.floor((periods.keys.length - 1) / 2)] },
-    { edge: "end", key: periods.keys.at(-1) },
-  ];
+  const toggle = (next: Exclude<Expanded, null>) =>
+    setExpanded((current) => (current === next ? null : next));
+
   return (
     <div data-usage-spend="" data-busy={busy ? "" : undefined} aria-busy={busy}>
       <dl data-usage-stats="">
         <div>
-          <dd>{formatUsd(merged.costUsd, locale)}</dd>
+          <dd>{usd(merged.costUsd)}</dd>
           <dt>
             <T>cost</T>
             {unpricedShare > 0 ? (
@@ -86,72 +140,207 @@ export function UsageSpend({
           </dt>
         </div>
         <div>
-          <dd>{formatTokens(merged.totalTokens, locale)}</dd>
+          <dd>{tokens(merged.totalTokens)}</dd>
           <dt>
             <T>tokens</T>
           </dt>
         </div>
         <div>
-          <dd>{formatUsd(merged.costQuality.cacheSavingsUsd, locale)}</dd>
+          <dd>{usd(merged.costQuality.cacheSavingsUsd)}</dd>
           <dt>
             <T>cache saved</T>
           </dt>
         </div>
       </dl>
-      <div data-usage-heat="">
-        {rows.map((row) => (
-          <HeatRowView
-            key={row.provider}
-            row={row}
+
+      <UsageSpendCharts
+        keys={periods.keys}
+        byPeriod={byPeriod}
+        providers={providers}
+        formatCost={usd}
+        formatTokens={tokens}
+        periodLabel={periodLabel}
+        optionLabel={(index) => {
+          const key = periods.keys[index]!;
+          const entry = byPeriod.get(key);
+          return gt`${{ period: longPeriodLabel(key) }}: ${{ cost: usd(entry?.costUsd ?? 0) }}, ${{ tokens: tokens(entry?.totalTokens ?? 0) }} tokens`;
+        }}
+        renderCard={(index) => (
+          <PeriodCard
+            label={longPeriodLabel(periods.keys[index]!)}
+            usage={breakdown((bucket) =>
+              hourly
+                ? bucket.hourStart === periods.keys[index]
+                : bucket.day === periods.keys[index],
+            )}
+          />
+        )}
+      >
+        <SpendTable
+          caption={
+            hourly ? gt`Hourly cost and tokens by provider` : gt`Daily cost and tokens by provider`
+          }
+          keys={periods.keys}
+          byPeriod={byPeriod}
+          providers={providers}
+          periodLabel={longPeriodLabel}
+          format={(cost, count) => gt`${{ cost: usd(cost) }}, ${{ tokens: tokens(count) }} tokens`}
+        />
+      </UsageSpendCharts>
+
+      <div data-usage-rows="">
+        {providers.map((provider) => (
+          <ProviderRow
+            key={provider}
+            provider={provider}
             merged={merged}
-            periodLabel={periodLabel}
-            open={expanded === row.provider}
-            onToggle={() =>
-              setExpanded((current) => (current === row.provider ? null : row.provider))
-            }
+            breakdown={breakdown}
+            periods={periods}
+            open={expanded === provider}
+            onToggle={() => toggle(provider)}
             onSetPrice={onSetPrice}
           />
         ))}
-        <div data-usage-heat-axis="" aria-hidden>
-          {axis.map(({ edge, key }) => (
-            <span key={edge}>{key ? periodLabel(key) : ""}</span>
-          ))}
-        </div>
+        {providers.length > 1 || expanded === "total" ? (
+          <TotalRow merged={merged} open={expanded === "total"} onToggle={() => toggle("total")} />
+        ) : null}
       </div>
     </div>
   );
 }
 
-function HeatRowView({
-  row,
+/** What the chart shows for the hovered or keyed period. */
+function PeriodCard({ label, usage }: { readonly label: string; readonly usage: MergedUsage }) {
+  const locale = useLocale();
+  const m = useMessages();
+  const providers = rankProvidersByMetric(
+    providersWithUsage(usage.providers),
+    usage.providers,
+    "cost",
+  );
+  const models = usage.models.toSorted(
+    (left, right) => right.costUsd - left.costUsd || right.totalTokens - left.totalTokens,
+  );
+  const types = tokenTypeSegments(usage).filter((segment) => segment.value > 0);
+  return (
+    <>
+      <span data-usage-card-head="">
+        <span data-usage-muted="">{label}</span>
+        <span>
+          {formatUsd(usage.costUsd, locale)}{" "}
+          <span data-usage-muted="">
+            <T>
+              <Var>{formatTokens(usage.totalTokens, locale)}</Var> tokens
+            </T>
+          </span>
+        </span>
+      </span>
+      {providers.length === 0 ? (
+        <span data-usage-muted="">
+          <T>No usage</T>
+        </span>
+      ) : (
+        <>
+          <span data-usage-card-list="">
+            {providers.map((provider) => {
+              const totals = usage.providers.find((entry) => entry.provider === provider);
+              return (
+                <span key={provider}>
+                  <span data-usage-card-name="">
+                    <span
+                      data-usage-swatch=""
+                      style={{ background: PROVIDER_PRESENTATION[provider].color }}
+                    />
+                    {providerName(provider)}
+                  </span>
+                  <span>{formatUsd(totals?.costUsd ?? 0, locale)}</span>
+                  <span data-usage-muted="">{formatTokens(totals?.totalTokens ?? 0, locale)}</span>
+                </span>
+              );
+            })}
+          </span>
+          <span data-usage-card-types="">
+            {types.map((segment) => (
+              <span key={m(segment.label)}>
+                <span data-usage-muted="">{m(segment.label)}</span>{" "}
+                {formatTokens(segment.value, locale)}
+              </span>
+            ))}
+          </span>
+          <span data-usage-card-list="">
+            {models.slice(0, MAX_CARD_MODELS).map((model) => (
+              <span key={`${model.provider}:${model.model}`}>
+                <span data-usage-card-name="">
+                  <span
+                    data-usage-swatch=""
+                    style={{ background: PROVIDER_PRESENTATION[model.provider].color }}
+                  />
+                  <span>{model.model}</span>
+                </span>
+                <span>{modelCost(model, locale)}</span>
+                <span data-usage-muted="">{formatTokens(model.totalTokens, locale)}</span>
+              </span>
+            ))}
+            {models.length > MAX_CARD_MODELS ? (
+              <span data-usage-muted="">
+                <T>
+                  <Var>{models.length - MAX_CARD_MODELS}</Var> more models
+                </T>
+              </span>
+            ) : null}
+          </span>
+        </>
+      )}
+    </>
+  );
+}
+
+function modelCost(model: ModelTotals, locale: string) {
+  return isModelCostUnknown(model) ? <T>Unpriced</T> : formatUsd(model.costUsd, locale);
+}
+
+function ShareCell({ share, color }: { readonly share: number; readonly color: string }) {
+  const locale = useLocale();
+  return (
+    <>
+      <span data-usage-row-bar="" aria-hidden>
+        <span style={{ width: `${Math.max(share * 100, 0.5)}%`, background: color }} />
+      </span>
+      <span data-usage-row-value="" data-usage-muted="">
+        {formatPercent(share, 0, locale)}
+      </span>
+    </>
+  );
+}
+
+function ProviderRow({
+  provider,
   merged,
-  periodLabel,
+  breakdown,
+  periods,
   open,
   onToggle,
   onSetPrice,
 }: {
-  readonly row: HeatRow;
+  readonly provider: UsageProviderKind;
   readonly merged: MergedUsage;
-  readonly periodLabel: (key: string) => string;
+  readonly breakdown: Breakdown;
+  readonly periods: SpendPeriods;
   readonly open: boolean;
   readonly onToggle: () => void;
   readonly onSetPrice: (model: string) => void;
 }) {
   const locale = useLocale();
   const detailId = useId();
-  const presentation = PROVIDER_PRESENTATION[row.provider];
-  // The same name the provider's meter above uses.
-  const label = providerClients.get(presentation.driverKind)?.label ?? presentation.label;
-  const models = merged.models
-    .filter((model) => model.provider === row.provider)
-    .toSorted(
-      (left, right) => right.costUsd - left.costUsd || right.totalTokens - left.totalTokens,
-    );
+  const presentation = PROVIDER_PRESENTATION[provider];
+  const label = providerName(provider);
+  const totals = merged.providers.find((entry) => entry.provider === provider);
+  const share = merged.costUsd > 0 ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
   return (
-    <div data-usage-heat-row="" data-open={open ? "" : undefined}>
+    <div data-usage-row="" data-open={open ? "" : undefined}>
       <button
         type="button"
-        data-usage-heat-name=""
+        data-usage-row-name=""
         aria-expanded={open}
         aria-controls={open ? detailId : undefined}
         onClick={onToggle}
@@ -165,127 +354,298 @@ function HeatRowView({
         />
         <span>{label}</span>
       </button>
-      <HeatStrip row={row} label={label} periodLabel={periodLabel} />
-      <span data-usage-heat-value="">{formatUsd(row.costUsd, locale)}</span>
-      <span data-usage-heat-value="" data-usage-muted="">
-        {formatTokens(row.totalTokens, locale)}
+      <ShareCell share={share} color={presentation.color} />
+      <span data-usage-row-value="">{formatUsd(totals?.costUsd ?? 0, locale)}</span>
+      <span data-usage-row-value="" data-usage-muted="">
+        {formatTokens(totals?.totalTokens ?? 0, locale)}
       </span>
       {open ? (
-        <div id={detailId} data-usage-models="">
-          {models.map((model) => (
-            <div key={model.model} data-usage-model-row="">
-              <span data-usage-model-name="">
-                <span>{model.model}</span>
-                <Button size="xs" variant="ghost-muted" onClick={() => onSetPrice(model.model)}>
-                  <T>Set price</T>
-                </Button>
-              </span>
-              <span data-usage-heat-value="">
-                {isModelCostUnknown(model) ? (
-                  <span data-usage-muted="">
-                    <T>Unpriced</T>
-                  </span>
-                ) : (
-                  formatUsd(model.costUsd, locale)
-                )}
-              </span>
-              <span data-usage-heat-value="" data-usage-muted="">
-                {formatTokens(model.totalTokens, locale)}
-              </span>
-            </div>
-          ))}
-        </div>
+        <ProviderDetail
+          id={detailId}
+          provider={provider}
+          sessions={totals?.sessions ?? 0}
+          merged={merged}
+          breakdown={breakdown}
+          periods={periods}
+          onSetPrice={onSetPrice}
+        />
       ) : null}
     </div>
   );
 }
 
-/**
- * A row of cells, one per day or hour, whose strength is that period's cost. Pointer hover or
- * the arrow keys pick a cell and show its figures above it.
- */
-function HeatStrip({
-  row,
-  label,
-  periodLabel,
+function ProviderDetail({
+  id,
+  provider,
+  sessions,
+  merged,
+  breakdown,
+  periods,
+  onSetPrice,
 }: {
-  readonly row: HeatRow;
-  readonly label: string;
-  readonly periodLabel: (key: string) => string;
+  readonly id: string;
+  readonly provider: UsageProviderKind;
+  readonly sessions: number;
+  readonly merged: MergedUsage;
+  readonly breakdown: Breakdown;
+  readonly periods: SpendPeriods;
+  readonly onSetPrice: (model: string) => void;
+}) {
+  const usage = breakdown((bucket) => bucket.provider === provider);
+  const providerCost = merged.providers.find((entry) => entry.provider === provider)?.costUsd ?? 0;
+  const providerTokens =
+    merged.providers.find((entry) => entry.provider === provider)?.totalTokens ?? 0;
+  const models = merged.models
+    .filter((model) => model.provider === provider)
+    .toSorted(
+      (left, right) => right.costUsd - left.costUsd || right.totalTokens - left.totalTokens,
+    );
+  return (
+    <div id={id} data-usage-detail="">
+      <UsageBreakdownBars usage={usage} sessions={sessions} />
+      {models.map((model) => (
+        <ModelRow
+          key={model.model}
+          model={model}
+          usage={breakdown(
+            (bucket) => bucket.provider === provider && bucket.model === model.model,
+          )}
+          share={
+            providerCost > 0
+              ? model.costUsd / providerCost
+              : providerTokens > 0
+                ? model.totalTokens / providerTokens
+                : 0
+          }
+          periods={periods}
+          onSetPrice={onSetPrice}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Cost by type, tokens by type and cost by speed, as the old page's share bars. */
+function UsageBreakdownBars({
+  usage,
+  sessions,
+}: {
+  readonly usage: MergedUsage;
+  readonly sessions: number;
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const baseId = useId();
-  const [active, setActive] = useState<number | null>(null);
-  const count = row.cells.length;
-  const cellFigures = (index: number) => {
-    const cell = row.cells[index]!;
-    return gt`${{ period: periodLabel(cell.key) }}: ${{ cost: formatUsd(cell.costUsd, locale) }}, ${{ tokens: formatTokens(cell.totalTokens, locale) }} tokens`;
-  };
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const target = event.target instanceof Element ? event.target.closest("[data-index]") : null;
-    const index = target ? Number(target.getAttribute("data-index")) : null;
-    if (index !== null && Number.isInteger(index) && index !== active) setActive(index);
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const current = active ?? count - 1;
-    const next =
-      event.key === "ArrowLeft"
-        ? Math.max(0, current - 1)
-        : event.key === "ArrowRight"
-          ? Math.min(count - 1, current + 1)
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? count - 1
-              : null;
-    if (next === null) return;
-    event.preventDefault();
-    setActive(next);
-  };
-  const activeCell = active === null ? null : row.cells[active];
+  const usd = (value: number) => formatUsd(value, locale);
+  const formattedSessions = formatCount(sessions, locale);
   return (
-    <div
-      role="listbox"
-      tabIndex={0}
-      aria-label={gt`${{ provider: label }} cost by period`}
-      aria-activedescendant={active === null ? undefined : `${baseId}-${active}`}
-      data-usage-strip=""
-      style={{ "--usage-cells": count } as CSSProperties}
-      data-dense={count > 45 ? "" : undefined}
-      onPointerMove={onPointerMove}
-      onPointerLeave={() => setActive(null)}
-      onFocus={() => setActive((current) => current ?? count - 1)}
-      onBlur={() => setActive(null)}
-      onKeyDown={onKeyDown}
-    >
-      {row.cells.map((cell, index) => (
-        <span
-          key={cell.key}
-          id={`${baseId}-${index}`}
-          role="option"
-          aria-selected={index === active}
-          aria-label={cellFigures(index)}
-          data-index={index}
-          data-usage-cell=""
-          data-active={index === active ? "" : undefined}
-          style={{ "--usage-strength": cell.strength } as CSSProperties}
-        />
-      ))}
-      {activeCell && active !== null ? (
-        <span
-          aria-hidden
-          data-usage-cell-card=""
-          style={
-            {
-              "--usage-at": `${((active + 0.5) / count) * 100}%`,
-            } as CSSProperties
+    <div data-usage-detail-bars="">
+      <UsageShareBar
+        label={gt`Cost by type`}
+        segments={costTypeSegments(usage.categoryCost)}
+        format={usd}
+      />
+      <UsageShareBar
+        label={gt`Tokens by type`}
+        segments={tokenTypeSegments(usage)}
+        format={(value) => formatTokens(value, locale)}
+        aside={
+          <span data-usage-muted="">
+            {gt`${plural(
+              { count: sessions },
+              {
+                one: part`${{ formatted: formattedSessions }} session`,
+                other: part`${{ formatted: formattedSessions }} sessions`,
+              },
+            )}`}
+          </span>
+        }
+      />
+      {usage.speedCost.fast + usage.speedCost.ultrafast > 0 ? (
+        <UsageShareBar
+          label={gt`Cost by speed`}
+          segments={speedCostSegments(usage.speedCost)}
+          format={usd}
+          aside={
+            <span data-usage-muted="">
+              <T>
+                premium <Var>{usd(usage.speedCost.premium)}</Var>
+              </T>
+            </span>
           }
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ModelRow({
+  model,
+  usage,
+  share,
+  periods,
+  onSetPrice,
+}: {
+  readonly model: ModelTotals;
+  readonly usage: MergedUsage;
+  readonly share: number;
+  readonly periods: SpendPeriods;
+  readonly onSetPrice: (model: string) => void;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const costUnknown = isModelCostUnknown(model);
+  const hitRate = cacheHitRate(model);
+  const perMillion = costPerMillionTokens(model);
+  const { thinking, otherOutput } = splitOutputTokens(model.tokens);
+  const cost = usage.categoryCost;
+  const figure = (label: string, count: number, value?: number) =>
+    count > 0 || (value ?? 0) > 0 ? (
+      <span key={label}>
+        <span data-usage-muted="">{label}</span> {formatTokens(count, locale)}
+        {value !== undefined && value > 0 && !costUnknown ? (
+          <span data-usage-muted=""> {formatUsd(value, locale)}</span>
+        ) : null}
+      </span>
+    ) : null;
+  return (
+    <div data-usage-model-row="">
+      <span data-usage-model-name="">
+        <span>{model.model}</span>
+      </span>
+      <ModelTrend usage={usage} costUnknown={costUnknown} model={model} periods={periods} />
+      <span data-usage-row-value="" data-usage-muted="">
+        {formatPercent(share, 0, locale)}
+      </span>
+      <span data-usage-row-value="">
+        {costUnknown ? (
+          <span data-usage-muted="">{modelCost(model, locale)}</span>
+        ) : (
+          modelCost(model, locale)
+        )}
+      </span>
+      <span data-usage-row-value="" data-usage-muted="">
+        {formatTokens(model.totalTokens, locale)}
+      </span>
+      <span data-usage-model-figures="">
+        {figure(
+          gt({ context: "input tokens" })`Input`,
+          model.tokens.uncachedInputTokens,
+          cost.input,
+        )}
+        {figure(gt`Cache read`, model.tokens.cachedInputTokens, cost.cacheRead)}
+        {figure(gt`Cache write`, model.tokens.cacheCreationTokens, cost.cacheWrite)}
+        {figure(gt`Thinking`, thinking)}
+        {figure(gt({ context: "output tokens" })`Output`, otherOutput, cost.output)}
+        {hitRate === null ? null : (
+          <span>{gt`${{ rate: formatPercent(hitRate, undefined, locale) }} cache hit`}</span>
+        )}
+        {perMillion === null ? null : (
+          <span>{gt`${{ cost: formatUsd(perMillion, locale) }} per 1M`}</span>
+        )}
+        {model.unpricedTokens > 0 ? (
+          <span>
+            {gt`${{ tokens: formatTokens(model.unpricedTokens, locale) }} without a price`}
+          </span>
+        ) : null}
+        <Button
+          size="xs"
+          variant="ghost-muted"
+          data-usage-set-price=""
+          aria-label={gt`Set price for ${{ model: model.model }}`}
+          onClick={() => onSetPrice(model.model)}
         >
-          <span>{periodLabel(activeCell.key)}</span>
-          <span>{formatUsd(activeCell.costUsd, locale)}</span>
-          <span data-usage-muted="">{formatTokens(activeCell.totalTokens, locale)}</span>
+          <T>Set price</T>
+        </Button>
+      </span>
+    </div>
+  );
+}
+
+/** The model's own trend over the period, in its provider's color: cost, or tokens if unpriced. */
+function ModelTrend({
+  usage,
+  model,
+  costUnknown,
+  periods,
+}: {
+  readonly usage: MergedUsage;
+  readonly model: ModelTotals;
+  readonly costUnknown: boolean;
+  readonly periods: SpendPeriods;
+}) {
+  const byPeriod = totalsByPeriod(usage, periods.resolution);
+  const values = periods.keys.map((key) => {
+    const entry = byPeriod.get(key);
+    return costUnknown ? (entry?.totalTokens ?? 0) : (entry?.costUsd ?? 0);
+  });
+  const peak = Math.max(0, ...values);
+  const width = 100;
+  const height = 20;
+  const step = values.length < 2 ? 0 : width / (values.length - 1);
+  const line =
+    peak === 0 || values.length < 2
+      ? ""
+      : curvePath(
+          values.map((value, index) => ({
+            x: index * step,
+            y: height - 1 - (value / peak) * (height - 2),
+          })),
+        );
+  const color = PROVIDER_PRESENTATION[model.provider].color;
+  return (
+    <span data-usage-model-trend="" aria-hidden>
+      {line === "" ? null : (
+        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
+          <path d={`${line} L${width},${height} L0,${height} Z`} fill={color} fillOpacity={0.12} />
+          <path
+            d={line}
+            fill="none"
+            stroke={color}
+            strokeWidth={1.25}
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/** Every provider together: the period's tokens and cost by type, speed and sessions. */
+function TotalRow({
+  merged,
+  open,
+  onToggle,
+}: {
+  readonly merged: MergedUsage;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
+  const locale = useLocale();
+  const detailId = useId();
+  return (
+    <div data-usage-row="" data-usage-total-row="" data-open={open ? "" : undefined}>
+      <button
+        type="button"
+        data-usage-row-name=""
+        aria-expanded={open}
+        aria-controls={open ? detailId : undefined}
+        onClick={onToggle}
+      >
+        <span data-usage-row-icon-gap="" aria-hidden />
+        <span>
+          <T>All providers</T>
         </span>
+      </button>
+      <span />
+      <span />
+      <span data-usage-row-value="">{formatUsd(merged.costUsd, locale)}</span>
+      <span data-usage-row-value="" data-usage-muted="">
+        {formatTokens(merged.totalTokens, locale)}
+      </span>
+      {open ? (
+        <div id={detailId} data-usage-detail="">
+          <UsageBreakdownBars usage={merged} sessions={merged.sessions} />
+        </div>
       ) : null}
     </div>
   );
