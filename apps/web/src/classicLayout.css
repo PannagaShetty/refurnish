@@ -188,6 +188,32 @@
         height: 14px;
       }
     }
+    /* The compact-before-send toggle is a label, not an icon button. Forced to 32px its text
+       drew over the mic and send buttons; it keeps its width and leads the group. */
+    & > button[data-chat-composer-compact-send] {
+      width: auto !important;
+      padding-inline: 10px 8px !important;
+      column-gap: 6px;
+      font-size: 12px !important;
+      font-weight: 400 !important;
+      line-height: 16px;
+      white-space: nowrap;
+      color: var(--classic-muted) !important;
+      background: transparent !important;
+      &:hover {
+        color: var(--foreground) !important;
+        background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+      }
+      & > svg.lucide {
+        width: 12px;
+        height: 12px;
+        flex: none;
+      }
+      & > span:last-child {
+        color: inherit;
+        opacity: 0.7;
+      }
+    }
   }
   [data-chat-composer-controls="footer"] {
     position: absolute !important;
