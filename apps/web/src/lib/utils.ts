@@ -11,7 +11,11 @@ import type { MessageResolver } from "../i18n/messages";
 // treat text-2xs or bg-composer-seam-below as colors.
 const twMerge = extendTailwindMerge({
   extend: {
-    theme: { text: ["2xs", "3xs", "4xs", "5xs", "inbox-title", "inbox-detail"] },
+    theme: {
+      text: ["2xs", "3xs", "4xs", "5xs", "inbox-title", "inbox-detail", "meta", "body", "title"],
+      "font-weight": ["body", "strong"],
+      shadow: ["float"],
+    },
     classGroups: { "bg-image": [{ bg: ["composer-seam-below", "composer-seam-above"] }] },
   },
 });

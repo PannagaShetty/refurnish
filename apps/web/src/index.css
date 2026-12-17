@@ -2958,3 +2958,57 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* ------------------------------------------------------------------------------------------------
+   Calm control language (classic/calm-controls). Three text sizes, two weights, three inks, two
+   state tints, one hairline, an ink action, a neutral focus ring, one control height and one
+   floating shadow. Every color derives from the theme variables, so each theme still owns its
+   palette in light and dark. Type and color tokens are registered as utilities below
+   (text-meta/body/title, font-body/strong, text-ink*, bg-fill-*, border-line, bg-action,
+   shadow-float); the rest are read with the (--token) syntax.
+   ------------------------------------------------------------------------------------------------ */
+@theme inline {
+  --text-meta: 0.6875rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.125rem;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.25rem;
+  --font-weight-body: 400;
+  --font-weight-strong: 500;
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-fill-hover: var(--fill-hover);
+  --color-fill-active: var(--fill-active);
+  --color-line: var(--line);
+  --color-action: var(--action);
+  --color-action-foreground: var(--action-foreground);
+  --shadow-float: var(--float-shadow);
+}
+
+:root {
+  --ink: var(--contrast-foreground);
+  --ink-muted: var(--classic-muted);
+  --ink-faint: color-mix(in oklab, var(--contrast-muted-foreground) 85%, var(--background));
+  /* State is a tint of the text color, not a line: hover, then pressed or open. */
+  --fill-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --fill-active: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --line: color-mix(in srgb, var(--foreground) 8%, transparent);
+  /* The one primary action is ink: the text color on the canvas. */
+  --action: var(--foreground);
+  --action-foreground: var(--background);
+  /* The composer's neutral ring, for focus everywhere. */
+  --focus-ring: color-mix(in srgb, var(--foreground) 45%, transparent);
+  --control-height: 1.75rem;
+  --row-height: 2rem;
+  --float-shadow: 0 0 0 1px var(--line), 0 8px 24px -12px rgb(0 0 0 / 24%);
+  --duration-hover: 100ms;
+  --duration-open: 160ms;
+
+  @variant dark {
+    --fill-hover: color-mix(in srgb, var(--foreground) 8%, transparent);
+    --fill-active: color-mix(in srgb, var(--foreground) 12%, transparent);
+    --float-shadow: 0 0 0 1px var(--line), 0 12px 32px -12px rgb(0 0 0 / 70%);
+  }
+}
