@@ -3,6 +3,7 @@ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { useAtomValue } from "@effect/atom-react";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
+import { resolveTranscriptInsertionOffset } from "@t3tools/client-runtime/voice-input";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import {
   Extension,
@@ -1577,13 +1578,22 @@ const ComposerVoiceLivePreviewExtension = Extension.create({
   },
 });
 
+function stripVoiceLivePreviewState(state: EditorState): EditorState {
+  if (voiceLivePreviewPluginKey.getState(state) === null) return state;
+  return state.apply(
+    state.tr.setMeta(voiceLivePreviewPluginKey, null).setMeta("addToHistory", false),
+  );
+}
+
 function attachVoiceLivePreview(
   editor: TiptapEditor,
   container: HTMLDivElement | null,
   ownerKey: string | null,
 ): (() => void) | undefined {
-  const clearContainerFlag = () => {
-    if (container) delete container.dataset.voiceLivePreview;
+  const clearContainerFlags = () => {
+    if (!container) return;
+    delete container.dataset.voiceLivePreview;
+    delete container.dataset.voiceLiveCaret;
   };
   const clearPlugin = () => {
     if (editor.isDestroyed) return;
@@ -1595,31 +1605,51 @@ function attachVoiceLivePreview(
   };
 
   if (editor.isDestroyed || !ownerKey) {
-    clearContainerFlag();
+    clearContainerFlags();
     clearPlugin();
     return undefined;
   }
 
-  const ownerDocument = editor.view.dom.ownerDocument;
-  const controller = new VoicePreviewDomController(ownerDocument);
+  const controller = new VoicePreviewDomController(editor.view.dom.ownerDocument);
   const widgetKey = `composer-voice-live-preview-${nextVoiceLivePreviewWidgetId++}`;
-  let anchorPos = clampInlinePos(editor.state.doc, editor.state.selection.to);
-  const initial = readVoicePreview(ownerKey);
-  if (initial.capturedDraft) {
-    const map = serializeEditorDoc(editor.state.doc);
-    if (map.value === initial.capturedDraft.text) {
-      anchorPos = clampInlinePos(
-        editor.state.doc,
-        flatToPm(map, markdownToFlat(map, initial.capturedDraft.selection.end)),
-      );
+  let userEdited = false;
+
+  const resolveAnchorPos = (doc: ProseMirrorNode, fallback: number): number => {
+    const { capturedDraft } = readVoicePreview(ownerKey);
+    if (!capturedDraft) return clampInlinePos(doc, fallback);
+    const map = serializeEditorDoc(doc);
+    const offset = resolveTranscriptInsertionOffset(capturedDraft, map.value);
+    return clampInlinePos(doc, flatToPm(map, markdownToFlat(map, offset)));
+  };
+
+  let anchorPos = resolveAnchorPos(editor.state.doc, editor.state.selection.to);
+
+  const syncCaret = () => {
+    if (!container || editor.isDestroyed) return;
+    const pluginState = voiceLivePreviewPluginKey.getState(editor.state);
+    if (!pluginState || pluginState.element !== controller.element || userEdited) {
+      delete container.dataset.voiceLiveCaret;
+      return;
     }
-  }
+    const { selection } = editor.state;
+    const atAnchor = selection.empty && selection.from === pluginState.pos;
+    if (!editor.view.hasFocus() || atAnchor) {
+      container.dataset.voiceLiveCaret = "true";
+    } else {
+      delete container.dataset.voiceLiveCaret;
+    }
+  };
 
   const sync = (animate: boolean) => {
     if (editor.isDestroyed) return;
     const { preview, locale } = readVoicePreview(ownerKey);
     const pluginState = voiceLivePreviewPluginKey.getState(editor.state);
-    const currentPos = clampInlinePos(editor.state.doc, pluginState?.pos ?? anchorPos);
+    const sameElement = pluginState?.element === controller.element;
+    const currentPos = resolveAnchorPos(
+      editor.state.doc,
+      sameElement ? pluginState.pos : anchorPos,
+    );
+    anchorPos = currentPos;
     const boundary = voicePreviewBoundaryAt(editor.state.doc, currentPos, locale);
     const scroller = editor.view.dom;
     const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
@@ -1627,7 +1657,7 @@ function attachVoiceLivePreview(
 
     if (hasContent) {
       if (container) container.dataset.voiceLivePreview = "true";
-      if (pluginState?.element !== controller.element) {
+      if (!sameElement || pluginState.pos !== currentPos) {
         editor.view.dispatch(
           editor.state.tr
             .setMeta(voiceLivePreviewPluginKey, {
@@ -1638,11 +1668,17 @@ function attachVoiceLivePreview(
             .setMeta("addToHistory", false),
         );
       }
-      if (nearBottom && scroller.scrollHeight > scroller.clientHeight) {
+      syncCaret();
+      if (
+        nearBottom &&
+        scroller.scrollHeight > scroller.clientHeight &&
+        controller.element.getBoundingClientRect().bottom >
+          scroller.getBoundingClientRect().bottom - 48
+      ) {
         scroller.scrollTop = scroller.scrollHeight;
       }
     } else {
-      clearContainerFlag();
+      clearContainerFlags();
       if (pluginState !== null) {
         editor.view.dispatch(
           editor.state.tr.setMeta(voiceLivePreviewPluginKey, null).setMeta("addToHistory", false),
@@ -1653,22 +1689,30 @@ function attachVoiceLivePreview(
 
   const handleTransaction = ({ transaction }: { transaction: Transaction }) => {
     if (!transaction.docChanged) return;
-    anchorPos = clampInlinePos(transaction.doc, transaction.mapping.map(anchorPos, 1));
+    userEdited = true;
+    anchorPos = resolveAnchorPos(transaction.doc, transaction.mapping.map(anchorPos, 1));
     if (voiceLivePreviewPluginKey.getState(editor.state) !== null) {
       sync(false);
+    } else {
+      syncCaret();
     }
   };
 
   const unsubscribe = subscribeVoicePreview(ownerKey, () => sync(true));
   editor.on("transaction", handleTransaction);
-  // Hydrate any words already streamed before this editor mounted without re-animating them.
+  editor.on("selectionUpdate", syncCaret);
+  editor.on("focus", syncCaret);
+  editor.on("blur", syncCaret);
   sync(false);
 
   return () => {
     unsubscribe();
     editor.off("transaction", handleTransaction);
+    editor.off("selectionUpdate", syncCaret);
+    editor.off("focus", syncCaret);
+    editor.off("blur", syncCaret);
     controller.clear();
-    clearContainerFlag();
+    clearContainerFlags();
     clearPlugin();
   };
 }
@@ -2653,7 +2697,7 @@ function ComposerPromptEditorTiptapInner(
     const applyRestoredHistoryState = (restoredState: EditorState) => {
       editor.view.updateState(restoredState);
       // Edits from another draft or answer were grouped last, so the next edit starts its own step.
-      editor.view.dispatch(closeHistory(editor.state.tr));
+      editor.view.dispatch(closeHistory(editor.state.tr).setMeta(voiceLivePreviewPluginKey, null));
       const replacements = skillChipReplacements(editor.state.doc, skillLabelFor, isKnownModel);
       if (replacements.length > 0) replaceSkillChips(editor, replacements);
     };
@@ -2669,11 +2713,13 @@ function ComposerPromptEditorTiptapInner(
       citationRequestRef.current = null;
       const keepsLocalSetAside =
         !isPersistentDraftKey(previousDraftKey) && draftKey === questionAnswerKey(previousDraftKey);
-      const outgoingState = saveCitationDraft(
-        editor,
-        previousSnapshot.value,
-        previousDraftKey,
-        isPersistentDraftKey(previousDraftKey) || keepsLocalSetAside ? "state" : "none",
+      const outgoingState = stripVoiceLivePreviewState(
+        saveCitationDraft(
+          editor,
+          previousSnapshot.value,
+          previousDraftKey,
+          isPersistentDraftKey(previousDraftKey) || keepsLocalSetAside ? "state" : "none",
+        ),
       );
       if (isPersistentDraftKey(previousDraftKey)) {
         saveComposerDraftEditorState(previousDraftKey, outgoingState, editorMode);
@@ -2794,11 +2840,13 @@ function ComposerPromptEditorTiptapInner(
 
   const saveOutgoingDraftOnUnmount = useEffectEvent((current: TiptapEditor) => {
     const outgoingKey = appliedDraftKeyRef.current;
-    const outgoingState = saveCitationDraft(
-      current,
-      snapshotRef.current.value,
-      outgoingKey,
-      isPersistentDraftKey(outgoingKey) ? "state" : "none",
+    const outgoingState = stripVoiceLivePreviewState(
+      saveCitationDraft(
+        current,
+        snapshotRef.current.value,
+        outgoingKey,
+        isPersistentDraftKey(outgoingKey) ? "state" : "none",
+      ),
     );
     if (isPersistentDraftKey(outgoingKey)) {
       saveComposerDraftEditorState(outgoingKey, outgoingState, editorMode);
