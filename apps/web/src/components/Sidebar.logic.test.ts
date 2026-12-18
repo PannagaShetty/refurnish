@@ -648,6 +648,7 @@ describe("Working shelf (beta)", () => {
       const writable = new Set(keysById.keys());
 
       it.each([
+        { name: "on an open heading", drag: "a", over: "heading:G", group: "G", order: "a g1 g2" },
         { name: "under a heading", drag: "a", over: "g1", group: "G", order: "a g1 g2" },
         { name: "between members", drag: "a", over: "g2", group: "G", order: "g1 a g2" },
         { name: "out of its group", drag: "g2", over: "b", group: null, order: "b g2 c" },
@@ -1219,8 +1220,11 @@ describe("resolveSidebarLift", () => {
 });
 
 describe("sortSidebarRowsByActivity", () => {
-  it("lists most recently active threads first and keeps a group together at its newest member", () => {
-    const group = { id: "group-1", name: "Group", icon: null } as unknown as NonNullable<
+  it("lists groups first by latest activity, then ungrouped threads by latest activity", () => {
+    const olderGroup = { id: "group-1", name: "Older", icon: null } as unknown as NonNullable<
+      Thread["group"]
+    >;
+    const newerGroup = { id: "group-2", name: "Newer", icon: null } as unknown as NonNullable<
       Thread["group"]
     >;
     const rows = [
@@ -1237,20 +1241,26 @@ describe("sortSidebarRowsByActivity", () => {
       makeThreadFixture({
         id: ThreadId.make("grouped-old"),
         createdAt: "2026-01-02T00:00:00.000Z",
-        group,
+        group: olderGroup,
       }),
       makeThreadFixture({ id: ThreadId.make("new"), createdAt: "2026-01-05T00:00:00.000Z" }),
       makeThreadFixture({
+        id: ThreadId.make("grouped-newer-group"),
+        createdAt: "2026-01-04T12:00:00.000Z",
+        group: newerGroup,
+      }),
+      makeThreadFixture({
         id: ThreadId.make("grouped-new"),
         createdAt: "2026-01-04T00:00:00.000Z",
-        group,
+        group: olderGroup,
       }),
     ];
     expect(sortSidebarRowsByActivity(rows).map((thread) => thread.id)).toEqual([
-      "old-finished-recently",
-      "new",
+      "grouped-newer-group",
       "grouped-old",
       "grouped-new",
+      "old-finished-recently",
+      "new",
       "old",
     ]);
   });

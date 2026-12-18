@@ -252,6 +252,57 @@ describe("sidebar collision detection", () => {
       expect(at(317)).toBe("pinned");
     },
   );
+
+  it("scans active rows including group headings when snoozed and settled shelves are hidden", () => {
+    const items: SidebarListItem[] = [
+      pinnedHeader,
+      divider,
+      { kind: "group", key: "group:active:G", section: "active", group: "G" },
+      { kind: "thread", key: "g1", section: "active", group: "G" },
+      thread("source", "active"),
+    ];
+    const { rects, activeIndex } = layout(items, "source", "g1");
+    const sourceRect = rects[activeIndex]!;
+    const headingRect = rects[2]!;
+    const boundaryNode = {
+      querySelector: () => ({
+        getBoundingClientRect: () => ({ top: 0, bottom: 16, left: 0, right: 260 }),
+      }),
+    } as unknown as HTMLElement;
+    const detector = createSidebarCollisionDetection(
+      (id) => resolveSidebarDropTarget(items, "source", id)?.group === "G",
+      { items, activationY: sourceRect.top + sourceRect.height / 2 },
+    );
+    const center = headingRect.top + headingRect.height / 2;
+    const collisionRect = {
+      ...sourceRect,
+      top: center - sourceRect.height / 2,
+      bottom: center + sourceRect.height / 2,
+    };
+    const over = detector({
+      ...collisionArgs(),
+      active: {
+        id: "source",
+        data: { current: {} },
+        rect: { current: { initial: sourceRect, translated: collisionRect } },
+      },
+      collisionRect,
+      pointerCoordinates: { x: 130, y: center },
+      droppableRects: new Map(
+        items.map((item, index) => [sidebarListItemId(item), rects[index]!]),
+      ),
+      droppableContainers: items.map((item, index) => ({
+        id: sidebarListItemId(item),
+        key: sidebarListItemId(item),
+        disabled: false,
+        data: { current: {} },
+        node: { current: item === divider ? boundaryNode : null },
+        rect: { current: rects[index]! },
+      })),
+    })[0];
+    expect(over?.id).toBe("group:active:G");
+    expect(resolveSidebarDropTarget(items, "source", String(over!.id))?.group).toBe("G");
+  });
 });
 
 describe("sidebar drag projection", () => {

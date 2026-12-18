@@ -38,7 +38,6 @@ import {
   createInboxReturnTracker,
   inboxActiveOrder,
   isThreadWorking,
-  sortWorkingThreadsBySend,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   deriveThreadListShelves,
@@ -49,11 +48,7 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
-import {
-  activeSortKeys,
-  sortPinnedThreadsByOrderKey,
-  sortSettledThreads,
-} from "@t3tools/client-runtime/state/thread-sort";
+import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { threadGroups } from "@t3tools/client-runtime/state/thread-groups";
 import {
   filterSearchableThreads,
@@ -480,9 +475,6 @@ function newestChildAskAt(thread: EnvironmentThreadShell): number | undefined {
   return newest;
 }
 
-/** The section the open thread holds while it is on screen. */
-type SidebarHeldSection = "pinned" | "needs" | "working" | "active";
-
 const NO_DRAGGED_ORDER: readonly string[] = [];
 function resolveDraggedSettledOrder(
   drag: { readonly activeKey: string; readonly occurredAt: string },
@@ -622,91 +614,13 @@ function useSidebarThreads(input: {
             thread.pendingSubagentRequest == null ? undefined : newestChildAskAt(thread),
           unreadExpiredBefore,
         });
-  const sectionOf = (thread: EnvironmentThreadShell): SidebarHeldSection | null =>
-    listedPinned.includes(thread)
-      ? "pinned"
-      : listedWorking.includes(thread)
-        ? "working"
-        : snoozedThreads.includes(thread) || settledThreads.includes(thread)
-          ? null
-          : freshLift(thread) === null
-            ? "active"
-            : "needs";
-  // The open thread keeps the section and place it had when it was opened, even when answering
-  // it, reading it, work starting or stopping, settling it elsewhere or a snooze would move it.
-  // It takes its new place once left.
-  // Read it from the partition, which may hold a dropped row's projected copy.
-  const routeThread =
-    shelfRouteThreadKey === null
-      ? undefined
-      : [
-          ...listedPinned,
-          ...listedWorking,
-          ...partition.activeThreads,
-          ...snoozedThreads,
-          ...settledThreads,
-        ].find((thread) => threadShellKey(thread) === shelfRouteThreadKey);
-  const [routeHold, setRouteHold] = useState<{
-    readonly key: string;
-    readonly section: SidebarHeldSection;
-    readonly lift: ReturnType<typeof resolveSidebarLift>;
-  } | null>(null);
-  const hold =
-    routeThread === undefined || shelfRouteThreadKey === null
-      ? null
-      : routeHold?.key === shelfRouteThreadKey
-        ? routeHold
-        : {
-            key: shelfRouteThreadKey,
-            // A thread opened from Snoozed or Settled holds the place it would have in the list.
-            section:
-              sectionOf(routeThread) ?? (freshLift(routeThread) === null ? "active" : "needs"),
-            lift: freshLift(routeThread),
-          };
-  if (hold !== routeHold && (hold !== null || routeHold !== null)) setRouteHold(hold);
-  const routeNow = routeThread === undefined ? null : sectionOf(routeThread);
-  // Pinning or unpinning is the user's own move, so it always shows. A held pin stays only
-  // through a settle or snooze, and Working exists only while its setting is on.
-  const routeHeld: SidebarHeldSection | null =
-    hold === null || routeThread === undefined || !listsOwnSidebarRow(routeThread)
-      ? null
-      : routeNow === "pinned"
-        ? "pinned"
-        : hold.section === "pinned"
-          ? routeNow === null
-            ? "pinned"
-            : routeNow
-          : hold.section === "working" && !workingShelfEnabled
-            ? "active"
-            : hold.section;
-  const movedRoute = routeHeld !== null && routeHeld !== routeNow ? routeThread! : null;
-  const heldIn = (section: SidebarHeldSection, list: readonly EnvironmentThreadShell[]) => [
-    ...(movedRoute === null ? list : list.filter((thread) => thread !== movedRoute)),
-    ...(movedRoute !== null && routeHeld === section ? [movedRoute] : []),
-  ];
-  const pinnedThreads =
-    movedRoute === null
-      ? listedPinned
-      : sortPinnedThreadsByOrderKey(heldIn("pinned", listedPinned));
-  const workingThreads =
-    movedRoute === null
-      ? listedWorking
-      : sortWorkingThreadsBySend(heldIn("working", listedWorking));
+  const pinnedThreads = listedPinned;
+  const workingThreads = listedWorking;
   // A closed Pinned section keeps the open thread's row, as Needs you and Working do.
   const visiblePinned = pinnedExpanded
     ? pinnedThreads
     : routeThreadOnly(pinnedThreads, routeRowThreadKey);
-  // Needs you and the rest share the loose inbox rows. A held open thread joins them from where
-  // it went, or leaves them for the section it holds.
-  const looseHeld = routeHeld === "needs" || routeHeld === "active";
-  const loose = [
-    ...partition.activeThreads.filter(
-      (thread) => listsOwnSidebarRow(thread) && (thread !== movedRoute || looseHeld),
-    ),
-    ...(movedRoute !== null && looseHeld && routeNow !== "needs" && routeNow !== "active"
-      ? [movedRoute]
-      : []),
-  ];
+  const loose = partition.activeThreads.filter(listsOwnSidebarRow);
   const lifted: Array<{
     readonly thread: EnvironmentThreadShell;
     readonly lift: SidebarLift;
@@ -714,12 +628,7 @@ function useSidebarThreads(input: {
   }> = [];
   const unlifted: EnvironmentThreadShell[] = [];
   for (const thread of loose) {
-    const lift =
-      thread === routeThread && looseHeld
-        ? routeHeld === "needs"
-          ? (hold?.lift ?? freshLift(thread))
-          : null
-        : freshLift(thread);
+    const lift = freshLift(thread);
     if (lift === null) unlifted.push(thread);
     else lifted.push({ thread, ...lift });
   }
@@ -769,20 +678,10 @@ function useSidebarThreads(input: {
   const {
     settledCount,
     hiddenSettledCount,
-    renderedSettledThreads: shelfSettledThreads,
-    visibleSnoozedThreads: shelfSnoozedThreads,
+    renderedSettledThreads,
+    visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
-  // A parked open thread already lists at its held place.
-  const parkedRoute = routeNow === null ? movedRoute : null;
-  const renderedSettledThreads =
-    parkedRoute === null
-      ? shelfSettledThreads
-      : shelfSettledThreads.filter((thread) => thread !== parkedRoute);
-  const visibleSnoozedThreads =
-    parkedRoute === null
-      ? shelfSnoozedThreads
-      : shelfSnoozedThreads.filter((thread) => thread !== parkedRoute);
   const projectFolders =
     folderGroups === null
       ? null
@@ -2825,11 +2724,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       (target.section === "active" && idleCollapsed)
     )
       return null;
-    // Rows below the sections list by when they were made, so a drop among them changes nothing.
-    const creationOrdered = projectFolders === null && target.section === "active";
+    // Idle rows sort by latest activity, so reordering within Idle without a group change does nothing.
+    const activityOrdered = projectFolders === null && target.section === "active";
     const outline = groupOutlines.get(activeKey);
     if (outline) {
-      if (creationOrdered) return null;
+      if (activityOrdered) return null;
       const pinned = target.section === "pinned";
       const order = pinned ? target.pinnedOrder : target.activeOrder;
       const current = pinned ? pinnedKeys : activeKeys;
@@ -2866,32 +2765,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (thread === undefined || listed === undefined) return null;
     // An unpinned member of a pinned group lists under Pinned. A drop there pins it.
     const source = listed === "pinned" && thread.pinnedAt == null ? "active" : listed;
-    if (creationOrdered && source === "active") return null;
-    const plannedDrop = planSidebarThreadDrop({
-      activeKey,
-      activeSection: source,
-      activePinned: thread.pinnedAt != null,
-      activeSettled: thread.settledOverride === "settled",
-      supportsSettlement: serverConfigs.has(thread.environmentId),
-      target,
-      pinnedOrder: pinnedKeys,
-      pinnedKeysById,
-      reorderableKeys,
-      activeOrder: activeKeys,
-      activeKeysById,
-    });
-    // Unpinning or waking needs no place among them: creation time places the row.
-    const plan =
-      creationOrdered && plannedDrop.kind === "move-active"
-        ? { ...plannedDrop, assignments: [] }
-        : plannedDrop;
-    // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
-    if (
-      (listed === "pinned" || target.group !== null) &&
-      plan.kind === "pin" &&
-      plan.orderKey === undefined
-    )
-      return null;
     const from = thread.group?.id ?? null;
     const to = target.group === null ? null : groupOutlinesByGroup.get(target.group)?.group;
     // A thread that comes back from Snoozed or Settled keeps its group wherever it lands.
@@ -2903,6 +2776,42 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       !readEnvironmentThreadGroupsEnabled(thread.environmentId)
         ? undefined
         : { from, to };
+    if (activityOrdered && source === "active" && group === undefined) return null;
+    const plannedDrop =
+      activityOrdered && source === "active"
+        ? ({
+            kind: "move-active",
+            order: target.activeOrder,
+            assignments: [],
+            unpin: false,
+            unsettle: false,
+            unsnooze: false,
+          } as const)
+        : planSidebarThreadDrop({
+            activeKey,
+            activeSection: source,
+            activePinned: thread.pinnedAt != null,
+            activeSettled: thread.settledOverride === "settled",
+            supportsSettlement: serverConfigs.has(thread.environmentId),
+            target,
+            pinnedOrder: pinnedKeys,
+            pinnedKeysById,
+            reorderableKeys,
+            activeOrder: activeKeys,
+            activeKeysById,
+          });
+    // Unpinning, waking, or changing groups in Idle needs no manual order keys.
+    const plan =
+      activityOrdered && plannedDrop.kind === "move-active"
+        ? { ...plannedDrop, assignments: [] }
+        : plannedDrop;
+    // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
+    if (
+      (listed === "pinned" || target.group !== null) &&
+      plan.kind === "pin" &&
+      plan.orderKey === undefined
+    )
+      return null;
     if (plan.kind === "none") {
       // No plan also means the order could not be written. Only a drop that keeps the order and
       // leaves the group's first place alone can change the group with no key write.
@@ -2966,7 +2875,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         plan.kind === "settle" ||
         (plan.kind === "move-active" && plan.unsnooze),
       order:
-        plan.kind === "settle"
+        plan.kind === "settle" || (target.section === "active" && projectFolders === null)
           ? null
           : plan.kind !== "none"
             ? plan.order
@@ -4216,11 +4125,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               ? `shelf:${section}`
                               : undefined)
                           }
-                          // A parked open thread lists in place but keeps its own action.
                           variantAction={
-                            (sectionByThreadKey.get(threadKey) ?? section) === "snoozed"
+                            section === "snoozed"
                               ? "unsnooze"
-                              : (sectionByThreadKey.get(threadKey) ?? section) === "settled"
+                              : section === "settled"
                                 ? "unsettle"
                                 : "settle"
                           }
@@ -4338,10 +4246,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             onPin={pinThreadGroup}
                             contextDrag={isContextDrag}
-                            draggable={
-                              (item.section === "pinned" || item.section === "active") &&
-                              optimisticDrop === null
-                            }
+                            draggable={item.section === "pinned" && optimisticDrop === null}
                             timestampFormat={timestampFormat}
                             snoozeNow={snoozeNow}
                             onSnooze={(choice) => void snoozeThreads(outline.members, choice)}

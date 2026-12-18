@@ -1600,6 +1600,89 @@ describe("sidebar order", () => {
       .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
       .toHaveAttribute("aria-expanded", "false");
   });
+
+  it("updates the open thread's section and group immediately without switching away", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    const proj = project("live-status");
+    const visited = "2026-01-10T00:00:00.000Z";
+    const openId = ThreadId.make("open-thread");
+    const makeOpen = (extra: Parameters<typeof makeThreadFixture>[0] = {}) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        projectId: proj.id,
+        id: openId,
+        title: "Open thread",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        lastVisitedAt: visited,
+        ...extra,
+      });
+    const openRef = scopeThreadRef(proj.environmentId, openId);
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          proj.environmentId,
+          { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: openRef });
+    vi.mocked(useQuietThreadShells).mockReturnValue([makeOpen()]);
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const row = () =>
+      screen.container.querySelector<HTMLElement>(`[data-sidebar-row$=":${openId}"]`);
+    await expect.poll(() => row()?.dataset.sidebarParent).toBe("shelf:idle");
+
+    // Starts working while open -> immediately moves to Working.
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      makeOpen({
+        runtime: {
+          status: "running",
+          activeRunId: RunId.make("run-1"),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerName: "Codex",
+          lastError: null,
+          updatedAt: "2026-01-10T00:01:00.000Z",
+        },
+      }),
+    ]);
+    await screen.rerender(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.poll(() => row()?.dataset.sidebarParent).toBe("shelf:working");
+
+    // Asks for input while open -> immediately moves to Needs you.
+    vi.mocked(useQuietThreadShells).mockReturnValue([makeOpen({ hasPendingUserInput: true })]);
+    await screen.rerender(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.poll(() => row()?.dataset.sidebarParent).toBe("shelf:needs");
+
+    // Added to a group while open in Needs you -> immediately shows under its group heading.
+    const group = { id: "grp-live", name: "Live Group" };
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      makeOpen({ hasPendingUserInput: true, group }),
+    ]);
+    await screen.rerender(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.poll(() => row()?.dataset.sidebarParent).toBe("group:active:grp-live");
+    await expect.element(screen.getByText("Live Group")).toBeVisible();
+  });
 });
 
 describe("sidebar thread group collapse", () => {

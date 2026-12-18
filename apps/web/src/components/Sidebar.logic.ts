@@ -164,9 +164,9 @@ export function resolveSidebarLift(
 }
 
 /**
- * The Idle rows, most recent activity first (completion, send, unsettle, or creation), so
- * finished threads land at the top. A group lists as one block at its most recently active
- * member's place, its members in the order they came.
+ * The Idle rows, groups first (most recently active group first) and then ungrouped threads by
+ * latest activity (completion, send, unsettle, or creation), so finished threads land at the top
+ * and Active keeps groups above loose rows for drag-and-drop.
  */
 export function sortSidebarRowsByActivity<
   T extends Pick<
@@ -174,7 +174,7 @@ export function sortSidebarRowsByActivity<
     "createdAt" | "unsettledAt" | "latestUserMessageAt" | "latestRun" | "group"
   >,
 >(threads: readonly T[]): T[] {
-  const units = new Map<string, { at: number; index: number; members: T[] }>();
+  const units = new Map<string, { grouped: boolean; at: number; index: number; members: T[] }>();
   for (const [index, thread] of threads.entries()) {
     const key = thread.group ? `group:${thread.group.id}` : `thread:${index}`;
     const at = Math.max(
@@ -190,11 +190,16 @@ export function sortSidebarRowsByActivity<
       unit.members.push(thread);
       unit.at = Math.max(unit.at, at);
     } else {
-      units.set(key, { at, index, members: [thread] });
+      units.set(key, { grouped: thread.group != null, at, index, members: [thread] });
     }
   }
   return [...units.values()]
-    .toSorted((left, right) => right.at - left.at || left.index - right.index)
+    .toSorted(
+      (left, right) =>
+        Number(right.grouped) - Number(left.grouped) ||
+        right.at - left.at ||
+        left.index - right.index,
+    )
     .flatMap((unit) => unit.members);
 }
 
@@ -442,8 +447,15 @@ export function resolveSidebarDropTarget(
       }
     }
   } else if (over.kind === "group" && !down) {
-    // A collapsed heading takes the drop, whichever member the open thread leaves visible.
-    if (over.collapsed || !inGroup(items[overIndex + 1], over.group)) at += 1;
+    // A collapsed heading takes the drop, whichever member the open thread leaves visible. In
+    // Active, ungrouped rows cannot land above a group, so dragging one onto an open heading joins it.
+    if (
+      over.collapsed ||
+      !inGroup(items[overIndex + 1], over.group) ||
+      (over.section === "active" && active.group === undefined)
+    ) {
+      at += 1;
+    }
   } else if (down && over.kind === "thread" && over.group !== undefined) {
     // Below a collapsed group's visible row, the drop lands past the rows it hides.
     while (hiddenIn(rest[at], over.group)) at += 1;
