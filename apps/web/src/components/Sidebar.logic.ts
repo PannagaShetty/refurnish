@@ -174,7 +174,10 @@ export function sortSidebarRowsByActivity<
     "createdAt" | "unsettledAt" | "latestUserMessageAt" | "latestRun" | "group"
   >,
 >(threads: readonly T[]): T[] {
-  const units = new Map<string, { grouped: boolean; at: number; index: number; members: T[] }>();
+  const units = new Map<
+    string,
+    { grouped: boolean; at: number; index: number; members: T[] }
+  >();
   for (const [index, thread] of threads.entries()) {
     const key = thread.group ? `group:${thread.group.id}` : `thread:${index}`;
     const at = Math.max(

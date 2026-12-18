@@ -253,7 +253,7 @@ describe("sidebar collision detection", () => {
     },
   );
 
-  it("scans active rows including group headings when snoozed and settled shelves are hidden", () => {
+  it("scans active rows including group headings when history shelves are hidden", () => {
     const items: SidebarListItem[] = [
       pinnedHeader,
       divider,

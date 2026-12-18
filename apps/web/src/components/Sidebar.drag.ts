@@ -167,12 +167,9 @@ export function createSidebarCollisionDetection(
       const pinEnd =
         liveStart < 0 ? firstActive : liveStart + (source.section === "pinned" ? 0 : 1);
       const to =
-        section === "pinned"
-          ? pinEnd
-          : shelf < 0
-            ? items.length
-            : shelf + (fromShelf ? 1 : 0);
-      if (section === "pinned" || shelf < 0 || (shelfTop !== undefined && pointer.y < shelfTop)) {
+        section === "pinned" ? pinEnd : shelf < 0 ? items.length : shelf + (fromShelf ? 1 : 0);
+      const beforeShelf = shelf < 0 || (shelfTop !== undefined && pointer.y < shelfTop);
+      if (section === "pinned" || beforeShelf) {
         const y = collisionRect.top + collisionRect.height / 2;
         let distance = Infinity;
         for (let i = from; i < to; i++) {

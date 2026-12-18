@@ -648,7 +648,7 @@ describe("Working shelf (beta)", () => {
       const writable = new Set(keysById.keys());
 
       it.each([
-        { name: "on an open heading", drag: "a", over: "heading:G", group: "G", order: "a g1 g2" },
+        { name: "on open heading", drag: "a", over: "heading:G", group: "G", order: "a g1 g2" },
         { name: "under a heading", drag: "a", over: "g1", group: "G", order: "a g1 g2" },
         { name: "between members", drag: "a", over: "g2", group: "G", order: "g1 a g2" },
         { name: "out of its group", drag: "g2", over: "b", group: null, order: "b g2 c" },

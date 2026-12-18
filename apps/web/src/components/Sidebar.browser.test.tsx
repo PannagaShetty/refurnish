@@ -1601,7 +1601,7 @@ describe("sidebar order", () => {
       .toHaveAttribute("aria-expanded", "false");
   });
 
-  it("updates the open thread's section and group immediately without switching away", async () => {
+  it("updates the open thread's section and group immediately", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
