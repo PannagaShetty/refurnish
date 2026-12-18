@@ -288,9 +288,7 @@ describe("sidebar collision detection", () => {
       },
       collisionRect,
       pointerCoordinates: { x: 130, y: center },
-      droppableRects: new Map(
-        items.map((item, index) => [sidebarListItemId(item), rects[index]!]),
-      ),
+      droppableRects: new Map(items.map((item, index) => [sidebarListItemId(item), rects[index]!])),
       droppableContainers: items.map((item, index) => ({
         id: sidebarListItemId(item),
         key: sidebarListItemId(item),
