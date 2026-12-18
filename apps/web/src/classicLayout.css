@@ -283,7 +283,7 @@
     }
   }
   [data-chat-composer-body]:has([data-composer-attachments])
-    [data-composer-prompt]
+    [data-composer-prompt]:not(:has([data-voice-live-preview="true"]))
     div:only-child
     > .composer-tiptap[aria-placeholder]:has(
       > p:only-child > br.ProseMirror-trailingBreak:only-child
