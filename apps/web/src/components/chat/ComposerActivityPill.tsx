@@ -308,21 +308,17 @@ function NoticeFace({
   const gt = useGT();
   return (
     <>
-      {notice.suffix ?? (
-        <>
-          {notice.leading ? <span data-activity="leading">{notice.leading}</span> : null}
-          <span data-activity="main" data-notice-face="">
-            {notice.leading ? null : <NoticeIcon notice={notice} />}
-            <span data-activity="notice-label">
-              <span className="truncate">{notice.title}</span>
-              {notice.description ? (
-                <span className="truncate text-muted-foreground">{notice.description}</span>
-              ) : null}
-            </span>
-          </span>
-          <NoticeControls notice={notice} />
-        </>
-      )}
+      {notice.leading ? <span data-activity="leading">{notice.leading}</span> : null}
+      <span data-activity="main" data-notice-face="">
+        {notice.leading ? null : <NoticeIcon notice={notice} />}
+        <span data-activity="notice-label">
+          <span className="truncate">{notice.title}</span>
+          {notice.description ? (
+            <span className="truncate text-muted-foreground">{notice.description}</span>
+          ) : null}
+        </span>
+      </span>
+      <NoticeControls notice={notice} />
       {detail ? (
         <button
           type="button"
@@ -358,7 +354,7 @@ function NoticeRow({ notice }: { notice: Notice }) {
             </>
           ) : null}
         </span>
-        {notice.suffix ?? <NoticeControls notice={notice} />}
+        <NoticeControls notice={notice} />
       </div>
       {notice.children ? <div data-activity="notice-body">{notice.children}</div> : null}
     </div>
@@ -376,6 +372,8 @@ export function ComposerActivityPill({
   limit: limitInput = null,
   voice: voiceInput,
   notices = NO_NOTICES,
+  stashButton,
+  stashPanel,
   parked = false,
 }: {
   activity: ComposerActivity | undefined;
@@ -402,6 +400,8 @@ export function ComposerActivityPill({
    * one rides beside whatever the pill shows instead.
    */
   notices?: ReadonlyArray<ComposerBannerStackItem>;
+  stashButton?: React.ReactNode;
+  stashPanel?: React.ReactNode;
   /** Hidden while the composer menu covers it, but still mounted to preserve partially filled requests. */
   parked?: boolean;
 }) {
@@ -566,7 +566,7 @@ export function ComposerActivityPill({
   const noticesBelow = [
     ...inFixedOrder(notices.filter((notice) => !notice.passive)),
     ...passive,
-  ].filter((notice) => notice !== faceNotice && !(notice === suffix && notice.suffix));
+  ].filter((notice) => notice !== faceNotice);
   const below =
     !!voiceBelow || !!limitBelow || !!childBelow || activityBelow || noticesBelow.length > 0;
   const detail =
@@ -581,8 +581,14 @@ export function ComposerActivityPill({
         !!command ||
         agents.length > 0 ||
         !!totals) || below;
+  // Stash temporarily takes the expanded surface without changing the underlying request's toggle.
+  const stashOpen = !parked && !!stashPanel;
   const open =
-    !parked && expanded && detail && (!voiceFace || (!!attention && !question && !cardShown));
+    !parked &&
+    !stashOpen &&
+    expanded &&
+    detail &&
+    (!voiceFace || (!!attention && !question && !cardShown));
   const dictating = voice !== null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer retires a finished turn after its last live event
   useLayoutEffect(() => {
@@ -648,7 +654,7 @@ export function ComposerActivityPill({
     prompt &&
     prompt.question.length <= 94 &&
     prompt.options.every((o) => o.label.length <= 22 && !o.preview && !o.description);
-  const paired = shown;
+  const paired = shown || !!stashButton;
   const visible = paired || !!scroll;
   const activityRows = (
     <>
@@ -760,30 +766,32 @@ export function ComposerActivityPill({
   return (
     <div
       data-activity="anchor"
-      data-stash-only={faceNotice?.id === "stash" && !detail && !scroll ? "" : undefined}
-      data-reserve-space={(!parked && shown) || undefined}
+      data-reserve-space={(!parked && paired) || undefined}
       data-chat-composer-dictation-pill={voiceFace ? "true" : undefined}
       style={parked ? { display: "none" } : undefined}
     >
-      <div data-activity="frame" data-expanded={open} inert={!visible || parked}>
+      <div data-activity="frame" data-expanded={open || stashOpen} inert={!visible || parked}>
         <div
           ref={measurePill}
           data-activity="inner"
           style={{
-            width: open
-              ? limit ||
-                faceNotice ||
-                approval ||
-                attention ||
-                cardShown ||
-                (question && !compactQuestion)
-                ? "min(460px,100cqi)"
-                : background || command
-                  ? "min(352px,100cqi)"
-                  : "min(308px,100cqi)"
-              : "max-content",
+            width:
+              open || stashOpen
+                ? stashOpen ||
+                  limit ||
+                  faceNotice ||
+                  approval ||
+                  attention ||
+                  cardShown ||
+                  (question && !compactQuestion)
+                  ? "min(460px,100cqi)"
+                  : background || command
+                    ? "min(352px,100cqi)"
+                    : "min(308px,100cqi)"
+                : "max-content",
           }}
         >
+          {stashOpen && stashPanel}
           {card && (
             // Mounted while hidden, so a collapsed pill or a question in front keeps what was typed.
             <div
@@ -897,10 +905,10 @@ export function ComposerActivityPill({
           <div
             data-activity="summary"
             data-paired={paired && !!scroll ? "" : undefined}
-            role={faceNotice?.toolbarLabel ? "toolbar" : undefined}
-            aria-label={faceNotice?.toolbarLabel}
+            role={!stashOpen && faceNotice?.toolbarLabel ? "toolbar" : undefined}
+            aria-label={stashOpen ? undefined : faceNotice?.toolbarLabel}
           >
-            {voiceFace && voice ? (
+            {stashOpen ? null : voiceFace && voice ? (
               <ComposerVoiceStepFace step={voice} working={!!activity?.working} />
             ) : face.kind === "limit" && limit ? (
               <>
@@ -966,7 +974,7 @@ export function ComposerActivityPill({
                 </span>
                 {!question && !cardShown && (done && totals ? <Diff totals={totals} /> : elapsed)}
               </button>
-            ) : (
+            ) : stashButton ? null : (
               <button
                 type="button"
                 aria-label={scrollTitle}
@@ -980,11 +988,12 @@ export function ComposerActivityPill({
                 <span className="truncate">{scrollTitle}</span>
               </button>
             )}
-            {suffix && (
+            {!stashOpen && suffix && (
               <span data-activity="suffix">
-                {suffix.suffix ?? <span className="truncate">{suffix.title}</span>}
+                <span className="truncate">{suffix.title}</span>
               </span>
             )}
+            {stashButton}
           </div>
         </div>
         {paired && (

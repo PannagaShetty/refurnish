@@ -741,7 +741,7 @@
   width: 12px;
   height: 12px;
 }
-/* The newest passive fact, such as the stash count, beside whatever the pill shows. */
+/* The newest passive fact beside whatever the pill shows. */
 [data-activity="suffix"] {
   display: flex;
   align-items: center;
@@ -762,37 +762,28 @@
   display: inline-flex;
   flex: none;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  height: 24px;
-  min-width: 24px;
-  padding-inline: 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  height: 100%;
+  padding-inline: 4px 12px;
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-/* Keep the opener mounted for Escape while the drawer is open. */
-[data-stash-only] [data-activity="frame"]:has([data-activity="stash"][aria-expanded="true"]) {
-  opacity: 0;
-  pointer-events: none;
-}
-[data-activity="summary"] > [data-activity="stash"] {
-  height: 100%;
+[data-activity="stash"]:only-child {
+  flex: 1;
   padding-inline: 12px;
   gap: 6px;
   font-size: 12px;
-  background: transparent;
   color: var(--foreground);
 }
-[data-activity="summary"] > [data-activity="stash"] svg {
+[data-activity="stash"]:only-child svg {
   width: 14px;
   height: 14px;
 }
-[data-activity="frame"] [data-activity="stash"]:hover {
-  background: color-mix(in srgb, currentColor 12%, transparent);
+[data-activity="stash"]:hover {
   color: var(--foreground);
 }
 [data-activity="stash"] svg {

@@ -1,11 +1,11 @@
 import { useGT } from "gt-react";
 import { memo } from "react";
 
-import { BookmarkIcon } from "~/classicIcons";
+import { BookmarkIcon, ChevronDownIcon } from "~/classicIcons";
 
 import { cn } from "~/lib/utils";
 
-/** Opens the stash from its notice on the composer's activity pill, showing how many are kept. */
+/** Opens the stash on the composer's activity pill, showing how many are kept. */
 export const ComposerStashButton = memo(function ComposerStashButton(props: {
   count: number;
   menuOpen: boolean;
@@ -20,10 +20,13 @@ export const ComposerStashButton = memo(function ComposerStashButton(props: {
       type="button"
       data-prompt-stash-badge="true"
       data-activity="stash"
-      aria-label={gt`Stashed prompts: ${{ count: props.count }}. Open stash.`}
+      aria-label={
+        props.menuOpen
+          ? gt`Close stash`
+          : gt`Stashed prompts: ${{ count: props.count }}. Open stash.`
+      }
       aria-expanded={props.menuOpen}
       className={cn(
-        props.menuOpen && "text-foreground",
         // The button keeps its identity (focus, hover) across stashes. Swapping between two
         // identical keyframes restarts its animation instead.
         pulsed &&
@@ -33,6 +36,9 @@ export const ComposerStashButton = memo(function ComposerStashButton(props: {
       onClick={props.onToggleMenu}
     >
       <BookmarkIcon aria-hidden />
+      {props.menuOpen && (
+        <span>{gt({ context: "noun, saved prompts set aside for later" })`Stash`}</span>
+      )}
       <span
         // Remounting the count per stash restarts its CSS pulse; no timer has to end it.
         key={props.pulseKey}
@@ -43,6 +49,7 @@ export const ComposerStashButton = memo(function ComposerStashButton(props: {
       >
         {props.count}
       </span>
+      {props.menuOpen && <ChevronDownIcon aria-hidden />}
     </button>
   );
 });

@@ -1,5 +1,5 @@
 import { mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { BookmarkIcon, FileIcon, FileTextIcon } from "~/classicIcons";
+import { FileIcon, FileTextIcon } from "~/classicIcons";
 import { memo, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -258,30 +258,13 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
   }, [view]);
 
   return (
-    <ComposerBanner.Root
+    <div
       ref={drawerRef}
       tabIndex={-1}
-      className="flex min-h-0 flex-col focus:outline-none after:shrink-0"
+      data-activity="details"
       data-composer-stash-drawer="true"
+      className="min-w-0 text-xs/4 outline-none [--composer-banner-icon-column:--spacing(6)]"
     >
-      <ComposerBanner.Row
-        render={<button type="button" />}
-        aria-label={gt`Close stash`}
-        aria-expanded="true"
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={onClose}
-      >
-        <ComposerBanner.Icon>
-          <BookmarkIcon />
-        </ComposerBanner.Icon>
-        <ComposerBanner.Content className="text-muted-foreground">
-          {gt({ context: "noun, saved prompts set aside for later" })`Stash`}
-        </ComposerBanner.Content>
-        <ComposerBanner.Actions>
-          <ComposerBanner.Count>{entries.length}</ComposerBanner.Count>
-          <ComposerBanner.ToggleIcon expanded />
-        </ComposerBanner.Actions>
-      </ComposerBanner.Row>
       <ComposerBanner.Scroll className="flex flex-col">
         <ComposerBanner.Children render={<ul role="list" />} aria-label={gt`Stashed prompts`}>
           {entries.length === 0 ? (
@@ -310,9 +293,9 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                   data-stash-entry={entry.id}
                   data-highlighted={highlightedEntry?.id === entry.id || undefined}
                   className={cn(
-                    "relative rounded-sm",
+                    "relative min-h-7 rounded-lg",
                     highlightedEntry?.id === entry.id &&
-                      "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
+                      "bg-foreground/5 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                   )}
                   onMouseMove={() => {
                     if (highlightedId !== entry.id) setHighlightedId(entry.id);
@@ -395,6 +378,6 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
           )}
         </ComposerBanner.Children>
       </ComposerBanner.Scroll>
-    </ComposerBanner.Root>
+    </div>
   );
 });

@@ -293,14 +293,7 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import {
-  ArrowRightIcon,
-  BookmarkIcon,
-  BuildingIcon,
-  FileTextIcon,
-  PlayIcon,
-  ReplyIcon,
-} from "~/classicIcons";
+import { ArrowRightIcon, BuildingIcon, FileTextIcon, PlayIcon, ReplyIcon } from "~/classicIcons";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
@@ -346,10 +339,7 @@ import {
 } from "../../state/session";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { useComposerRestingTransition } from "./useComposerRestingTransition";
-import {
-  ComposerCommandMenuLayer,
-  DeferredComposerCommandMenuLayer,
-} from "./ComposerCommandMenuLayer";
+import { DeferredComposerCommandMenuLayer } from "./ComposerCommandMenuLayer";
 import { useRestingComposerControlsLayout } from "./useRestingComposerControlsLayout";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import {
@@ -4757,14 +4747,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const promptLengthItem = promptLengthStatusItem(
     providerInputSubmissionError?.message ?? composerSubmissionError,
   );
-  const stashButton = (
-    <ComposerStashButton
-      count={stashQueue.length}
-      menuOpen={isStashMenuOpen}
-      pulseKey={stashPulseKey}
-      onToggleMenu={toggleStashMenuStable}
-    />
-  );
   const composerStatusItems: ComposerBannerStackItem[] = [
     ...shelfItems,
     ...(promptLengthItem ? [promptLengthItem] : []),
@@ -4786,18 +4768,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           },
         ]
       : []),
-    ...(stashQueue.length > 0
-      ? [
-          {
-            id: "stash",
-            variant: "default" as const,
-            passive: true,
-            icon: <BookmarkIcon />,
-            title: gt({ context: "noun, saved prompts set aside for later" })`Stash`,
-            suffix: stashButton,
-          },
-        ]
-      : []),
   ];
   const activityPill = (
     <ComposerActivityPill
@@ -4816,6 +4786,34 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       voice={voice}
       limit={props.limitNotice ?? null}
       notices={composerStatusItems}
+      stashButton={
+        stashQueue.length > 0 || isStashMenuOpen ? (
+          <ComposerStashButton
+            count={stashQueue.length}
+            menuOpen={isStashMenuOpen}
+            pulseKey={stashPulseKey}
+            onToggleMenu={toggleStashMenuStable}
+          />
+        ) : null
+      }
+      stashPanel={
+        isStashMenuOpen && !composerMenuOpen ? (
+          <ComposerStashMenu
+            composerFormRef={composerFormRef}
+            entries={stashQueue}
+            stashShortcutLabel={shortcutLabelForCommand(keybindings, "composer.stash", {
+              context: {
+                terminalFocus: false,
+                terminalOpen,
+                modelPickerOpen: false,
+              },
+            })}
+            onRestore={restoreStashEntryStable}
+            onDelete={deleteStashEntryStable}
+            onClose={closeStashMenu}
+          />
+        ) : null
+      }
       card={props.threadRequest ? { environmentId, request: props.threadRequest } : null}
       childQuestion={childPillQuestion}
       parked={composerSuggestionsVisible}
@@ -5048,25 +5046,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 isComposerCollapsedMobile && "hidden",
               )}
             >
-              {isStashMenuOpen && !composerMenuOpen && (
-                <ComposerCommandMenuLayer anchor={composerMenuAnchor} canOverflowTop>
-                  <ComposerStashMenu
-                    composerFormRef={composerFormRef}
-                    entries={stashQueue}
-                    stashShortcutLabel={shortcutLabelForCommand(keybindings, "composer.stash", {
-                      context: {
-                        terminalFocus: false,
-                        terminalOpen,
-                        modelPickerOpen: false,
-                      },
-                    })}
-                    onRestore={restoreStashEntryStable}
-                    onDelete={deleteStashEntryStable}
-                    onClose={closeStashMenu}
-                  />
-                </ComposerCommandMenuLayer>
-              )}
-
               <div role="status" aria-atomic="true" className="sr-only">
                 {composerSuggestionsVisible && composerMenuItems.length === 0
                   ? isComposerMenuLoading
