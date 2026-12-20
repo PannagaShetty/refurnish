@@ -133,6 +133,18 @@
 [data-activity="frame"][data-expanded="true"] [data-activity="main"] {
   border-radius: 0;
 }
+/* Balance the bookmark on the other side of an expanded question. */
+[data-activity="summary"]:has(
+  > [data-pending-user-input-toggle="expanded"] + [data-activity="stash"]
+) {
+  --stash-width: 42px;
+  & > [data-activity="main"] {
+    padding-inline-start: calc(13px + var(--stash-width));
+  }
+}
+[data-pending-user-input-toggle="expanded"] + [data-activity="stash"] {
+  min-width: var(--stash-width);
+}
 [data-activity="main"]:enabled,
 [data-activity="arrow"],
 [data-activity="row"]:not(:disabled) {
@@ -443,6 +455,7 @@
   [data-activity="dictation"] {
   flex: 1 1 156px;
   width: 156px;
+  padding-inline-start: 7px;
 }
 [data-chat-composer-dictation-pill] [data-activity="dictation"] canvas {
   min-width: 0;
