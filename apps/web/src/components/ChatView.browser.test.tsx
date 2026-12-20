@@ -1211,7 +1211,7 @@ it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const
     // Its own thread: the composer draft of an earlier case must not carry over.
     const slug = reducedMotion ? "reduced-motion" : from;
     const wide = opener === "sidebar";
-    await page.viewport(wide ? 1400 : 980, 900);
+    await page.viewport(wide ? 1400 : 800, 900);
     await cdp().send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: reducedMotion ? "reduce" : "" }],
     });
@@ -1315,7 +1315,9 @@ it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const
       expect(document.activeElement).toBe(document.querySelector("[data-settings-pane]"));
       // The page name and arrow share one back action.
       if (from === "draft")
-        await userEvent.click(page.getByText("Appearance", { exact: true }).first());
+        await userEvent.click(
+          page.getByRole("button", { name: "Back to Settings" }).getByText("Appearance"),
+        );
       else await userEvent.keyboard("{Escape}");
       await expect.element(search).toBeVisible();
       expect(router.state.location.pathname).toBe("/settings");
