@@ -4436,20 +4436,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         case "snoozed-header":
-                          // Snoozed and Settled are their own sections, collapsed until opened.
+                          // Only spare space pushes history down. In a full list it scrolls after Working.
                           items.push(
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className={cn(
-                                "mt-auto",
-                                !snoozedShelfExpanded &&
-                                  !settledShelfExpanded &&
-                                  !from &&
-                                  (settledCount > 0
-                                    ? "sticky bottom-8 z-10 bg-sidebar"
-                                    : "sticky bottom-0 z-10 bg-sidebar"),
-                              )}
+                              className="mt-auto"
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4472,10 +4464,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="settled-shelf-header"
                               marker="settled-header"
-                              className={cn(
-                                snoozedThreads.length === 0 && "mt-auto",
-                                !settledShelfExpanded && !from && "sticky bottom-0 z-10 bg-sidebar",
-                              )}
+                              className={cn(snoozedThreads.length === 0 && "mt-auto")}
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
                               dragging={from !== null}

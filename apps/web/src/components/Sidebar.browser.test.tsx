@@ -1384,7 +1384,12 @@ describe("sidebar thread card layout", () => {
 
 describe("sidebar order", () => {
   it("lists pins, then needs and unread under Needs you, then Idle by latest activity above Working", async () => {
+    await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
@@ -1466,7 +1471,9 @@ describe("sidebar order", () => {
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
     await using screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <div className="flex h-60 w-72 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
       </SidebarProvider>,
     );
     await expect.element(screen.getByText("old-idle")).toBeVisible();
@@ -1508,6 +1515,15 @@ describe("sidebar order", () => {
     const snoozed = screen.getByTestId("sidebar-snoozed-shelf-toggle");
     const settled = screen.getByTestId("sidebar-settled-shelf-toggle");
     await expect.element(snoozed).toHaveAttribute("aria-expanded", "false");
+    // In a short sidebar both headings scroll with the list, below the last thread.
+    const lastThread = screen.container.querySelector('[data-thread-item$=":working"]')!;
+    const viewport = lastThread.closest('[data-slot="scroll-area-viewport"]')!;
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+    const snoozedRect = snoozed.element().getBoundingClientRect();
+    expect(snoozedRect.top).toBeGreaterThanOrEqual(lastThread.getBoundingClientRect().bottom);
+    expect(settled.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      snoozedRect.bottom,
+    );
     await userEvent.click(snoozed);
     await expect.element(screen.getByText("snoozed", { exact: true })).toBeVisible();
     await expect.element(settled).toHaveAttribute("aria-expanded", "false");
