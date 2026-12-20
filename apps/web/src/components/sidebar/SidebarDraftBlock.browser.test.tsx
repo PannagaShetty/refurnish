@@ -134,7 +134,7 @@ it("lays a right-to-left project name out right to left below the draft preview"
   await expect.element(screen.getByText(projectName)).toHaveAttribute("dir", "rtl");
   const row = screen.getByTestId("sidebar-draft-row");
   await expect.element(row).toHaveAttribute("data-row-style", "inbox");
-  await expect.element(row).toHaveTextContent(/Plan the launch.*Draft.*مشروع الموقع الجديد/);
+  expect(row.element().textContent).toMatch(/^Plan the launch.*Draft.*مشروع الموقع الجديد/);
   await expect.element(screen.getByRole("button", { name: "Discard draft" })).toBeInTheDocument();
 });
 
