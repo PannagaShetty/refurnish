@@ -774,10 +774,7 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-[data-activity="anchor"][data-stash-only] {
-  justify-content: flex-start;
-}
-/* The open drawer is inset from the composer edge. Keep its opener mounted for Escape. */
+/* Keep the opener mounted for Escape while the drawer is open. */
 [data-stash-only] [data-activity="frame"]:has([data-activity="stash"][aria-expanded="true"]) {
   opacity: 0;
   pointer-events: none;
