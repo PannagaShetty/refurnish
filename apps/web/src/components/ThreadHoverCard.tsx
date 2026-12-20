@@ -48,7 +48,7 @@ export function ThreadHoverCard({
 }) {
   return (
     <div
-      className={cn("flex min-w-0 max-w-80 flex-col px-1", compact ? "gap-1 py-1.5" : "gap-2 py-2")}
+      className={cn("flex min-w-0 max-w-80 flex-col", compact ? "gap-1 py-1.5" : "gap-2 px-1 py-2")}
     >
       <div
         className={cn(

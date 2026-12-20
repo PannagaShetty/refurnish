@@ -172,12 +172,7 @@ export function ThreadDetailsBlocks(props: {
                 <div
                   key={block.id}
                   data-thread-details-block-id={block.id}
-                  className={cn(
-                    "group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40",
-                    // Meters after a meter that shows sit under a hairline.
-                    BLOCK_SURFACES[block.id] === "meter" &&
-                      "border-border/65 [[data-thread-details-block-id]:has(>[data-thread-details-block]:not(:empty))~&]:border-t [[data-thread-details-block-id]:has(>[data-thread-details-block]:not(:empty))~&]:pt-1.5",
-                  )}
+                  className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
                 >
                   <BlockGrip
                     block={block}
@@ -210,17 +205,14 @@ export function ThreadDetailsBlocks(props: {
                 key={`tray-${trays.length}`}
                 aria-label={gt`Workspace`}
                 data-workspace-tray
-                className="p-1 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
+                className="flex flex-col gap-1 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
               >
                 {parts.map((part, partIndex) =>
                   BLOCK_SURFACES[part[0]!.id] === "row" ? (
                     <div
                       data-workspace-rows
                       key={`rows-${parts.slice(0, partIndex).filter((other) => BLOCK_SURFACES[other[0]!.id] === "row").length}`}
-                      className={cn(
-                        "p-0.5",
-                        "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
-                      )}
+                      className="not-has-[[data-thread-details-block]:not(:empty)]:hidden"
                     >
                       {part.map(blockElement)}
                     </div>
@@ -228,7 +220,7 @@ export function ThreadDetailsBlocks(props: {
                     <div
                       data-workspace-meters
                       key={`meters-${parts.slice(0, partIndex).filter((other) => BLOCK_SURFACES[other[0]!.id] === "meter").length}`}
-                      className="flex flex-col gap-1.5 px-0.5 pt-1.5 pb-0.5 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
+                      className="flex flex-col gap-0.5 px-[7px] not-has-[[data-thread-details-block]:not(:empty)]:hidden"
                     >
                       {part.map(blockElement)}
                     </div>

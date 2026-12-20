@@ -778,6 +778,9 @@ export function pullRequestStateSentence(
   resolve: MessageResolver,
 ): string {
   const { baseBranch } = input;
+  if (need?.kind === "review" && input.checksState === "failing") {
+    return resolve(msg("Checks are failing. Your review is requested."));
+  }
   if (need !== null) return pullRequestNeedReason(need, baseBranch, resolve);
   if (input.state === "merged") return resolve(msg`Merged into ${{ baseBranch }}`);
   if (input.state === "closed") return resolve(msg("Closed without merging"));

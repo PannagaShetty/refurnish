@@ -312,12 +312,16 @@ function lineageSpeedLabel(
   // Catalog current values can describe a different thread. Only show an explicit selection.
   for (const descriptor of model?.capabilities?.optionDescriptors ?? []) {
     const saved = getProviderOptionStatedValue(descriptor.id, selection);
-    if (descriptor.id === "fastMode" && descriptor.type === "boolean" && saved === true) {
+    if (
+      descriptor.id === "fastMode" &&
+      descriptor.type === "boolean" &&
+      typeof saved === "boolean"
+    ) {
       return getTraitsSpeedDisplay({ ...descriptor, currentValue: saved }, resolve)?.label;
     }
     if (descriptor.id === "serviceTier" && descriptor.type === "select") {
       const tier = descriptor.options.find((option) => option.id === saved);
-      if (tier && !tier.isDefault && tier.id !== "default") return tier.label;
+      if (tier) return tier.label;
     }
   }
   return null;
