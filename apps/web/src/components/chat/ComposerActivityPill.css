@@ -777,6 +777,11 @@
 [data-activity="anchor"][data-stash-only] {
   justify-content: flex-start;
 }
+/* The open drawer is inset from the composer edge. Keep its opener mounted for Escape. */
+[data-stash-only] [data-activity="frame"]:has([data-activity="stash"][aria-expanded="true"]) {
+  opacity: 0;
+  pointer-events: none;
+}
 [data-activity="summary"] > [data-activity="stash"] {
   height: 100%;
   padding-inline: 12px;
