@@ -2,6 +2,18 @@
 [data-chat-composer-overlay]:not(.inset-0):has([data-activity="anchor"][data-reserve-space]) {
   padding-top: 40px;
 }
+[data-chat-composer-stack]:has([data-composer-stash-drawer]) > [data-draft-headline] {
+  translate: 0 calc(-1 * var(--stash-height, 0px));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-draft-headline] {
+    transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+/* A centered draft has less space above the composer than an active thread. */
+[data-chat-composer-stack]:has(> [data-draft-headline]) [data-composer-stash-drawer] {
+  --stash-list-height: clamp(3.5rem, 50dvh - 18.5rem, 24rem);
+}
 [data-activity="anchor"] {
   position: absolute;
   inset-inline: 0;

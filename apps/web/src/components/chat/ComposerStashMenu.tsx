@@ -265,7 +265,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       data-composer-stash-drawer="true"
       className="min-w-0 text-xs/4 outline-none [--composer-banner-icon-column:--spacing(6)]"
     >
-      <ComposerBanner.Scroll className="flex flex-col">
+      <ComposerBanner.Scroll className="flex max-h-[var(--stash-list-height,min(24rem,40dvh))] flex-col">
         <ComposerBanner.Children render={<ul role="list" />} aria-label={gt`Stashed prompts`}>
           {entries.length === 0 ? (
             <ComposerBanner.Row render={<li />}>

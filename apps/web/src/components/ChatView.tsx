@@ -4365,7 +4365,7 @@ export default function ChatView(props: ChatViewProps) {
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
                 >
                   {isDraftHeroState ? (
-                    <div className="absolute inset-x-0 bottom-full">
+                    <div data-draft-headline="" className="absolute inset-x-0 bottom-full">
                       <div
                         // Leave room for the activity pill above the draft composer.
                         className="pb-4 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0 group-has-data-[reserve-space]/composer-stack:pb-14"
