@@ -1,7 +1,7 @@
-/* The picker on / @ $ # and the + menu are the top of the composer card, not a popover.
+/* The picker on / @ $ # forms the top of the composer card.
    The layer copies the card's glass and outline into --composer-picker-* (see
    ComposerCommandMenuLayer), so both read as one surface in every theme. */
-:is([data-composer-picker], [data-composer-attach-menu]) {
+[data-composer-picker] {
   position: relative;
   border: 1px solid
     var(--composer-picker-outline, color-mix(in srgb, var(--foreground) 8%, transparent));
@@ -22,10 +22,7 @@
 }
 
 /* While it is open the card gives up its top corners and top edge; the hairline is the seam. */
-[data-slot="composer-shell"]:has(
-  [data-composer-picker-attached],
-  [data-composer-attach-trigger][data-popup-open]
-) {
+[data-slot="composer-shell"]:has([data-composer-picker-attached]) {
   &::before,
   [data-slot="composer-host"],
   [data-slot="composer-host"]::before,
@@ -88,6 +85,7 @@
   }
 }
 [data-composer-attach-menu] [data-slot="menu-item"] {
+  border-radius: 8px;
   color: color-mix(in srgb, var(--foreground) 95%, transparent);
   font-weight: 500;
   &[data-highlighted] {
@@ -156,25 +154,6 @@
   font-size: 12px;
   line-height: 16px;
   color: var(--muted-foreground);
-}
-
-/* The + menu fills the same spot: the full card width, flush on its top edge. */
-[data-composer-attach-menu] {
-  flex-direction: column;
-  width: var(--anchor-width);
-  max-width: none;
-  min-width: 0;
-  & > div {
-    padding: 6px 6px 4px;
-  }
-  &::after {
-    content: "";
-    display: block;
-    flex: none;
-    height: 1px;
-    margin: 0 14px;
-    background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  }
 }
 
 /* Opening fades the rows in; the surface and the prompt line never move. */

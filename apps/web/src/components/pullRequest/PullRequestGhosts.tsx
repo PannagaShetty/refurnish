@@ -286,7 +286,7 @@ export function PullRequestDetailGhost({
                     }}
                     copyLabel={gt`Copy checkout command`}
                     copiedLabel={gt`Checkout command copied`}
-                    className="ml-auto font-mono"
+                    compactLabel={gt`Copy checkout`}
                     tooltipSide="bottom"
                     {...(onCheckoutError ? { onError: onCheckoutError } : {})}
                   />

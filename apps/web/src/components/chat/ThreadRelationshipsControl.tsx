@@ -5,6 +5,7 @@ import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
+import { getTraitsSpeedDisplay } from "./TraitsSpeed";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -39,6 +40,7 @@ import {
   isProviderNativeSubagentThread,
   NodeId,
   type EnvironmentId,
+  type ModelSelection,
   type OrchestrationV2DelegatedFrom,
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2Subagent,
@@ -47,7 +49,11 @@ import {
   type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
-import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
+import {
+  formatModelSlugName,
+  getProviderOptionStatedValue,
+  resolveSelectableModel,
+} from "@t3tools/shared/model";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { groupBy } from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -132,7 +138,7 @@ import {
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./threadDetailsPanelStyles";
 
-// Lineage rows take two lines: the title with its state, then the model, effort and time.
+// Lineage rows take two lines: the title with its state, then the model, effort, speed and time.
 const THREAD_LINEAGE_ROW_CLASS = "h-auto min-h-10 flex-1 sm:h-auto sm:min-h-10";
 const THREAD_LINEAGE_META_CLASS =
   "ms-auto flex shrink-0 items-center gap-1.5 text-2xs font-normal tabular-nums text-muted-foreground";
@@ -289,6 +295,34 @@ function lineageModelLabel(model: string, providerEntry: ProviderInstanceEntry |
     : formatModelSlugName(model);
 }
 
+function lineageSpeedLabel(
+  modelSlug: string | null | undefined,
+  selection: ModelSelection | undefined,
+  provider: ServerProvider | undefined,
+  resolve: MessageResolver,
+) {
+  if (!selection?.options?.length || !modelSlug || !provider) return null;
+  if (
+    selection.instanceId !== provider.instanceId ||
+    resolveSelectableModel(provider.driver, selection.model, provider.models) !== modelSlug
+  ) {
+    return null;
+  }
+  const model = provider.models.find((entry) => entry.slug === modelSlug);
+  // Catalog current values can describe a different thread. Only show an explicit selection.
+  for (const descriptor of model?.capabilities?.optionDescriptors ?? []) {
+    const saved = getProviderOptionStatedValue(descriptor.id, selection);
+    if (descriptor.id === "fastMode" && descriptor.type === "boolean" && saved === true) {
+      return getTraitsSpeedDisplay({ ...descriptor, currentValue: saved }, resolve)?.label;
+    }
+    if (descriptor.id === "serviceTier" && descriptor.type === "select") {
+      const tier = descriptor.options.find((option) => option.id === saved);
+      if (tier && !tier.isDefault && tier.id !== "default") return tier.label;
+    }
+  }
+  return null;
+}
+
 function relationshipHint(
   edge: ThreadRelationshipEdge,
   currentThreadId: ThreadId,
@@ -404,6 +438,7 @@ function RemoteSubagentRow(props: {
     m,
   );
   const effort = formatSubagentEffort({ modelSlug, modelSelection, provider: props.provider });
+  const speed = lineageSpeedLabel(modelSlug, modelSelection, props.provider, m);
   // Same two lines as a local child: title and state, then where and what it runs on, and its time.
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   const trigger = useSideThreadTrigger();
@@ -464,6 +499,7 @@ function RemoteSubagentRow(props: {
             <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-2xs font-normal leading-4 text-muted-foreground">
               {modelSlug ? <span className="min-w-0 truncate">{modelLabel}</span> : null}
               {effort ? <span className="shrink-0">{effort}</span> : null}
+              {speed ? <span className="shrink-0">{speed}</span> : null}
               {failed ? null : (
                 <span className={THREAD_LINEAGE_META_CLASS}>
                   {deriveSubagentElapsedMs(timing, 0) !== null ? (
@@ -1103,6 +1139,12 @@ export function ThreadRelationshipsPanel(props: {
           provider,
         })
       : null;
+    const relationshipSpeed = lineageSpeedLabel(
+      relationshipModel,
+      relationshipSelection,
+      provider,
+      m,
+    );
     const relationshipContent = (
       <>
         <ThreadRelationshipIcon
@@ -1146,6 +1188,7 @@ export function ThreadRelationshipsPanel(props: {
               </span>
             ) : null}
             {relationshipEffort ? <span className="shrink-0">{relationshipEffort}</span> : null}
+            {relationshipSpeed ? <span className="shrink-0">{relationshipSpeed}</span> : null}
             {childAgent && !failed ? (
               <span className={`${THREAD_LINEAGE_META_CLASS} ${trailingVisibilityClass}`}>
                 {parked ? (

@@ -7,7 +7,14 @@ import {
   type ReactNode,
 } from "react";
 import { msg, useGT, useMessages } from "gt-react";
-import { CheckIcon, ChevronLeftIcon, Minimize2Icon, PlayIcon, Clock3Icon } from "~/classicIcons";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  Clock3Icon,
+  CornerUpRightIcon,
+  Minimize2Icon,
+  PlayIcon,
+} from "~/classicIcons";
 import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
@@ -281,16 +288,14 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     : undefined;
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const shortcutModifiers = useShortcutModifierState();
-  const isQueuing =
-    !isEditingQueuedMessage &&
-    resolveComposerDispatchMode({
-      running: isRunning,
-      activeTurnDefault: followUpBehavior,
-      canSteer,
-      alternateModifier: isMacPlatform(navigator.platform)
-        ? shortcutModifiers.metaKey
-        : shortcutModifiers.ctrlKey,
-    }) === "queue";
+  const dispatchMode = resolveComposerDispatchMode({
+    running: isRunning,
+    activeTurnDefault: followUpBehavior,
+    canSteer,
+    alternateModifier: isMacPlatform(navigator.platform)
+      ? shortcutModifiers.metaKey
+      : shortcutModifiers.ctrlKey,
+  });
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isSendDisabled = !canOperateThread || sendDisabledReason !== null;
   const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
@@ -411,9 +416,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       ? gt`Update queued message`
       : compactsBeforeSend
         ? gt`Compact and send`
-        : isQueuing
+        : dispatchMode === "queue"
           ? gt`Send up next`
-          : gt`Send message`;
+          : dispatchMode === "steer"
+            ? gt`Steer message`
+            : gt`Send message`;
   const submitStatus = isEnvironmentUnavailable
     ? gt`Environment disconnected`
     : isSendHeld
@@ -483,8 +490,10 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         <PlayIcon className="size-4 fill-current" aria-hidden="true" />
       ) : isEditingQueuedMessage ? (
         <CheckIcon className="size-4" aria-hidden="true" />
-      ) : isRunning && isQueuing ? (
+      ) : dispatchMode === "queue" ? (
         <Clock3Icon className="size-4" aria-hidden="true" />
+      ) : dispatchMode === "steer" ? (
+        <CornerUpRightIcon className="size-4" aria-hidden="true" />
       ) : (
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <path

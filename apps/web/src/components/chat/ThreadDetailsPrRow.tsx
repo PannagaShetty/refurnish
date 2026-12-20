@@ -399,31 +399,34 @@ export function ThreadDetailsPrRow({
                     </div>
                   </div>
                 ) : null}
-                <div className="flex min-w-0 items-center gap-2">
-                  <FileDiffIcon className="size-3 shrink-0 stroke-muted-foreground" />
-                  <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
-                    {gt`${plural(
-                      { count: detail.changedFiles },
-                      {
-                        one: gtPart`${{ formatted: formatCount(detail.changedFiles) }} file`,
-                        other: gtPart`${{ formatted: formatCount(detail.changedFiles) }} files`,
-                      },
-                    )}`}
+                <div className="flex min-w-0 items-start gap-2">
+                  <FileDiffIcon className="mt-0.5 size-3 shrink-0 stroke-muted-foreground" />
+                  <div className="grid min-w-0 grid-cols-[auto_auto_auto] items-baseline gap-x-4 gap-y-1 font-mono text-foreground/75 tabular-nums">
+                    <span className="truncate font-sans">
+                      {gt`${plural(
+                        { count: detail.changedFiles },
+                        {
+                          one: gtPart`${{ formatted: formatCount(detail.changedFiles) }} file`,
+                          other: gtPart`${{ formatted: formatCount(detail.changedFiles) }} files`,
+                        },
+                      )}`}
+                    </span>
                     <PullRequestDiffStat
+                      className="contents text-right"
                       formatCount={formatCount}
                       additions={detail.additions}
                       deletions={detail.deletions}
                     />
+                    {reference !== null && (detail.additions > 0 || detail.deletions > 0) ? (
+                      <PullRequestChangeBreakdownRows
+                        formatCount={formatCount}
+                        environmentId={environmentId}
+                        reference={reference}
+                        className="col-span-full grid-cols-subgrid py-0"
+                      />
+                    ) : null}
                   </div>
                 </div>
-                {reference !== null && (detail.additions > 0 || detail.deletions > 0) ? (
-                  <PullRequestChangeBreakdownRows
-                    formatCount={formatCount}
-                    environmentId={environmentId}
-                    reference={reference}
-                    className="pl-5 text-foreground/75"
-                  />
-                ) : null}
               </div>
             </div>
           ),
@@ -588,7 +591,7 @@ export function ThreadDetailsPrRow({
     <>
       {detail !== null && (showChecks || trailingAction !== null || watching) ? (
         <div className="flex min-h-9 min-w-0 flex-wrap items-center justify-end gap-x-2 pe-1">
-          <div className="flex min-w-0 grow basis-36 flex-col">
+          <div className={cn("flex min-w-0 flex-col", showChecks ? "flex-1" : "grow basis-36")}>
             {openRow(detail.title, "heading")}
             {showChecks && checksRollup !== null ? (
               <PullRequestChecksPopover
@@ -599,26 +602,33 @@ export function ThreadDetailsPrRow({
               />
             ) : null}
           </div>
-          {watchControl("icon")}
-          {trailingAction ? (
-            <SharedTooltipTrigger
-              render={
-                <ThreadDetailsControl
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  part="meta"
-                  tone={trailingAction.destructive ? "destructive" : "primary"}
-                  disabled={actionPending || handoff !== null}
-                  onClick={trailingAction.onClick}
-                />
-              }
-              label={trailingAction.tooltip}
-            >
-              {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
-              {trailingAction.suffix}
-            </SharedTooltipTrigger>
-          ) : null}
+          <div
+            className={cn(
+              "flex items-center gap-2 empty:hidden",
+              showChecks && "h-5 self-start pointer-coarse:h-8",
+            )}
+          >
+            {watchControl("icon")}
+            {trailingAction ? (
+              <SharedTooltipTrigger
+                render={
+                  <ThreadDetailsControl
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    part="meta"
+                    tone={trailingAction.destructive ? "destructive" : "primary"}
+                    disabled={actionPending || handoff !== null}
+                    onClick={trailingAction.onClick}
+                  />
+                }
+                label={trailingAction.tooltip}
+              >
+                {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
+                {trailingAction.suffix}
+              </SharedTooltipTrigger>
+            ) : null}
+          </div>
         </div>
       ) : watching ? (
         <div className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}>

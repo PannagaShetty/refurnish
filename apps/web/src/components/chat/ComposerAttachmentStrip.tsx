@@ -18,15 +18,7 @@ import {
   PlayIcon,
   XIcon,
 } from "~/classicIcons";
-import {
-  type ComponentProps,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentProps, type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 
 import {
   type ComposerFileAttachment,
@@ -62,7 +54,6 @@ import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
 import { isQueuedFileAttachment } from "./queuedMessageEdit";
 import { fileFitsUploadLimit } from "./composerAttachmentFiles";
 import { composerFloatingLayerProps } from "./composerEventScope";
-import { readComposerSurfaceStyle } from "./ComposerCommandMenuLayer";
 import "./ComposerCommandMenu.css";
 import type { PreparingComposerImage } from "./preparingComposerImages";
 import {
@@ -1016,8 +1007,6 @@ export function ComposerAttachButton({
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const [menuSurfaceStyle, setMenuSurfaceStyle] = useState<CSSProperties>({});
   const icon = <PlusIcon aria-hidden="true" />;
   if (onPickFolder === undefined) {
     return (
@@ -1043,17 +1032,10 @@ export function ComposerAttachButton({
     );
   }
   return (
-    <Menu
-      onOpenChange={(open) => {
-        if (open && triggerRef.current) {
-          setMenuSurfaceStyle(readComposerSurfaceStyle(triggerRef.current) as CSSProperties);
-        }
-      }}
-    >
+    <Menu>
       <SharedTooltipTrigger
         render={
           <MenuTrigger
-            ref={triggerRef}
             data-composer-attach-trigger=""
             render={
               <Button
@@ -1073,17 +1055,10 @@ export function ComposerAttachButton({
       >
         {icon}
       </SharedTooltipTrigger>
-      {/* Opens where the / @ $ # picker does: the top of the composer card (ComposerCommandMenu.css). */}
       <MenuPopup
-        anchor={() =>
-          triggerRef.current?.closest('[data-chat-composer-main-surface="true"]') ?? null
-        }
         side="top"
         align="start"
-        sideOffset={0}
-        collisionAvoidance={{ side: "none" }}
         data-composer-attach-menu=""
-        style={menuSurfaceStyle}
         {...composerFloatingLayerProps}
       >
         <MenuItem onClick={onOpenPicker}>

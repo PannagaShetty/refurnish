@@ -308,17 +308,21 @@ function NoticeFace({
   const gt = useGT();
   return (
     <>
-      {notice.leading ? <span data-activity="leading">{notice.leading}</span> : null}
-      <span data-activity="main" data-notice-face="">
-        {notice.leading ? null : <NoticeIcon notice={notice} />}
-        <span data-activity="notice-label">
-          <span className="truncate">{notice.title}</span>
-          {notice.description ? (
-            <span className="truncate text-muted-foreground">{notice.description}</span>
-          ) : null}
-        </span>
-      </span>
-      <NoticeControls notice={notice} />
+      {notice.suffix ?? (
+        <>
+          {notice.leading ? <span data-activity="leading">{notice.leading}</span> : null}
+          <span data-activity="main" data-notice-face="">
+            {notice.leading ? null : <NoticeIcon notice={notice} />}
+            <span data-activity="notice-label">
+              <span className="truncate">{notice.title}</span>
+              {notice.description ? (
+                <span className="truncate text-muted-foreground">{notice.description}</span>
+              ) : null}
+            </span>
+          </span>
+          <NoticeControls notice={notice} />
+        </>
+      )}
       {detail ? (
         <button
           type="button"
@@ -354,7 +358,7 @@ function NoticeRow({ notice }: { notice: Notice }) {
             </>
           ) : null}
         </span>
-        <NoticeControls notice={notice} />
+        {notice.suffix ?? <NoticeControls notice={notice} />}
       </div>
       {notice.children ? <div data-activity="notice-body">{notice.children}</div> : null}
     </div>
@@ -756,6 +760,7 @@ export function ComposerActivityPill({
   return (
     <div
       data-activity="anchor"
+      data-stash-only={faceNotice?.id === "stash" && !detail && !scroll ? "" : undefined}
       data-reserve-space={(!parked && shown) || undefined}
       data-chat-composer-dictation-pill={voiceFace ? "true" : undefined}
       style={parked ? { display: "none" } : undefined}

@@ -94,6 +94,10 @@ export function PullRequestListGroups({
   // Every row mounts tooltips and actions; painting a first screenful before the rest keeps
   // opening the page from blocking on the whole list.
   const shownGroups = useDeferredValue(groups, firstPaintGroups(groups));
+  const repository = groups.find((group) => group.entries.length > 0)?.entries[0]?.repository;
+  const showProjectTitle = groups.some((group) =>
+    group.entries.some((entry) => entry.repository !== repository),
+  );
   const counts = new Map(groups.map((group) => [group.key, group.entries.length]));
   return (
     <PullRequestSpeedModeProvider>
@@ -116,7 +120,7 @@ export function PullRequestListGroups({
                   statsKey={entryKey}
                   statsRef={statsRef}
                   entry={entry}
-                  showProjectTitle
+                  showProjectTitle={showProjectTitle}
                   showProvider={showProvider}
                   {...(environmentLabel !== undefined ? { environmentLabel } : {})}
                   matchedElsewhere={

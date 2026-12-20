@@ -2157,7 +2157,7 @@ export function PullRequestDetailPanel({
                       }}
                       copyLabel={gt`Copy checkout command`}
                       copiedLabel={gt`Checkout command copied`}
-                      className="font-mono"
+                      compactLabel={gt`Copy checkout`}
                       tooltipSide="bottom"
                       onError={(error) => reportCheckoutCommandError(error, resolve)}
                     />
@@ -2216,6 +2216,7 @@ export function PullRequestDetailPanel({
                 state={
                   <PullRequestDetailStateLine
                     attention={stateNeed !== null}
+                    checksFailing={detail.state === "open" && checksState === "failing"}
                     sentence={pullRequestStateSentence(
                       { ...detail, checksState },
                       stateNeed,

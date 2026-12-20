@@ -7,16 +7,11 @@
   backdrop-filter: none;
 }
 
-[data-details-stack] {
-  --tray-surface: color-mix(in srgb, var(--background) 97%, var(--foreground));
-  --tray-inset: color-mix(in srgb, var(--background) 93%, var(--foreground));
-}
-
 [data-workspace-tray],
 [data-details-stack] > [data-thread-details-block-id] > [data-thread-details-block] > section {
-  background: var(--tray-surface);
+  background: color-mix(in srgb, var(--background) 97%, var(--foreground));
   border: 1px solid color-mix(in srgb, var(--foreground) 5%, transparent);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 4px;
 }
 
@@ -28,10 +23,7 @@
 
 [data-workspace-rows],
 [data-details-stack] > [data-thread-details-block-id] [data-details-body] {
-  background: var(--tray-inset);
-  border-radius: 10px;
-  padding: 2px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.09);
+  padding: 0 2px;
 }
 
 [data-workspace-rows] [data-composer-context-control],
@@ -44,6 +36,11 @@
 }
 [data-workspace-rows] [data-panel-inline-actions] > button:hover > svg {
   color: var(--foreground);
+}
+[data-workspace-rows]:has([data-thread-details-block]:not(:empty)) + [data-workspace-meters] {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 [data-workspace-meters] section {
   padding: 0;

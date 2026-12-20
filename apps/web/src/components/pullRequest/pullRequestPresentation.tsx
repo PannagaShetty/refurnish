@@ -758,7 +758,7 @@ export function pullRequestNeedReason(
   }
   if (changesRequested) return resolve(msg("Changes requested"));
   if (conflicting) return resolve(msg`It has conflicts with ${{ baseBranch }}`);
-  return resolve(msg("Its checks are failing"));
+  return resolve(msg("Checks are failing"));
 }
 
 /**

@@ -1,17 +1,12 @@
 import type { EnvironmentIssueEntry } from "@t3tools/client-runtime/issue-list";
 import { T } from "gt-react";
 import { MessageSquareIcon } from "~/classicIcons";
-import { Fragment, memo } from "react";
+import { memo } from "react";
 
-import { RelativeTime } from "~/components/RelativeTime";
 import { cn } from "~/lib/utils";
-import { textDirection } from "~/textDirection";
 
-import { PULL_REQUEST_ROW_NUMBER_CLASS } from "../pullRequest/PullRequestListRow";
-import {
-  PullRequestLabelChip,
-  PullRequestActorAvatar,
-} from "../pullRequest/pullRequestPresentation";
+import { InboxRowContent, PULL_REQUEST_ROW_NUMBER_CLASS } from "../pullRequest/PullRequestListRow";
+import { PullRequestActorAvatar } from "../pullRequest/pullRequestPresentation";
 import { issueTrackerPresentation } from "./issuePresentation";
 
 export type IssueRowTarget = Pick<
@@ -60,60 +55,7 @@ function IssueRowImpl({
   const tracker = issueTrackerPresentation(entry.tracker);
   const plainOpen =
     entry.state.category === "open" && entry.state.name.trim().toLowerCase() === "open";
-  const number = (
-    <span className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}>{entry.displayKey}</span>
-  );
-  const extras = [
-    showTracker ? (
-      <span key="tracker" className="inline-flex shrink-0 items-center gap-1">
-        <tracker.Icon aria-hidden className="size-3" />
-        <span className="sr-only">{tracker.providerName}</span>
-      </span>
-    ) : null,
-    showScope ? (
-      <span key="scope" className="min-w-0 truncate">
-        {entry.scope}
-      </span>
-    ) : null,
-    environmentLabel ? (
-      <span key="environment" className="min-w-0 truncate">
-        {environmentLabel}
-      </span>
-    ) : null,
-    entry.labels.length > 0 ? (
-      <span key="labels" className="hidden min-w-0 items-center gap-1 @xl/issue-row-meta:flex">
-        {entry.labels.slice(0, 3).map((label, index) => (
-          <PullRequestLabelChip key={label.name} label={label}>
-            {index === 2 && entry.labels.length > 3 ? (
-              <span className="shrink-0">+{entry.labels.length - 3}</span>
-            ) : null}
-          </PullRequestLabelChip>
-        ))}
-      </span>
-    ) : null,
-    entry.assignees.length > 0 ? (
-      <span key="assignees" className="flex shrink-0 items-center -space-x-1">
-        {entry.assignees.slice(0, 3).map((assignee) => (
-          <PullRequestActorAvatar
-            key={assignee.login}
-            actor={assignee}
-            className="ring-1 ring-background"
-          />
-        ))}
-      </span>
-    ) : null,
-    entry.commentCount > 0 ? (
-      <span key="comments" className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
-        <MessageSquareIcon aria-hidden className="size-3" />
-        {entry.commentCount}
-      </span>
-    ) : null,
-  ].filter((part) => part !== null);
-  const updated = (
-    <span key="updated" className="shrink-0 whitespace-nowrap tabular-nums">
-      <RelativeTime timestamp={entry.updatedAt} />
-    </span>
-  );
+  const location = environmentLabel ? `${entry.scope} · ${environmentLabel}` : entry.scope;
   return (
     <div
       data-issue-row={assignedToYou ? "needs" : "quiet"}
@@ -142,69 +84,67 @@ function IssueRowImpl({
           if (!event.currentTarget.matches(":hover")) onIntent?.(null);
         }}
         className={cn(
-          "@container/issue-row-meta flex min-w-0 flex-1 cursor-pointer gap-2 rounded-lg px-3 text-left text-body focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+          "@container/inbox-row flex min-w-0 flex-1 cursor-pointer gap-2 rounded-lg px-3 text-left text-body focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
           assignedToYou ? "items-start py-1.5" : "h-8 items-center",
         )}
       >
-        {assignedToYou ? (
-          <>
-            <span aria-hidden className="mt-1.75 size-1.5 shrink-0 rounded-full bg-warning" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 truncate text-ink" dir={textDirection(entry.title)}>
-                  {entry.title}
-                </span>
-                {number}
+        <InboxRowContent
+          title={entry.title}
+          identity={
+            <>
+              <span
+                className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}
+                title={location}
+              >
+                {entry.displayKey}
               </span>
-              <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-ink-faint">
-                <span className="shrink-0 text-ink-muted">
-                  <T>Assigned to you</T>
+              {showTracker ? (
+                <span className="inline-flex shrink-0 text-ink-faint">
+                  <tracker.Icon aria-hidden className="size-3" />
+                  <span className="sr-only">{tracker.providerName}</span>
                 </span>
-                {plainOpen ? null : (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span className="shrink-0 text-ink-muted">{entry.state.name}</span>
-                  </>
-                )}
-                {extras.map((part) => (
-                  <Fragment key={part.key}>
-                    <span aria-hidden className="shrink-0">
-                      ·
-                    </span>
-                    {part}
-                  </Fragment>
+              ) : null}
+            </>
+          }
+          reason={
+            assignedToYou ? (
+              <span className="truncate">
+                <T>Assigned to you</T>
+              </span>
+            ) : null
+          }
+          scope={showScope ? location : environmentLabel}
+          labels={entry.labels}
+          status={
+            plainOpen ? null : (
+              <span className="truncate" title={entry.state.name}>
+                {entry.state.name}
+              </span>
+            )
+          }
+          counts={
+            <>
+              <span className="hidden w-10 items-center justify-end -space-x-1 @lg/inbox-row:flex">
+                {entry.assignees.slice(0, 3).map((assignee) => (
+                  <PullRequestActorAvatar
+                    key={assignee.login}
+                    actor={assignee}
+                    className="ring-1 ring-background"
+                  />
                 ))}
               </span>
-            </span>
-            <span className="shrink-0 pt-px text-xs text-ink-muted">{updated}</span>
-          </>
-        ) : (
-          <>
-            {/* Quiet rows line their titles up with an assigned row's title, past the dot. */}
-            <span aria-hidden className="w-2 shrink-0" />
-            <span className="flex min-w-0 shrink items-center gap-1.5">
-              <span className="min-w-0 truncate text-ink-muted" dir={textDirection(entry.title)}>
-                {entry.title}
+              <span className="inline-flex min-w-10 items-center justify-end gap-1 tabular-nums">
+                {entry.commentCount > 0 ? (
+                  <>
+                    <MessageSquareIcon aria-hidden className="size-3" />
+                    {entry.commentCount}
+                  </>
+                ) : null}
               </span>
-              {number}
-            </span>
-            <span className="ml-auto flex min-w-0 max-w-1/2 shrink-0 items-center justify-end gap-1.5 pl-3 text-xs text-ink-faint">
-              {plainOpen ? null : (
-                <span className="min-w-0 truncate text-ink-muted">{entry.state.name}</span>
-              )}
-              {[...extras, updated].map((part, index) => (
-                <Fragment key={part.key}>
-                  {index > 0 || !plainOpen ? (
-                    <span aria-hidden className="shrink-0">
-                      ·
-                    </span>
-                  ) : null}
-                  {part}
-                </Fragment>
-              ))}
-            </span>
-          </>
-        )}
+            </>
+          }
+          updatedAt={entry.updatedAt}
+        />
       </button>
     </div>
   );

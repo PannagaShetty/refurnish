@@ -10,7 +10,7 @@ import {
   PullRequestSpeedActions,
   type PullRequestSpeedActionResult,
 } from "./PullRequestSpeedActions";
-import { Fragment, memo, type ReactNode, type RefCallback } from "react";
+import { memo, type ReactNode, type RefCallback } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
@@ -20,54 +20,19 @@ import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
 import { pullRequestPanelReference } from "./usePullRequestDetail";
 import type { EnvironmentPullRequestEntry, PullRequestNeed } from "./pullRequestList.logic";
 import { openOnHostLabel, showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
-import { RelativeTime } from "~/components/RelativeTime";
-import { textDirection } from "~/textDirection";
-import { PULL_REQUEST_ROW_NUMBER_CLASS, PullRequestRowAuthor } from "./PullRequestListRow";
+import {
+  InboxRowContent,
+  PULL_REQUEST_ROW_NUMBER_CLASS,
+  PullRequestRowAuthor,
+} from "./PullRequestListRow";
 import { PullRequestPrivateMark } from "./PullRequestDetailLayout";
 import {
-  PullRequestLabelChip,
   pullRequestNeedReason,
   resolvePullRequestConflict,
   resolvePullRequestState,
   reviewDecisionPresentation,
 } from "./pullRequestPresentation";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-
-const LABEL_SLOTS = [
-  { overflow: "@xl/pr-row-meta:hidden" },
-  { overflow: "@3xl/pr-row-meta:hidden" },
-  { overflow: "" },
-] as const;
-
-function PullRequestRowLabels({ labels }: { labels: EnvironmentPullRequestEntry["labels"] }) {
-  if (labels.length === 0) return null;
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      {LABEL_SLOTS.map((slot, index) => {
-        const label = labels[index];
-        if (!label) return null;
-        const remaining = labels.length - index - 1;
-        return (
-          <PullRequestLabelChip
-            key={label.name}
-            label={label}
-            className={
-              index === 0
-                ? ""
-                : index === 1
-                  ? "hidden @xl/pr-row-meta:inline-flex"
-                  : "hidden @3xl/pr-row-meta:inline-flex"
-            }
-          >
-            {remaining > 0 ? (
-              <span className={cn("shrink-0", slot.overflow)}>+{remaining}</span>
-            ) : null}
-          </PullRequestLabelChip>
-        );
-      })}
-    </span>
-  );
-}
 
 /** A status is a word on the row's muted line; only failing checks add a mark. */
 function PullRequestRowStatusWord({ children }: { children: ReactNode }) {
@@ -148,8 +113,6 @@ export type PullRequestRowTarget = Pick<
   "environmentId" | "projectId" | "host" | "repository" | "number"
 >;
 
-const ROW_DOT = "·";
-
 function PullRequestRowImpl({
   entry,
   need,
@@ -196,9 +159,11 @@ function PullRequestRowImpl({
     repository: entry.repository,
     number: entry.number,
   };
+  const location = environmentLabel ? `${entry.repository} · ${environmentLabel}` : entry.repository;
   const number = (
     <span
       className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}
+      title={location}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -217,80 +182,7 @@ function PullRequestRowImpl({
     entry.visibility === "private" ? (
       <PullRequestPrivateMark className="size-3 text-ink-faint" />
     ) : null;
-  // Everything else the row knows, faint: where it lives, who wrote it, its labels, its stack
-  // and its size. Each stays a hover card or menu, as before.
-  const extras = [
-    matchedElsewhere ? (
-      <SharedTooltipTrigger
-        key="matched"
-        render={<span className="flex shrink-0 items-center gap-1" />}
-        label={<T>Matched in the description</T>}
-      >
-        <SearchIcon aria-hidden className="size-3 shrink-0" />
-        <span className="sr-only">
-          <T>matched in the description</T>
-        </span>
-      </SharedTooltipTrigger>
-    ) : null,
-    showProvider ? (
-      <SharedTooltipTrigger
-        key="provider"
-        render={<span className="inline-flex shrink-0" />}
-        label={providerName}
-      >
-        <Icon aria-label={providerName} className="size-3" />
-      </SharedTooltipTrigger>
-    ) : null,
-    // Who wrote it matters for a review; a quiet row leaves it to its hover card and search.
-    need?.kind === "review" ? (
-      <PullRequestRowAuthor
-        key="author"
-        actor={entry.author}
-        className="min-w-3.5 max-w-40"
-        labelClassName="sr-only @xs/pr-row-meta:not-sr-only @xs/pr-row-meta:truncate"
-      />
-    ) : null,
-    showProjectTitle ? (
-      <span key="repository" className="min-w-0 truncate">
-        {entry.repository}
-      </span>
-    ) : null,
-    environmentLabel ? (
-      <span key="environment" className="min-w-0 max-w-32 truncate">
-        {environmentLabel}
-      </span>
-    ) : null,
-    entry.labels.length > 0 ? (
-      <span key="labels" className="hidden min-w-0 @lg/pr-row-meta:flex">
-        <PullRequestRowLabels labels={entry.labels} />
-      </span>
-    ) : null,
-    entry.stack ? (
-      <PullRequestStackPopover
-        key="stack"
-        environmentId={entry.environmentId}
-        reference={reference}
-        membership={entry.stack}
-        onSelect={(target) =>
-          onSelect({ ...target, host: entry.host, environmentId: entry.environmentId })
-        }
-      />
-    ) : null,
-    <PullRequestChangeBreakdownStat
-      key="diff"
-      environmentId={entry.environmentId}
-      reference={reference}
-      additions={entry.additions}
-      deletions={entry.deletions}
-      className="shrink-0 font-mono"
-    />,
-  ].filter((part) => part !== null);
-  const updated = entry.updatedAt ? (
-    <span key="updated" className="shrink-0 whitespace-nowrap tabular-nums">
-      <RelativeTime timestamp={entry.updatedAt} />
-    </span>
-  ) : null;
-  const status = need === null ? pullRequestRowStatus(entry, m) : null;
+  const reason = need ? pullRequestNeedReason(need, entry.baseBranch, m) : undefined;
   return (
     <div
       ref={statsRef}
@@ -320,77 +212,83 @@ function PullRequestRowImpl({
           if (!event.currentTarget.matches(":hover")) onIntent?.(null);
         }}
         className={cn(
-          "@container/pr-row-meta flex min-w-0 flex-1 cursor-pointer gap-2 rounded-lg px-3 text-left text-body focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+          "@container/inbox-row flex min-w-0 flex-1 cursor-pointer gap-2 rounded-lg px-3 text-left text-body focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
           need === null ? "h-8 items-center" : "items-start py-1.5",
         )}
       >
-        {need === null ? (
-          <>
-            {/* Quiet rows line their titles up with the needs rows' titles, past the dot. */}
-            <span aria-hidden className="w-2 shrink-0" />
-            <span className="flex min-w-0 shrink items-center gap-1.5">
-              <span className="min-w-0 truncate text-ink-muted" dir={textDirection(entry.title)}>
-                {entry.title}
-              </span>
+        <InboxRowContent
+          title={entry.title}
+          identity={
+            <>
               {number}
               {privateMark}
-            </span>
-            <span className="ml-auto flex min-w-0 max-w-1/2 shrink-0 items-center justify-end gap-1.5 overflow-hidden pl-3 text-xs text-ink-faint">
-              {status ? (
-                <span className="flex shrink-0 items-center whitespace-nowrap text-ink-muted">
-                  {status}
-                </span>
+              {matchedElsewhere ? (
+                <SharedTooltipTrigger
+                  render={<span className="inline-flex shrink-0 text-ink-faint" />}
+                  label={<T>Matched in the description</T>}
+                >
+                  <SearchIcon aria-hidden className="size-3" />
+                  <span className="sr-only">
+                    <T>matched in the description</T>
+                  </span>
+                </SharedTooltipTrigger>
               ) : null}
-              {[...extras, updated]
-                .filter((part) => part !== null)
-                .map((part, index) => (
-                  <Fragment key={part.key}>
-                    {index > 0 || status ? (
-                      <span aria-hidden className="shrink-0">
-                        {ROW_DOT}
-                      </span>
-                    ) : null}
-                    {part}
-                  </Fragment>
-                ))}
-            </span>
-          </>
-        ) : (
-          <>
-            <span aria-hidden className="mt-1.75 size-1.5 shrink-0 rounded-full bg-warning" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 truncate text-ink" dir={textDirection(entry.title)}>
-                  {entry.title}
+              {showProvider ? (
+                <SharedTooltipTrigger
+                  render={<span className="inline-flex shrink-0 text-ink-faint" />}
+                  label={providerName}
+                >
+                  <Icon aria-label={providerName} className="size-3" />
+                </SharedTooltipTrigger>
+              ) : null}
+              {entry.stack ? (
+                <PullRequestStackPopover
+                  environmentId={entry.environmentId}
+                  reference={reference}
+                  membership={entry.stack}
+                  onSelect={(target) =>
+                    onSelect({ ...target, host: entry.host, environmentId: entry.environmentId })
+                  }
+                />
+              ) : null}
+            </>
+          }
+          reason={
+            need ? (
+              <>
+                <span className="flex min-w-0 items-center" title={reason}>
+                  {need.kind === "fix" && need.checksFailing ? (
+                    (pullRequestRowChecks(entry, reason) ?? reason)
+                  ) : (
+                    <span className="truncate">{reason}</span>
+                  )}
                 </span>
-                {number}
-                {privateMark}
-              </span>
-              <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-ink-faint">
-                <span className="min-w-0 shrink truncate text-ink-muted">
-                  {need.kind === "fix" && need.checksFailing
-                    ? (pullRequestRowChecks(
-                        entry,
-                        pullRequestNeedReason(need, entry.baseBranch, m),
-                      ) ?? pullRequestNeedReason(need, entry.baseBranch, m))
-                    : pullRequestNeedReason(need, entry.baseBranch, m)}
-                </span>
-                {extras.map((part) => (
-                  <Fragment key={part.key}>
-                    <span aria-hidden className="shrink-0">
-                      {ROW_DOT}
-                    </span>
-                    {part}
-                  </Fragment>
-                ))}
-              </span>
+                {need.kind === "review" ? (
+                  <PullRequestRowAuthor
+                    actor={entry.author}
+                    className="min-w-3.5 max-w-32 text-ink-faint"
+                    labelClassName="sr-only @xl/inbox-row:not-sr-only @xl/inbox-row:truncate"
+                  />
+                ) : null}
+              </>
+            ) : null
+          }
+          scope={showProjectTitle ? location : environmentLabel}
+          labels={entry.labels}
+          status={need === null ? pullRequestRowStatus(entry, m) : null}
+          counts={
+            <span className="flex min-w-[7ch] justify-end font-mono group-has-[[data-pull-request-need-action]:focus-within]/pr-row:invisible @lg/inbox-row:min-w-[calc(14ch+0.375rem)]">
+              <PullRequestChangeBreakdownStat
+                environmentId={entry.environmentId}
+                reference={reference}
+                additions={entry.additions}
+                deletions={entry.deletions}
+                className="inline-grid grid-cols-1 gap-0 text-right leading-3 @lg/inbox-row:grid-cols-[repeat(2,minmax(7ch,max-content))] @lg/inbox-row:gap-1.5 @lg/inbox-row:leading-4 [&:not(:hover)>span]:text-ink-faint"
+              />
             </span>
-            {/* The age gives its place to the row's action while the row is hovered or focused. */}
-            <span className="flex min-w-16 shrink-0 justify-end pt-px text-xs text-ink-muted group-hover/pr-row:invisible group-focus-within/pr-row:invisible">
-              {updated}
-            </span>
-          </>
-        )}
+          }
+          updatedAt={entry.updatedAt}
+        />
       </button>
       {need !== null ? (
         <span

@@ -4794,17 +4794,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             passive: true,
             icon: <BookmarkIcon />,
             title: gt({ context: "noun, saved prompts set aside for later" })`Stash`,
-            actions: stashButton,
-            // The count opens the stash from beside whatever the pill shows.
-            suffix: (
-              <ComposerStashButton
-                count={stashQueue.length}
-                menuOpen={isStashMenuOpen}
-                pulseKey={stashPulseKey}
-                onToggleMenu={toggleStashMenuStable}
-                withIcon
-              />
-            ),
+            suffix: stashButton,
           },
         ]
       : []),

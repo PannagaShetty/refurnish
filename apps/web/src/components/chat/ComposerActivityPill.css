@@ -774,7 +774,22 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-[data-activity="stash"]:hover {
+[data-activity="anchor"][data-stash-only] {
+  justify-content: flex-start;
+}
+[data-activity="summary"] > [data-activity="stash"] {
+  height: 100%;
+  padding-inline: 12px;
+  gap: 6px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--foreground);
+}
+[data-activity="summary"] > [data-activity="stash"] svg {
+  width: 14px;
+  height: 14px;
+}
+[data-activity="frame"] [data-activity="stash"]:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
   color: var(--foreground);
 }

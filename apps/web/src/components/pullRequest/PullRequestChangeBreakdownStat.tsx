@@ -91,8 +91,6 @@ export function PullRequestChangeBreakdownRows({
   );
   if (!query.data) return null;
   return (
-    <div className={className}>
-      <ChangeBreakdownGrid formatCount={formatCount} breakdown={query.data} />
-    </div>
+    <ChangeBreakdownGrid className={className} formatCount={formatCount} breakdown={query.data} />
   );
 }

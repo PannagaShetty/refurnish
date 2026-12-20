@@ -7,7 +7,7 @@ import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { PullRequestMetaLine } from "./pullRequestPresentation";
+import { PullRequestCheckStatusIcon, PullRequestMetaLine } from "./pullRequestPresentation";
 
 export function PullRequestPrivateMark({ className }: { className?: string }) {
   const gt = useGT();
@@ -77,6 +77,7 @@ export function PullRequestDetailHeaderBody({
             className="size-3.5 shrink-0 opacity-60"
           />
           {head}
+          {checkout}
         </span>
         <span aria-hidden className="text-ink-faint">
           ·
@@ -88,7 +89,6 @@ export function PullRequestDetailHeaderBody({
           </span>
           {diffStat}
         </span>
-        {checkout}
       </div>
       {state}
     </div>
@@ -101,11 +101,12 @@ export function PullRequestDetailHeaderBody({
 export function PullRequestDetailStateLine({
   sentence,
   attention,
+  checksFailing,
   children,
 }: {
   sentence: ReactNode;
-  /** It needs the reader: the sidebar's dot leads the sentence. */
   attention: boolean;
+  checksFailing?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -114,7 +115,9 @@ export function PullRequestDetailStateLine({
       className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill-hover py-2 ps-3 pe-2"
     >
       <span className="flex min-w-0 flex-1 items-center gap-2 text-body font-strong text-ink">
-        {attention ? (
+        {checksFailing ? (
+          <PullRequestCheckStatusIcon status="failure" />
+        ) : attention ? (
           <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
         ) : null}
         <span className="min-w-0">{sentence}</span>
@@ -175,6 +178,7 @@ export function PullRequestDetailTabBar<Tab extends string>({
             key={tab.value}
             value={tab.value}
             variant="pill"
+            className="rounded-(--control-radius)"
             onPointerEnter={
               onTabIntent
                 ? () => {

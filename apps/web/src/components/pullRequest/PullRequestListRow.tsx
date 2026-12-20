@@ -1,10 +1,12 @@
 import type {
   PullRequestActor,
+  PullRequestLabel,
   PullRequestMergeability,
   PullRequestState,
 } from "@t3tools/contracts";
 import { Fragment, type ReactNode } from "react";
 
+import { TagIcon } from "~/classicIcons";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { RelativeTime } from "~/components/RelativeTime";
@@ -25,6 +27,113 @@ export const PULL_REQUEST_PAGE_ROW_CLASS =
 
 export const PULL_REQUEST_ROW_NUMBER_CLASS =
   "shrink-0 font-mono text-xs tabular-nums text-muted-foreground";
+
+/** Keep the label list available without a run of colored badges beside every title. */
+function InboxRowLabels({ labels }: { labels: readonly PullRequestLabel[] }) {
+  const first = labels[0];
+  if (!first) return null;
+  const details = labels
+    .map((label) => (label.description ? `${label.name} · ${label.description}` : label.name))
+    .join("\n");
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span className="hidden shrink-0 items-center @md/inbox-row:inline-flex text-inbox-detail text-ink-faint tabular-nums hover:text-ink" />
+      }
+      label={details}
+      className="whitespace-pre-line text-left"
+    >
+      <span className="sr-only">{details}</span>
+      <span aria-hidden className="inline-flex items-center gap-0.5 @4xl/inbox-row:hidden">
+        <TagIcon className="size-3" />
+        {labels.length}
+      </span>
+      <span aria-hidden className="hidden max-w-24 items-center gap-1 @4xl/inbox-row:flex">
+        <bdi className="truncate">{first.name}</bdi>
+        {labels.length > 1 ? <span className="shrink-0">+{labels.length - 1}</span> : null}
+      </span>
+    </SharedTooltipTrigger>
+  );
+}
+
+/** Both inboxes reserve the same space for state and age, even before counts arrive. */
+export function InboxRowContent({
+  title,
+  identity,
+  reason,
+  scope,
+  labels,
+  status,
+  counts,
+  updatedAt,
+}: {
+  title: string;
+  identity: ReactNode;
+  reason?: ReactNode;
+  scope?: string | undefined;
+  labels: readonly PullRequestLabel[];
+  status?: ReactNode;
+  counts: ReactNode;
+  updatedAt: string | null | undefined;
+}) {
+  return (
+    <>
+      <span aria-hidden className="flex w-2 shrink-0 items-center">
+        {reason ? <span className="mt-1.75 size-1.5 rounded-full bg-warning" /> : null}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2 @2xl/inbox-row:gap-3">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span
+              className={cn("min-w-0 truncate", reason ? "text-ink" : "text-ink-muted")}
+              dir={textDirection(title)}
+            >
+              {title}
+            </span>
+            {identity}
+          </span>
+          <InboxRowLabels labels={labels} />
+          {scope ? (
+            <span
+              className="hidden w-28 shrink-0 truncate text-inbox-detail text-ink-faint @2xl/inbox-row:block @5xl/inbox-row:w-36"
+              title={scope}
+            >
+              {scope}
+            </span>
+          ) : null}
+          {status || scope || labels.length > 0 ? (
+            <span className="flex w-30 shrink-0 items-center overflow-hidden text-xs whitespace-nowrap text-ink-muted @max-lg/inbox-row:max-w-[22cqi] @max-lg/inbox-row:empty:hidden">
+              {status}
+            </span>
+          ) : null}
+        </span>
+        {reason ? (
+          <span className="flex min-w-0 items-center gap-2 truncate text-xs text-ink-muted">
+            {reason}
+          </span>
+        ) : null}
+      </span>
+      <span
+        className={cn(
+          "flex shrink-0 items-center gap-2 text-inbox-detail text-ink-faint @2xl/inbox-row:gap-3",
+          reason ? "pt-px" : undefined,
+        )}
+      >
+        {counts}
+        <span
+          className={cn(
+            "w-16 truncate text-right tabular-nums @max-md/inbox-row:w-12",
+            reason
+              ? "group-hover/pr-row:invisible group-focus-within/pr-row:invisible"
+              : "@max-md/inbox-row:hidden",
+          )}
+        >
+          {updatedAt ? <RelativeTime timestamp={updatedAt} /> : null}
+        </span>
+      </span>
+    </>
+  );
+}
 
 export function PullRequestRowGlyph({
   state,
