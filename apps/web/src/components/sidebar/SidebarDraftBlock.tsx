@@ -80,6 +80,9 @@ const EMPTY_COMPOSER_PARTS = {
   terminalContexts: [],
   previewAnnotations: [],
   reviewComments: [],
+  threadContexts: [],
+  environmentContexts: [],
+  replyTo: null,
 } as const;
 
 const EMPTY_ENVIRONMENT_IDS: ReadonlyArray<EnvironmentId> = [];
@@ -169,12 +172,15 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     composer.files.length +
     composer.terminalContexts.length +
     composer.previewAnnotations.length +
-    composer.reviewComments.length;
+    composer.reviewComments.length +
+    composer.threadContexts.length +
+    composer.environmentContexts.length +
+    (composer.replyTo ? 1 : 0);
   const preview =
     promptPreview.length > 0
       ? promptPreview
-      : attachmentCount === 0 && props.terminalLabel !== null
-        ? props.terminalLabel
+      : attachmentCount === 0
+        ? (props.terminalLabel ?? gt`New thread`)
         : gt`${plural(
             { count: attachmentCount },
             {
@@ -244,7 +250,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 props.jumpLabel && JUMP_HINT_SLOT_CLASS_NAME,
               )}
             >
-              <span className="col-start-1 row-start-1 group-hover/sidebar-row:invisible group-has-[:focus-visible]/sidebar-row:invisible">
+              <span className="col-start-1 row-start-1 group-any-hover/sidebar-row:invisible group-has-[:focus-visible]/sidebar-row:invisible">
                 <T>Draft</T>
               </span>
               <SharedTooltipTrigger
@@ -253,7 +259,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                     type="button"
                     aria-label={gt`Discard draft`}
                     onClick={handleDiscard}
-                    className="pointer-events-none col-start-1 row-start-1 inline-flex cursor-pointer items-center rounded-md bg-transparent px-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
+                    className="pointer-events-none col-start-1 row-start-1 inline-flex cursor-pointer items-center rounded-md bg-transparent px-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100"
                   >
                     <XIcon className="size-3.5" />
                   </button>
