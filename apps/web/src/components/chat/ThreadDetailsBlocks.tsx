@@ -220,7 +220,7 @@ export function ThreadDetailsBlocks(props: {
                     <div
                       data-workspace-meters
                       key={`meters-${parts.slice(0, partIndex).filter((other) => BLOCK_SURFACES[other[0]!.id] === "meter").length}`}
-                      className="flex flex-col gap-0.5 px-[7px] not-has-[[data-thread-details-block]:not(:empty)]:hidden"
+                      className="flex flex-col gap-0.5 px-1.75 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
                     >
                       {part.map(blockElement)}
                     </div>
