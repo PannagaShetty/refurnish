@@ -37,7 +37,9 @@ export const ComposerStashButton = memo(function ComposerStashButton(props: {
     >
       <BookmarkIcon aria-hidden />
       {props.menuOpen && (
-        <span>{gt({ context: "noun, saved prompts set aside for later" })`Stash`}</span>
+        <span data-stash-label="">{gt({
+          context: "noun, saved prompts set aside for later",
+        })`Stash`}</span>
       )}
       <span
         // Remounting the count per stash restarts its CSS pulse; no timer has to end it.

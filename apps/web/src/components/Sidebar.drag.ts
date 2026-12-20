@@ -117,7 +117,8 @@ export function createSidebarCollisionDetection(
   const { items, activationY } = options;
   const dividerId = sidebarMarkerId("pinned-divider");
   const divider = items?.findIndex((item) => sidebarListItemId(item) === dividerId) ?? -1;
-  const liveStart = items?.findIndex(isLiveHeader) ?? -1;
+  const liveStart =
+    items?.findIndex((item) => item.kind === "marker" && item.marker === "needs-header") ?? -1;
   const shelf = items?.findIndex(isShelfHeader) ?? -1;
   const shelfId = items && shelf >= 0 ? sidebarListItemId(items[shelf]!) : null;
   let previousY = activationY;
@@ -147,7 +148,7 @@ export function createSidebarCollisionDetection(
       const delta = pointer.y - (previousY ?? pointer.y) - (top - (previousTop ?? top));
       previousY = pointer.y;
       previousTop = top;
-      // Needs you and Working sit between the two reorderable sections. The last pinned
+      // Needs you sits between the two reorderable sections. The last pinned
       // slot is immediately above them, even when nothing is pinned yet.
       const liveTop =
         liveStart < 0 ? undefined : rects.get(sidebarListItemId(items[liveStart]!))?.top;
@@ -204,7 +205,12 @@ export function createSidebarSortingStrategy(input: {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
   // Preserve the fixed shelves in their actual order. Their rows do not take part in sorting.
-  const liveStart = items.findIndex(isLiveHeader);
+  const liveStart = items.findIndex(
+    (item) => item.kind === "marker" && item.marker === "needs-header",
+  );
+  const working = items.findIndex(
+    (item) => item.kind === "marker" && item.marker === "working-header",
+  );
   const divider = items.findIndex(
     (item) => item.kind === "marker" && item.marker === "pinned-divider",
   );
@@ -319,6 +325,10 @@ export function createSidebarSortingStrategy(input: {
     marker("pinned-divider");
     if (idleHeader) marker("idle-header");
     section("active");
+    if (working >= 0) {
+      marker("working-header");
+      projected.push(...groups.working);
+    }
     if (
       groups.snoozed.length > 0 ||
       ((active.section !== "snoozed" || (input.snoozedThreadCount ?? 0) > 1) &&

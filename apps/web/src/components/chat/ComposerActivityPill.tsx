@@ -583,6 +583,7 @@ export function ComposerActivityPill({
         !!totals) || below;
   // Stash temporarily takes the expanded surface without changing the underlying request's toggle.
   const stashOpen = !parked && !!stashPanel;
+  const showVoice = voiceFace || (stashOpen && !!voice);
   const open =
     !parked &&
     !stashOpen &&
@@ -767,7 +768,7 @@ export function ComposerActivityPill({
     <div
       data-activity="anchor"
       data-reserve-space={(!parked && paired) || undefined}
-      data-chat-composer-dictation-pill={voiceFace ? "true" : undefined}
+      data-chat-composer-dictation-pill={showVoice ? "true" : undefined}
       style={parked ? { display: "none" } : undefined}
     >
       <div data-activity="frame" data-expanded={open || stashOpen} inert={!visible || parked}>
@@ -775,10 +776,10 @@ export function ComposerActivityPill({
           ref={measurePill}
           data-activity="inner"
           style={{
-            width:
-              open || stashOpen
-                ? stashOpen ||
-                  limit ||
+            width: stashOpen
+              ? "min(308px,100cqi)"
+              : open
+                ? limit ||
                   faceNotice ||
                   approval ||
                   attention ||
@@ -908,9 +909,9 @@ export function ComposerActivityPill({
             role={!stashOpen && faceNotice?.toolbarLabel ? "toolbar" : undefined}
             aria-label={stashOpen ? undefined : faceNotice?.toolbarLabel}
           >
-            {stashOpen ? null : voiceFace && voice ? (
+            {showVoice && voice ? (
               <ComposerVoiceStepFace step={voice} working={!!activity?.working} />
-            ) : face.kind === "limit" && limit ? (
+            ) : stashOpen ? null : face.kind === "limit" && limit ? (
               <>
                 <button
                   type="button"
@@ -973,6 +974,12 @@ export function ComposerActivityPill({
                   )}
                 </span>
                 {!question && !cardShown && (done && totals ? <Diff totals={totals} /> : elapsed)}
+                {(question || approval || cardShown) &&
+                  (open ? (
+                    <ChevronDownIcon aria-hidden className="text-muted-foreground" />
+                  ) : (
+                    <ChevronUpIcon aria-hidden className="text-muted-foreground" />
+                  ))}
               </button>
             ) : stashButton ? null : (
               <button

@@ -2404,7 +2404,6 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
     ctx.onToggleTurnFold(row.runId),
   );
 
-  const gt = useGT();
   return (
     <div className="pb-1">
       <WorkDisclosure
@@ -2415,10 +2414,11 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
         agents={row.agents}
         label={
           <>
-            {!row.expanded && (row.wakeSummary || row.duration) ? (
+            {!row.expanded && row.wakeSummary ? (
               <>
                 <span className="sr-only">{row.label} </span>
-                <span className="truncate">{row.wakeSummary || gt`Activity`}</span>
+                <span className="truncate">{row.wakeSummary}</span>
+                {row.duration && <span className="ms-2 shrink-0 tabular-nums">{row.duration}</span>}
               </>
             ) : (
               row.label

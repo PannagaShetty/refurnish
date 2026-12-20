@@ -10,6 +10,30 @@
   );
 }
 
+/* The header and page share one column, including when a settings page requests more room. */
+[data-settings-pane]:has([data-settings-split])
+  [data-settings-pane-title]
+  > [data-settings-title-label] {
+  margin-inline-start: 0;
+}
+[data-settings-split]
+  [data-settings-steps]
+  :is([data-settings-slot], [data-settings-page-scroll])
+  > div {
+  max-width: 64rem;
+}
+[data-settings-split]
+  [data-settings-steps]:has([data-settings-page-scroll] > .max-w-6xl)
+  :is([data-settings-slot], [data-settings-page-scroll])
+  > div {
+  max-width: 72rem;
+}
+[data-settings-split] [data-settings-steps] [data-settings-slot-row] {
+  padding-inline: 1rem;
+}
+[data-settings-split] [data-settings-slot-row] > button:last-child {
+  margin-inline-end: -0.5rem;
+}
 [data-settings-split] [data-settings-steps] {
   min-width: 0;
 }

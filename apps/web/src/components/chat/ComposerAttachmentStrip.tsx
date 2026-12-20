@@ -10,6 +10,7 @@ import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
+  AtSignIcon,
   CircleAlertIcon,
   FileIcon,
   FolderIcon,
@@ -173,6 +174,7 @@ export function ComposerAttachmentMediaRow({
   onCopySnapshot,
   onSaveImageEdit,
   onFileOpen,
+  onMentionImage,
   onRemoveImage,
   onRemoveFile,
 }: {
@@ -194,6 +196,7 @@ export function ComposerAttachmentMediaRow({
   readonly onSaveImageEdit: (imageId: string, file: File) => Promise<EditedImage | null>;
   readonly onExpandImage: (preview: ExpandedImagePreview) => void;
   readonly onFileOpen: (attachment: ChatFileAttachment) => void;
+  readonly onMentionImage?: ((image: ComposerImageAttachment) => void) | undefined;
   readonly onRemoveImage: (imageId: string) => void;
   readonly onRemoveFile: (fileId: string) => void;
 }) {
@@ -350,6 +353,24 @@ export function ComposerAttachmentMediaRow({
                   label={attachmentUploadFailureText(upload, messages)}
                 >
                   <RefreshIcon />
+                </SharedTooltipTrigger>
+              )}
+              {ready && onMentionImage && (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      data-composer-chip-mention=""
+                      aria-label={gt`Mention ${{ name: image.name }} in prompt`}
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={() => onMentionImage(ready)}
+                    />
+                  }
+                  label={gt`Mention at cursor`}
+                >
+                  <AtSignIcon aria-hidden />
                 </SharedTooltipTrigger>
               )}
               <Button

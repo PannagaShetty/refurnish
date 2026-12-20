@@ -752,22 +752,16 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    // Settled threads leave the list until "Show all threads" or the palette's "Show settled
-    // threads" opens them.
+    // The heading stays visible while the rows wait for expansion.
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
-    await expect
-      .element(screen.getByTestId("sidebar-history-toggle"))
-      .toHaveTextContent("Show all threads");
-    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
+    const settled = screen.getByTestId("sidebar-settled-shelf-toggle");
+    await expect.element(settled).toHaveAttribute("aria-expanded", "false");
     expect(screen.container.querySelector('[data-thread-item$=":settled-00"]')).toBeNull();
     await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
-    // The palette's way in flips the row too.
-    await expect
-      .element(screen.getByTestId("sidebar-history-toggle"))
-      .toHaveTextContent("Hide snoozed and settled");
+    await expect.element(settled).toHaveAttribute("aria-expanded", "true");
     const retryButton = screen.getByRole("button", {
       name: "Could not load older threads. Retry",
       exact: true,
@@ -830,16 +824,11 @@ describe("sidebar settled pagination", () => {
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
-    await expect
-      .element(screen.getByTestId("sidebar-history-toggle"))
-      .toHaveTextContent("Show all threads");
-    expect(screen.container.querySelector('[data-sidebar-row="shelf:settled"]')).toBeNull();
+    const settled = screen.getByTestId("sidebar-settled-shelf-toggle");
+    await expect.element(settled).toHaveAttribute("aria-expanded", "false");
     expect(screen.container.querySelector('[data-thread-item$=":settled-00"]')).toBeNull();
     await act(() => vi.mocked(SidebarChromeFooter).mock.lastCall![0].onRevealShelf("settled"));
-    // The palette's way in flips the row too.
-    await expect
-      .element(screen.getByTestId("sidebar-history-toggle"))
-      .toHaveTextContent("Hide snoozed and settled");
+    await expect.element(settled).toHaveAttribute("aria-expanded", "true");
     const more = () =>
       screen.container.querySelector<HTMLButtonElement>('[data-sidebar-row="settled:more"]')!;
     await expect.poll(() => more()).not.toBeNull();
@@ -1483,12 +1472,18 @@ describe("sidebar order", () => {
       "new-idle",
       "old-idle",
     ]);
-    // Only sections with threads have a heading; settled and snoozed stay out of the list.
+    // Populated history sections start collapsed below Idle.
     const headings = () =>
       [...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row^='shelf:']")].map(
         (heading) => heading.dataset.sidebarRow,
       );
-    expect(headings()).toEqual(["shelf:pinned", "shelf:needs", "shelf:idle"]);
+    expect(headings()).toEqual([
+      "shelf:pinned",
+      "shelf:needs",
+      "shelf:idle",
+      "shelf:snoozed",
+      "shelf:settled",
+    ]);
     // The rest list under Idle, with their count, and arrow left from a row reaches the heading.
     await expect
       .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
@@ -1499,20 +1494,15 @@ describe("sidebar order", () => {
           .sidebarParent,
       ).toBe("shelf:idle");
     }
-    // One quiet row at the end brings Snoozed and Settled back under their headings, and hides
-    // them again.
-    const toggle = screen.getByTestId("sidebar-history-toggle");
-    await expect.element(toggle).toHaveTextContent("Show all threads");
-    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(toggle);
-    await expect
-      .poll(headings)
-      .toEqual(["shelf:pinned", "shelf:needs", "shelf:idle", "shelf:snoozed", "shelf:settled"]);
+    const snoozed = screen.getByTestId("sidebar-snoozed-shelf-toggle");
+    const settled = screen.getByTestId("sidebar-settled-shelf-toggle");
+    await expect.element(snoozed).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(snoozed);
     await expect.element(screen.getByText("snoozed", { exact: true })).toBeVisible();
+    await expect.element(settled).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(settled);
+    await userEvent.click(snoozed);
     await expect.element(screen.getByText("settled", { exact: true })).toBeVisible();
-    await expect.element(toggle).toHaveTextContent("Hide snoozed and settled");
-    await userEvent.click(toggle);
-    await expect.poll(headings).toEqual(["shelf:pinned", "shelf:needs", "shelf:idle"]);
     expect(screen.container.querySelector('[data-thread-item$=":snoozed"]')).toBeNull();
   });
 

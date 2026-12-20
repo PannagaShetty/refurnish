@@ -203,7 +203,6 @@ import {
   shouldUseCompactComposerFooter,
 } from "../composerFooterLayout";
 import {
-  type ComposerCitationCommentRequest,
   type ComposerPromptEditorHandle,
   ComposerPromptEditorTiptap as ComposerPromptEditor,
 } from "../ComposerPromptEditorTiptap";
@@ -227,6 +226,7 @@ import {
   reviewCommentContextId,
   reviewCommentContextReference,
   reviewCommentContextRecord,
+  imageContextReference,
   terminalContextReference,
   terminalContextRecord,
   threadContextReference,
@@ -2174,11 +2174,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       expandedCursorAfterReplace?: number;
       selectionAfterReplace?: { start: number; end: number };
       focusEditorAfterReplace?: boolean;
-      citationComment?: {
-        start: number;
-        sourceAnchor: AssistantCitationSourceAnchor;
-        insertedSpaces: ComposerCitationCommentRequest["insertedSpaces"];
-      };
     },
   ): boolean => {
     if (
@@ -2207,15 +2202,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selection?.start ??
       expandCollapsedComposerCursor(next.text, nextCursor, isLiteralPendingAnswer);
     if (selection) composerEditorRef.current?.requestSelectionRange(next.text, selection);
-    if (options?.citationComment) {
-      composerEditorRef.current?.requestCitationComment({
-        previousValue: currentText,
-        value: next.text,
-        citationStart: options.citationComment.start,
-        sourceAnchor: options.citationComment.sourceAnchor,
-        insertedSpaces: options.citationComment.insertedSpaces,
-      });
-    }
     promptRef.current = next.text;
     pendingPromptCursorRef.current = {
       targetKey: attachmentTargetKeyRef.current,
@@ -3632,7 +3618,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     position: "cursor" | "end",
     options?: {
       ensureLeadingBoundary?: boolean;
-      citationCommentAnchor?: AssistantCitationSourceAnchor;
       reservedDraftKey?: string;
       clipboardPaste?: PastedComposerClipboard;
       focus?: boolean;
@@ -3641,8 +3626,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (
       text.length === 0 ||
       !acceptsComposerText ||
-      (speechInput.freezesEditor && options?.reservedDraftKey !== attachmentTargetKey) ||
-      (options?.citationCommentAnchor && !composerEditorRef.current)
+      (speechInput.freezesEditor && options?.reservedDraftKey !== attachmentTargetKey)
     ) {
       return false;
     }
@@ -3657,18 +3641,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       cursor,
       rangeEnd,
       `${boundary}${text}`,
-      options?.citationCommentAnchor
-        ? {
-            citationComment: {
-              start: cursor + boundary.length,
-              sourceAnchor: options.citationCommentAnchor,
-              insertedSpaces: { before: boundary !== "", after: rangeEnd === cursor },
-            },
-            focusEditorAfterReplace: false,
-          }
-        : options?.focus === false
-          ? { focusEditorAfterReplace: false }
-          : undefined,
+      options?.focus === false ? { focusEditorAfterReplace: false } : undefined,
     );
   };
   const insertComposerTextStable = useStableCallback(insertComposerText);
@@ -4398,11 +4371,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return insertComposerTextAtEndStable(paste.text);
       },
-      citeAssistantText: (citation, sourceAnchor) =>
+      // Leave the caret in the prompt so Enter, paste and attachments keep their normal behavior.
+      citeAssistantText: (citation) =>
+        !!composerEditorRef.current &&
         insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
-          { ensureLeadingBoundary: true, citationCommentAnchor: sourceAnchor },
+          { ensureLeadingBoundary: true },
         ),
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.
@@ -4699,6 +4674,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onSaveImageEdit={saveComposerImageEditStable}
         onExpandImage={onExpandImage}
         onFileOpen={onFileOpen}
+        onMentionImage={
+          acceptsComposerText && !activePendingUserInput && !isLiteralPendingAnswer
+            ? (image) => insertContextReferencesAtCaretStable([imageContextReference(image)])
+            : undefined
+        }
         onRemoveImage={removeComposerImage}
         onRemoveFile={removeComposerFileFromDraft}
       />

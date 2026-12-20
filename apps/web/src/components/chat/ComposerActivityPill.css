@@ -438,6 +438,19 @@
 [data-activity="dictation"] {
   width: 196px;
 }
+[data-chat-composer-dictation-pill]
+  [data-activity="summary"]:has([data-activity="stash"])
+  [data-activity="dictation"] {
+  flex: 1 1 156px;
+  width: 156px;
+}
+[data-chat-composer-dictation-pill] [data-activity="dictation"] canvas {
+  min-width: 0;
+  flex: 1;
+}
+[data-chat-composer-dictation-pill] [data-stash-label] {
+  display: none;
+}
 /* A voice step's actions (Skip, Cancel, Retry, Dismiss) sit inside the pill's end, clear of the
    scroll arrow when it shows. */
 [data-activity="anchor"] [data-activity="summary"] > [data-activity="controls"] {

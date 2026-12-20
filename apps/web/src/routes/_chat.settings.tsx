@@ -443,7 +443,7 @@ function SettingsContentLayout() {
               {/* The search field's place on the list: the page's own actions, if it has any. */}
               <SettingsSlot>
                 {wide ? (
-                  <h2 className="me-auto px-2 text-sm font-medium">
+                  <h2 className="me-auto min-w-0 truncate text-sm font-medium">
                     {isList ? m(settingsPageLabel("/settings/general") ?? "") : paneTitle}
                   </h2>
                 ) : null}

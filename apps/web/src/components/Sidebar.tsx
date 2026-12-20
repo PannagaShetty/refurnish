@@ -538,12 +538,8 @@ function useSidebarThreads(input: {
   const nowMinute = useNowMinute();
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
-  // Snoozed and Settled stay out of the list until "Show all threads" reveals them, each under
-  // its own heading. A fresh load starts hidden.
-  const [history, setHistory] = useState({ revealed: false, snoozed: false, settled: false });
-  const historyRevealed = history.revealed;
-  const settledShelfExpanded = history.revealed && history.settled;
-  const snoozedShelfExpanded = history.revealed && history.snoozed;
+  const [settledShelfExpanded, setSettledShelfExpanded] = useState(false);
+  const [snoozedShelfExpanded, setSnoozedShelfExpanded] = useState(false);
   const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
     WORKING_SHELF_EXPANDED_KEY,
     true,
@@ -712,10 +708,10 @@ function useSidebarThreads(input: {
   const orderedThreads = [
     ...visiblePinned,
     ...visibleNeeds,
-    ...visibleWorkingThreads,
     ...(projectFolders === null
       ? visibleActiveThreads
       : projectFolders.flatMap((folder) => folder.threads)),
+    ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
   ];
@@ -765,27 +761,10 @@ function useSidebarThreads(input: {
         scopeKey: current.scopeKey,
         count: current.count + THREAD_LIST_SETTLED_PAGE_COUNT,
       })),
-    historyRevealed,
-    toggleHistory: () =>
-      setHistory((current) =>
-        current.revealed
-          ? { revealed: false, snoozed: false, settled: false }
-          : { revealed: true, snoozed: true, settled: true },
-      ),
     settledShelfExpanded,
-    toggleSettledShelf: () =>
-      setHistory((current) => ({
-        ...current,
-        revealed: true,
-        settled: !(current.revealed && current.settled),
-      })),
+    toggleSettledShelf: () => setSettledShelfExpanded((value) => !value),
     snoozedShelfExpanded,
-    toggleSnoozedShelf: () =>
-      setHistory((current) => ({
-        ...current,
-        revealed: true,
-        snoozed: !(current.revealed && current.snoozed),
-      })),
+    toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
@@ -1539,8 +1518,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     olderSettledFailed,
     hiddenSettledCount,
     showMoreSettled,
-    historyRevealed,
-    toggleHistory,
     settledShelfExpanded,
     toggleSettledShelf,
     snoozedShelfExpanded,
@@ -2591,10 +2568,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       items.push({ kind: "marker", marker: "needs-header" });
       items.push(...rowsOf(visibleNeeds, "active"));
     }
-    if (workingThreads.length > 0) {
-      items.push({ kind: "marker", marker: "working-header" });
-      items.push(...rowsOf(visibleWorkingThreads, "working"));
-    }
     items.push({ kind: "marker", marker: "pinned-divider" });
     // The rest list under Idle, the way the other sections do. Project folders are their own
     // headings, so they take no Idle heading.
@@ -2603,15 +2576,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...rowsOf(visibleActiveThreads, "active"));
-    // Snoozed and settled threads leave the list. Search finds them, and "Show all threads" at the
-    // end of the list or the command palette ("Show snoozed threads", "Show settled threads")
-    // brings them back under their own headings. Hidden or closed, a section lists only the open
-    // thread, so it never vanishes.
-    if (historyRevealed && snoozedThreads.length > 0) {
+    if (workingThreads.length > 0) {
+      items.push({ kind: "marker", marker: "working-header" });
+      items.push(...rowsOf(visibleWorkingThreads, "working"));
+    }
+    if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
     }
     items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
-    if (historyRevealed) {
+    if (settledCount > 0 || dragState !== null) {
       items.push({ kind: "marker", marker: "settled-header" });
       items.push({ kind: "marker", marker: "settled-placeholder" });
     }
@@ -4468,7 +4441,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className="mt-2"
+                              className={cn(
+                                "mt-auto",
+                                !snoozedShelfExpanded &&
+                                  !settledShelfExpanded &&
+                                  !from &&
+                                  "sticky z-10 bg-sidebar",
+                                settledCount > 0 ? "bottom-[calc(2rem+1px)]" : "bottom-0",
+                              )}
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4489,7 +4469,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="settled-shelf-header"
                               marker="settled-header"
-                              className={cn(snoozedThreads.length === 0 && "mt-2")}
+                              className={cn(
+                                snoozedThreads.length === 0 && "mt-auto",
+                                !settledShelfExpanded && !from && "sticky bottom-0 z-10 bg-sidebar",
+                              )}
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
                               dragging={from !== null}
@@ -4556,20 +4539,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   other: part`Show ${{ count: Math.min(hiddenSettledCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more`,
                                 },
                               )}`}
-                      </button>
-                    </li>
-                  ) : null}
-                  {snoozedThreads.length + settledCount > 0 ? (
-                    <li className="mx-0.5 mt-2 list-none">
-                      <button
-                        type="button"
-                        data-sidebar-row="history:toggle"
-                        data-testid="sidebar-history-toggle"
-                        aria-expanded={historyRevealed}
-                        onClick={toggleHistory}
-                        className="flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left text-xs font-medium text-sidebar-muted-foreground hover:text-sidebar-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-                      >
-                        {historyRevealed ? gt`Hide snoozed and settled` : gt`Show all threads`}
                       </button>
                     </li>
                   ) : null}
