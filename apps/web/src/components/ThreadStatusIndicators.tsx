@@ -900,9 +900,7 @@ export function ThreadPullRequestsMiniList({
                   )}`}
                 </span>
               </div>
-              <ul
-                className={cn(PR_PREVIEW_SUBGRID, onOpenPullRequest ? "gap-y-0.5" : "gap-y-1")}
-              >
+              <ul className={cn(PR_PREVIEW_SUBGRID, onOpenPullRequest ? "gap-y-0.5" : "gap-y-1")}>
                 {lines.map(row)}
               </ul>
             </li>

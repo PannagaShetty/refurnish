@@ -159,7 +159,9 @@ function PullRequestRowImpl({
     repository: entry.repository,
     number: entry.number,
   };
-  const location = environmentLabel ? `${entry.repository} · ${environmentLabel}` : entry.repository;
+  const location = environmentLabel
+    ? `${entry.repository} · ${environmentLabel}`
+    : entry.repository;
   const number = (
     <span
       className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}
