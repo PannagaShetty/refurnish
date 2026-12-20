@@ -23,6 +23,7 @@ import { ChevronLeftIcon, RotateCcwIcon, XIcon } from "~/classicIcons";
 import { Button } from "../components/ui/button";
 import { closeOpenPopups } from "../components/ui/open-popups";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
+import { useSidebarVisibility } from "../components/ui/sidebar";
 import { GeneralSettingsPanel, useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { getCommandPaletteOpener } from "../commandPaletteStore";
@@ -195,14 +196,16 @@ function SettingsContentLayout() {
   const [query, setQuery] = useState("");
   const paneRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
+  // With both navigation columns visible, leave room for the full settings page.
+  const splitMinWidth = useSidebarVisibility() ? 1280 : 1024;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- size follows the available pane after resizing the app sidebar
   useLayoutEffect(() => {
     const pane = paneRef.current;
     if (!pane) return;
-    const measure = () => setWide(pane.clientWidth >= 840);
+    const measure = () => setWide(pane.clientWidth >= splitMinWidth);
     measure();
     return observeResize(pane, measure);
-  }, []);
+  }, [splitMinWidth]);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearchOnListRef = useRef(false);
   // History entries past this one were opened inside settings; Back and Esc step through them.
