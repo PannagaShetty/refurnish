@@ -40,6 +40,7 @@ import {
   FileDiffIcon,
   GitBranchPlusIcon,
   GitCommitIcon,
+  GitPullRequestArrowIcon,
   InfoIcon,
   LockIcon,
   GlobeIcon,
@@ -1707,7 +1708,7 @@ function CheckoutGitActionsControl({
               >
                 <GitQuickActionIcon
                   quickAction={quickAction}
-                  SourceControlIcon={SourceControlIcon}
+                  SourceControlIcon={inline ? GitPullRequestArrowIcon : SourceControlIcon}
                   className={THREAD_DETAILS_PANEL_ICON_CLASS}
                 />
                 <span
@@ -1740,7 +1741,7 @@ function CheckoutGitActionsControl({
             >
               <GitQuickActionIcon
                 quickAction={quickAction}
-                SourceControlIcon={SourceControlIcon}
+                SourceControlIcon={inline ? GitPullRequestArrowIcon : SourceControlIcon}
                 className={THREAD_DETAILS_PANEL_ICON_CLASS}
               />
               <span
