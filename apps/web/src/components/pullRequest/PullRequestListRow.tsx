@@ -90,16 +90,19 @@ export function InboxRowContent({
             >
               {title}
             </span>
+            {scope ? <span className="sr-only @2xl/inbox-row:hidden">{scope}</span> : null}
             {identity}
           </span>
           <InboxRowLabels labels={labels} />
           {scope ? (
-            <span
-              className="hidden w-28 shrink-0 truncate text-inbox-detail text-ink-faint @2xl/inbox-row:block @5xl/inbox-row:w-36"
-              title={scope}
+            <SharedTooltipTrigger
+              render={
+                <span className="hidden w-28 shrink-0 truncate text-inbox-detail text-ink-faint @2xl/inbox-row:block @5xl/inbox-row:w-36" />
+              }
+              label={scope}
             >
               {scope}
-            </span>
+            </SharedTooltipTrigger>
           ) : null}
           {status || scope || labels.length > 0 ? (
             <span className="flex w-30 shrink-0 items-center overflow-hidden text-xs whitespace-nowrap text-ink-muted @max-lg/inbox-row:max-w-[22cqi] @max-lg/inbox-row:empty:hidden">

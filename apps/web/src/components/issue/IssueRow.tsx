@@ -92,10 +92,7 @@ function IssueRowImpl({
           title={entry.title}
           identity={
             <>
-              <span
-                className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}
-                title={location}
-              >
+              <span className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}>
                 {entry.displayKey}
               </span>
               {showTracker ? (
@@ -115,13 +112,7 @@ function IssueRowImpl({
           }
           scope={showScope ? location : environmentLabel}
           labels={entry.labels}
-          status={
-            plainOpen ? null : (
-              <span className="truncate" title={entry.state.name}>
-                {entry.state.name}
-              </span>
-            )
-          }
+          status={plainOpen ? null : <span className="truncate">{entry.state.name}</span>}
           counts={
             <>
               <span className="hidden w-10 items-center justify-end -space-x-1 @lg/inbox-row:flex">

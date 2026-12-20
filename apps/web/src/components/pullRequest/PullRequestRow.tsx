@@ -165,7 +165,6 @@ function PullRequestRowImpl({
   const number = (
     <span
       className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}
-      title={location}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -258,7 +257,7 @@ function PullRequestRowImpl({
           reason={
             need ? (
               <>
-                <span className="flex min-w-0 items-center" title={reason}>
+                <span className="flex min-w-0 items-center">
                   {need.kind === "fix" && need.checksFailing ? (
                     (pullRequestRowChecks(entry, reason) ?? reason)
                   ) : (

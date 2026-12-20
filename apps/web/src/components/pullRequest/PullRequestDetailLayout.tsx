@@ -165,7 +165,7 @@ export function PullRequestDetailTabBar<Tab extends string>({
       {/* Quiet text tabs: muted words, the chosen one on the fill tint, no bar and no accent. */}
       <ToggleGroup
         className="shrink-0"
-        size="sm"
+        size="segmented"
         variant="default"
         value={[value]}
         onValueChange={(next) => {
@@ -177,8 +177,6 @@ export function PullRequestDetailTabBar<Tab extends string>({
           <Toggle
             key={tab.value}
             value={tab.value}
-            variant="pill"
-            className="rounded-(--control-radius)"
             onPointerEnter={
               onTabIntent
                 ? () => {
