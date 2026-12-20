@@ -1,3 +1,4 @@
+import { observeResize } from "~/lib/observeResize";
 import { workspaceAreaProps, requestWorkspaceContentFocus } from "../lib/workspaceFocus";
 import {
   Outlet,
@@ -22,7 +23,7 @@ import { ChevronLeftIcon, RotateCcwIcon, XIcon } from "~/classicIcons";
 import { Button } from "../components/ui/button";
 import { closeOpenPopups } from "../components/ui/open-popups";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
-import { useSettingsRestore } from "../components/settings/SettingsPanels";
+import { GeneralSettingsPanel, useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { getCommandPaletteOpener } from "../commandPaletteStore";
 import { isElectron } from "../env";
@@ -171,12 +172,7 @@ const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, "/settings" | Settin
   "/settings/open-source-licenses": "/settings/about",
 };
 
-/**
- * Settings is one narrow column in the main pane, over the thread it opened from; the app
- * sidebar stays. `/settings` is the list (a search field over one row per page); every other
- * settings route is its page in the same column, one step in, behind a back step. A provider
- * opened from the providers list is one more step in.
- */
+/** Keep categories next to the current page when the pane has room for both. */
 function SettingsContentLayout() {
   const gt = useGT();
   const m = useMessages();
@@ -198,6 +194,15 @@ function SettingsContentLayout() {
   // Kept here so a page opened from the results comes back to them.
   const [query, setQuery] = useState("");
   const paneRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- size follows the available pane after resizing the app sidebar
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    if (!pane) return;
+    const measure = () => setWide(pane.clientWidth >= 840);
+    measure();
+    return observeResize(pane, measure);
+  }, []);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearchOnListRef = useRef(false);
   // History entries past this one were opened inside settings; Back and Esc step through them.
@@ -251,7 +256,7 @@ function SettingsContentLayout() {
     void navigate({ to: parentPath, hash: "", replace: true });
   };
   const focusSearch = () => {
-    if (isList) {
+    if (isList || wide) {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
       return;
@@ -273,6 +278,7 @@ function SettingsContentLayout() {
       ? 2
       : 1;
   // A provider's own step keeps the providers title; its first section names the provider.
+  const showBack = !isList && (!wide || stepDepth > 1);
   const paneTitle = isList || !pageLabel ? m(SETTINGS_LABEL) : m(pageLabel);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the search field once the list renders after a search shortcut on a page
@@ -302,11 +308,11 @@ function SettingsContentLayout() {
   // list out of settings. It observes after every other scope, so menus, dialogs and fields that
   // use Esc keep it.
   const onEscape = useEffectEvent(() => {
-    if (isList && query) {
+    if ((isList || wide) && query) {
       setQuery("");
       return;
     }
-    if (!isList) {
+    if (showBack) {
       goBack();
       return;
     }
@@ -382,22 +388,21 @@ function SettingsContentLayout() {
     >
       <FocusPaneOnStep key={stepKey} paneRef={paneRef} />
       <WorkspacePageHeader electron={isElectron}>
-        {/* One header for every step: the back step's place is kept on the list, and the title
-            changes in place, so nothing in it moves between the list and a page. */}
-        <div className="flex min-w-0 flex-1 items-center">
-          {/* No tooltip: one showing under a resting pointer would take the next Esc. */}
-          <button
-            type="button"
-            data-settings-page-back=""
-            aria-label={gt`Back to ${{ page: backLabel }}`}
-            aria-hidden={isList || undefined}
-            inert={isList}
-            onClick={goBack}
-          >
-            <ChevronLeftIcon aria-hidden />
-          </button>
-          <SettingsPaneTitle text={paneTitle} />
-        </div>
+        <h1 data-settings-pane-title="" className="min-w-0 flex-1">
+          {showBack ? (
+            <button
+              type="button"
+              data-settings-page-back=""
+              aria-label={gt`Back to ${{ page: backLabel }}`}
+              onClick={goBack}
+            >
+              <ChevronLeftIcon aria-hidden />
+              <SettingsPaneTitle text={wide ? backLabel : paneTitle} />
+            </button>
+          ) : (
+            <SettingsPaneTitle text={m(SETTINGS_LABEL)} />
+          )}
+        </h1>
         <SharedTooltipTrigger
           render={
             <Button
@@ -414,30 +419,52 @@ function SettingsContentLayout() {
           <XIcon />
         </SharedTooltipTrigger>
       </WorkspacePageHeader>
-      <SettingsStepFrame stepKey={stepKey} depth={stepDepth}>
-        {isList ? (
-          <SettingsList query={query} onQueryChange={setQuery} searchInputRef={searchInputRef} />
-        ) : (
-          <>
-            {/* The search field's place on the list: the page's own actions, if it has any. */}
-            <SettingsSlot>
-              {normalizedPathname === "/settings/general" ? (
-                <RestoreDeviceDefaultsButton
-                  onRestored={() => setRestoreSignal((value) => value + 1)}
-                />
-              ) : null}
-            </SettingsSlot>
-            <div
-              key={`${contentScopeKey}:${restoreSignal}`}
-              className="min-h-0 flex flex-1 flex-col"
-            >
-              <SettingsScopeBoundary pathname={pathname}>
-                <Outlet />
-              </SettingsScopeBoundary>
-            </div>
-          </>
-        )}
-      </SettingsStepFrame>
+      <div className="flex min-h-0 flex-1" data-settings-split={wide || undefined}>
+        {wide ? (
+          <div
+            data-settings-categories=""
+            className="flex w-60 shrink-0 flex-col border-e border-border/60"
+          >
+            <SettingsList
+              query={query}
+              onQueryChange={setQuery}
+              searchInputRef={searchInputRef}
+              currentPage={
+                isList ? "/settings/general" : stepDepth > 1 ? parentPath : normalizedPathname
+              }
+            />
+          </div>
+        ) : null}
+        <SettingsStepFrame stepKey={stepKey} depth={stepDepth}>
+          {isList && !wide ? (
+            <SettingsList query={query} onQueryChange={setQuery} searchInputRef={searchInputRef} />
+          ) : (
+            <>
+              {/* The search field's place on the list: the page's own actions, if it has any. */}
+              <SettingsSlot>
+                {wide ? (
+                  <h2 className="me-auto px-2 text-sm font-medium">
+                    {isList ? m(settingsPageLabel("/settings/general") ?? "") : paneTitle}
+                  </h2>
+                ) : null}
+                {isList || normalizedPathname === "/settings/general" ? (
+                  <RestoreDeviceDefaultsButton
+                    onRestored={() => setRestoreSignal((value) => value + 1)}
+                  />
+                ) : null}
+              </SettingsSlot>
+              <div
+                key={`${contentScopeKey}:${restoreSignal}`}
+                className="min-h-0 flex flex-1 flex-col"
+              >
+                <SettingsScopeBoundary pathname={isList ? "/settings/general" : pathname}>
+                  {isList ? <GeneralSettingsPanel /> : <Outlet />}
+                </SettingsScopeBoundary>
+              </div>
+            </>
+          )}
+        </SettingsStepFrame>
+      </div>
     </div>
   );
 }
@@ -456,7 +483,7 @@ function SettingsPaneTitle({ text }: { text: string }) {
   }
   const entering = shown.previous !== null;
   return (
-    <h1 data-settings-pane-title="" className="min-w-0 flex-1">
+    <span data-settings-title-label="">
       <span key={shown.text} data-settings-title-text={entering ? "enter" : ""}>
         {shown.text}
       </span>
@@ -470,7 +497,7 @@ function SettingsPaneTitle({ text }: { text: string }) {
           {shown.previous}
         </span>
       ) : null}
-    </h1>
+    </span>
   );
 }
 

@@ -1,4 +1,4 @@
-/* Settings as one column (SettingsColumn.tsx). Quiet like the composer activity pill: no accent
+/* Settings navigation (SettingsColumn.tsx). Quiet like the composer activity pill: no accent
    color, neutral 1px inset focus rings, foreground fills at 5% and 8% on hover or focus. */
 
 [data-settings-pane] {
@@ -10,7 +10,24 @@
   );
 }
 
+[data-settings-split] [data-settings-steps] {
+  min-width: 0;
+}
+[data-settings-categories] [data-settings-list-link][aria-current="page"] {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+[data-settings-categories] nav [data-settings-list-link-chevron] {
+  display: none;
+}
+[data-settings-categories] [data-settings-list-link-title] {
+  overflow-wrap: anywhere;
+}
+
 [data-settings-pane-title] {
+  display: flex;
+  align-items: center;
+  height: 30px;
   font-size: 14px;
   font-weight: 500;
   color: color-mix(in srgb, var(--foreground) 95%, transparent);
@@ -279,26 +296,19 @@
   box-shadow: inset 0 0 0 1px var(--ring);
 }
 
-/* The header, the same on every step. The back step keeps its place on the list (hidden and
-   inert there) and only fades in on a page; the title changes in place. */
+/* A single hit target for the arrow and label. Keep the title aligned on the list. */
 [data-settings-page-back] {
-  display: inline-flex;
-  flex: none;
+  display: flex;
+  max-width: 100%;
+  gap: 8px;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
+  height: 30px;
   margin-inline-start: -6px;
+  padding-inline: 6px 9px;
   border-radius: 8px;
-  color: var(--muted-foreground);
+  cursor: pointer;
   outline: none;
-  transition:
-    opacity 160ms var(--ease-drawer),
-    background-color 100ms,
-    color 100ms;
-}
-[data-settings-page-back][inert] {
-  opacity: 0;
+  transition: background-color 100ms;
 }
 [data-settings-page-back]:hover {
   background: color-mix(in srgb, var(--foreground) 5%, transparent);
@@ -312,12 +322,18 @@
 [data-settings-page-back] svg {
   width: 16px;
   height: 16px;
+  flex: none;
+  color: var(--muted-foreground);
 }
-[data-settings-pane-title] {
+[data-settings-pane-title] > [data-settings-title-label] {
+  margin-inline-start: 24px;
+}
+[data-settings-title-label] {
   display: grid;
-  margin-inline-start: 2px;
+  min-width: 0;
+  text-align: start;
 }
-[data-settings-pane-title] > span {
+[data-settings-title-label] > span {
   grid-area: 1 / 1;
   min-width: 0;
   overflow: hidden;

@@ -187,7 +187,9 @@ export function SettingsList({
   query,
   onQueryChange,
   searchInputRef,
+  currentPage,
 }: {
+  currentPage?: string | undefined;
   query: string;
   onQueryChange: (query: string) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -257,7 +259,7 @@ export function SettingsList({
           {searching ? (
             <SettingsSearchResults query={query} resultsRef={resultsRef} />
           ) : (
-            <SettingsHome />
+            <SettingsHome currentPage={currentPage} />
           )}
         </div>
       </div>
@@ -286,7 +288,7 @@ const FOCUSABLE_SELECTOR =
   'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';
 
 /** Before typing: one row per page, in the order the old navigation had, each with its state. */
-function SettingsHome() {
+function SettingsHome({ currentPage }: { currentPage: string | undefined }) {
   const gt = useGT();
   const m = useMessages();
   const { scope } = useSettingsScope();
@@ -345,7 +347,8 @@ function SettingsHome() {
                   returnKey={path}
                   icon={<SettingsPageIcon path={path} />}
                   title={m(SETTINGS_NAV_LABELS[path])}
-                  value={<SettingsPageSummary path={path} />}
+                  current={currentPage === path}
+                  value={currentPage ? null : <SettingsPageSummary path={path} />}
                   onOpen={() => openPage({ to: path })}
                   prefetch={path}
                 />
@@ -374,6 +377,7 @@ function SettingsPageSummary({ path }: { path: SettingsPath }) {
 
 /** A row that opens a page. */
 function SettingsLinkRow({
+  current,
   returnKey,
   icon,
   title,
@@ -383,6 +387,7 @@ function SettingsLinkRow({
   prefetch,
 }: {
   /** Names the row, so focus comes back to it when its page goes back to the list. */
+  current?: boolean;
   returnKey?: string;
   icon?: ReactNode;
   title: ReactNode;
@@ -396,6 +401,7 @@ function SettingsLinkRow({
     <button
       type="button"
       data-settings-list-link=""
+      aria-current={current ? "page" : undefined}
       data-settings-return-key={returnKey}
       onClick={onOpen}
       onPointerEnter={prefetch ? () => preloadSection(prefetch) : undefined}

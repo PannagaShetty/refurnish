@@ -1210,7 +1210,8 @@ it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const
     const from = reducedMotion ? "sidebar" : opener;
     // Its own thread: the composer draft of an earlier case must not carry over.
     const slug = reducedMotion ? "reduced-motion" : from;
-    await page.viewport(1400, 900);
+    const wide = opener === "sidebar";
+    await page.viewport(wide ? 1400 : 980, 900);
     await cdp().send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: reducedMotion ? "reduce" : "" }],
     });
@@ -1299,13 +1300,23 @@ it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const
       await expect.element(crash).not.toBeInTheDocument();
       expect(router.state.location.pathname).toBe("/settings/appearance");
       expect(liveFontPreviews()).toBe(1);
+      if (wide) {
+        await expect.element(search).toBeVisible();
+        await expect
+          .element(page.getByRole("button", { name: "Appearance", exact: true }))
+          .toHaveAttribute("aria-current", "page");
+        expect(box(paneTitle())).toEqual(listTitle);
+        return;
+      }
       // The header stays put: the title changes in place and keeps its box.
       await vi.waitFor(() => expect(paneTitle().textContent).toBe("Appearance"));
       expect(box(paneTitle())).toEqual(listTitle);
       // Going in, focus is on the pane, so no control's tooltip takes the next Esc.
       expect(document.activeElement).toBe(document.querySelector("[data-settings-pane]"));
-      // Esc goes back one step, to the list.
-      await userEvent.keyboard("{Escape}");
+      // The page name and arrow share one back action.
+      if (from === "draft")
+        await userEvent.click(page.getByText("Appearance", { exact: true }).first());
+      else await userEvent.keyboard("{Escape}");
       await expect.element(search).toBeVisible();
       expect(router.state.location.pathname).toBe("/settings");
       expect(liveFontPreviews()).toBe(0);
@@ -1325,6 +1336,7 @@ it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const
       await userEvent.keyboard("{Escape}");
       await expect.element(search).not.toBeInTheDocument();
       expect(router.state.location.pathname).toBe(threadPath);
+      expect(liveFontPreviews()).toBe(0);
     };
 
     await openSettings();
