@@ -818,8 +818,7 @@ describe("sidebar settled pagination", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    // Settled threads leave the list until "Show all threads" or the palette's "Show settled
-    // threads" opens them.
+    // Only the heading is visible until the palette reveals the rows.
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
@@ -1384,7 +1383,7 @@ describe("sidebar thread card layout", () => {
 });
 
 describe("sidebar order", () => {
-  it("lists pins, then needs and unread under Needs you, then Idle by latest activity", async () => {
+  it("lists pins, then needs and unread under Needs you, then Idle by latest activity above Working", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
@@ -1407,6 +1406,16 @@ describe("sidebar order", () => {
       });
     const threads = [
       thread("old-idle", "2026-01-01T00:00:00.000Z"),
+      thread("working", "2026-01-02T00:00:00.000Z", {
+        latestRun: {
+          runId: RunId.make("run-working"),
+          status: "running",
+          requestedAt: "2026-01-02T00:00:00.000Z",
+          startedAt: "2026-01-02T00:00:00.000Z",
+          completedAt: null,
+          assistantMessageId: null,
+        },
+      }),
       thread("recently-finished-idle", "2026-01-01T00:00:00.000Z", {
         runtime: null,
         latestRun: {
@@ -1471,6 +1480,7 @@ describe("sidebar order", () => {
       "recently-finished-idle",
       "new-idle",
       "old-idle",
+      "working",
     ]);
     // Populated history sections start collapsed below Idle.
     const headings = () =>
@@ -1481,6 +1491,7 @@ describe("sidebar order", () => {
       "shelf:pinned",
       "shelf:needs",
       "shelf:idle",
+      "shelf:working",
       "shelf:snoozed",
       "shelf:settled",
     ]);

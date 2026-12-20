@@ -12,6 +12,12 @@
 
 /* The header and page share one column, including when a settings page requests more room. */
 [data-settings-pane]:has([data-settings-split])
+  [data-settings-pane-title]:has(> [data-settings-title-label]) {
+  margin-inline-start: calc(1rem - var(--workspace-gutter));
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
+}
+[data-settings-pane]:has([data-settings-split])
   [data-settings-pane-title]
   > [data-settings-title-label] {
   margin-inline-start: 0;

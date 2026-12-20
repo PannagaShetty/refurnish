@@ -133,7 +133,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
   const closeOnOutsidePointer = useEffectEvent((event: PointerEvent) => {
     const drawer = drawerRef.current;
     if (
-      (drawer && event.composedPath().includes(drawer)) ||
+      (drawer &&
+        event.composedPath().includes(drawer.closest('[data-activity="frame"]') ?? drawer)) ||
       (isElementOfAnyWindow(event.target) &&
         event.target.closest('[data-prompt-stash-badge="true"]'))
     ) {

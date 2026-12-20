@@ -4453,7 +4453,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               count={snoozedThreads.length}
                               toggle={{
                                 expanded: snoozedShelfExpanded,
-                                onToggle: toggleSnoozedShelf,
+                                onToggle: snoozedShelfExpanded
+                                  ? toggleSnoozedShelf
+                                  : () => revealShelf("snoozed"),
                               }}
                             />,
                           );
@@ -4479,7 +4481,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               isDropTarget={dragTargetSection === "settled"}
                               toggle={{
                                 expanded: settledShelfExpanded,
-                                onToggle: toggleSettledShelf,
+                                onToggle: settledShelfExpanded
+                                  ? toggleSettledShelf
+                                  : () => revealShelf("settled"),
                               }}
                             />,
                           );

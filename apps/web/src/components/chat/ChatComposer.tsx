@@ -226,7 +226,6 @@ import {
   reviewCommentContextId,
   reviewCommentContextReference,
   reviewCommentContextRecord,
-  imageContextReference,
   terminalContextReference,
   terminalContextRecord,
   threadContextReference,
@@ -4674,11 +4673,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onSaveImageEdit={saveComposerImageEditStable}
         onExpandImage={onExpandImage}
         onFileOpen={onFileOpen}
-        onMentionImage={
-          acceptsComposerText && !activePendingUserInput && !isLiteralPendingAnswer
-            ? (image) => insertContextReferencesAtCaretStable([imageContextReference(image)])
-            : undefined
-        }
         onRemoveImage={removeComposerImage}
         onRemoveFile={removeComposerFileFromDraft}
       />
