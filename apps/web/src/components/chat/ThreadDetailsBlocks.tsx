@@ -28,9 +28,12 @@ import {
 
 type Block = (typeof THREAD_DETAILS_BLOCKS)[number];
 
-// Rows share the tray's composer surface, meters sit under them in the tray, and cards stand alone.
-const BLOCK_SURFACES: Record<ThreadDetailsBlockId, "row" | "meter" | "card"> = {
-  environment: "row",
+// Adjacent blocks with the same surface share a group between dividers.
+const BLOCK_SURFACES: Record<
+  ThreadDetailsBlockId,
+  "environment" | "row" | "meter" | "load" | "card"
+> = {
+  environment: "environment",
   workspace: "row",
   openIn: "row",
   branch: "row",
@@ -39,7 +42,7 @@ const BLOCK_SURFACES: Record<ThreadDetailsBlockId, "row" | "meter" | "card"> = {
   scripts: "row",
   usage: "meter",
   context: "meter",
-  machineLoad: "meter",
+  machineLoad: "load",
   servers: "card",
   automations: "card",
   relationships: "card",
@@ -162,7 +165,7 @@ export function ThreadDetailsBlocks(props: {
         // shifting blocks across sections cannot show. A line marks where the block lands.
         strategy={() => null}
       >
-        <div ref={listRef} className="flex flex-col gap-1.5" data-details-stack>
+        <div ref={listRef} className="flex flex-col" data-details-stack>
           {runs.map((run, index) => {
             const blockElement = (block: Block) => {
               const isCard = BLOCK_SURFACES[block.id] === "card";
@@ -205,27 +208,28 @@ export function ThreadDetailsBlocks(props: {
                 key={`tray-${trays.length}`}
                 aria-label={gt`Workspace`}
                 data-workspace-tray
-                className="flex flex-col gap-1 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
+                className="flex flex-col not-has-[[data-thread-details-block]:not(:empty)]:hidden"
               >
-                {parts.map((part, partIndex) =>
-                  BLOCK_SURFACES[part[0]!.id] === "row" ? (
+                {parts.map((part, partIndex) => {
+                  const surface = BLOCK_SURFACES[part[0]!.id];
+                  const meters = surface === "meter" || surface === "load";
+                  const preceding = parts
+                    .slice(0, partIndex)
+                    .filter((other) => BLOCK_SURFACES[other[0]!.id] === surface);
+                  return (
                     <div
-                      data-workspace-rows
-                      key={`rows-${parts.slice(0, partIndex).filter((other) => BLOCK_SURFACES[other[0]!.id] === "row").length}`}
-                      className="not-has-[[data-thread-details-block]:not(:empty)]:hidden"
+                      key={surface + "-" + preceding.length}
+                      data-workspace-rows={!meters || undefined}
+                      data-workspace-meters={meters || undefined}
+                      className={cn(
+                        "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
+                        meters && "flex flex-col gap-0.5",
+                      )}
                     >
                       {part.map(blockElement)}
                     </div>
-                  ) : (
-                    <div
-                      data-workspace-meters
-                      key={`meters-${parts.slice(0, partIndex).filter((other) => BLOCK_SURFACES[other[0]!.id] === "meter").length}`}
-                      className="flex flex-col gap-0.5 px-1.75 not-has-[[data-thread-details-block]:not(:empty)]:hidden"
-                    >
-                      {part.map(blockElement)}
-                    </div>
-                  ),
-                )}
+                  );
+                })}
               </section>
             );
           })}
