@@ -4446,8 +4446,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 !snoozedShelfExpanded &&
                                   !settledShelfExpanded &&
                                   !from &&
-                                  "sticky z-10 bg-sidebar",
-                                settledCount > 0 ? "bottom-[calc(2rem+1px)]" : "bottom-0",
+                                  (settledCount > 0
+                                    ? "sticky bottom-8 z-10 bg-sidebar"
+                                    : "sticky bottom-0 z-10 bg-sidebar"),
                               )}
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
