@@ -1212,7 +1212,7 @@ it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const
     const slug = reducedMotion ? "reduced-motion" : from;
     const wide = opener === "sidebar";
     // With the thread sidebar open, a laptop-sized window still uses the one-page flow.
-    await page.viewport(wide ? 1600 : reducedMotion ? 1400 : 800, 900);
+    await page.viewport(wide ? 1600 : reducedMotion ? 1200 : 800, 900);
     await cdp().send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: reducedMotion ? "reduce" : "" }],
     });
