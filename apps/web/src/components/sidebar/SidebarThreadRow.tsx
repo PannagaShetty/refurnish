@@ -55,7 +55,6 @@ import {
   GitBranchIcon,
   PinIcon,
   PinOffIcon,
-  SquarePenIcon,
   TerminalIcon,
   Undo2Icon,
   UnplugIcon,
@@ -554,8 +553,54 @@ type SortableThreadRowBag = Pick<
   "listeners" | "setNodeRef" | "transform" | "transition" | "isDragging"
 >;
 
-export const draftSurfaceClassName = "bg-warning/4 hover:bg-warning/8";
-export const draftPenClassName = "size-3 shrink-0 text-warning-foreground";
+export const sidebarRowBase =
+  "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+export const sidebarRowActive =
+  "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2";
+export const sidebarRowIdle = "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover";
+
+export function inboxTitleClassName(highlighted: boolean, regenerating = false) {
+  return cn(
+    "min-w-0 truncate text-start text-inbox-title font-medium transition-colors motion-reduce:transition-none",
+    regenerating
+      ? "relative text-muted-foreground"
+      : highlighted
+        ? "text-sidebar-foreground"
+        : "text-sidebar-foreground/80 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
+  );
+}
+
+export function SidebarInboxRowContent(props: {
+  height: string;
+  mark?: ReactNode;
+  title: ReactNode;
+  status: ReactNode;
+  detail: ReactNode;
+}) {
+  return (
+    <div
+      className="relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset) py-1.5"
+      style={{ "--sidebar-inbox-row-height": props.height } as CSSProperties}
+    >
+      <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
+        {props.mark}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex h-[1.125rem] min-w-0 gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip">
+            {props.title}
+          </div>
+          {props.status}
+        </div>
+        {props.detail ? (
+          <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail whitespace-nowrap text-muted-foreground">
+            {props.detail}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 /** A card's height in rem, from the lines it shows; summed in px at the 16px default. */
 export function sidebarCardHeightRem(input: {
@@ -1419,19 +1464,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     childAsk: thread.pendingSubagentRequest != null,
   });
   const rowSurfaceClassName = cn(
-    "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    sidebarRowBase,
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
     props.isActive
-      ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+      ? sidebarRowActive
       : isSelected || props.sweepAction !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
-        : hasUnsentDraft
-          ? cn(draftSurfaceClassName, "text-sidebar-foreground")
-          : shouldRecede && !inboxStyle
-            ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-            : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
+        : shouldRecede && !inboxStyle
+          ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+          : sidebarRowIdle,
     // An inbox row steps back through its title and mark instead of fading whole.
     !inboxStyle &&
       shouldRecede &&
@@ -1612,23 +1655,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     />
   );
   const draftIndicator = hasUnsentDraft ? (
-    <SharedTooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={gt`Unsent draft`}
-          data-testid={`sidebar-draft-indicator-${thread.id}`}
-          className="inline-flex shrink-0 items-center"
-        />
-      }
-      label={
-        <>
-          <T>Unsent draft</T>
-        </>
-      }
+    <span
+      data-testid={`sidebar-draft-indicator-${thread.id}`}
+      className={cn(
+        "shrink-0 text-inbox-detail font-normal text-secondary-label",
+        inboxStyle && "ms-auto",
+      )}
     >
-      <SquarePenIcon aria-hidden className={draftPenClassName} />
-    </SharedTooltipTrigger>
+      <T>Draft</T>
+    </span>
   ) : null;
   const showPin =
     props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
@@ -2090,15 +2125,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ) : (
       <span
         ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
-        className={cn(
-          "min-w-0 truncate text-start text-inbox-title transition-colors motion-reduce:transition-none",
-          // Every title keeps its weight. A row that needs nothing is softer, still readable.
-          "font-medium",
-          isRegeneratingTitle
-            ? "relative text-muted-foreground"
-            : props.isActive || isSelected || kind !== "quiet"
-              ? "text-sidebar-foreground"
-              : "text-sidebar-foreground/80 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground",
+        className={inboxTitleClassName(
+          props.isActive || isSelected || kind !== "quiet",
+          isRegeneratingTitle,
         )}
         dir={textDirection(thread.title)}
       >
@@ -2215,6 +2244,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-sidebar-parent={props.navigationParent}
               data-row-style="inbox"
               aria-label={accessibility.label}
+              aria-description={hasUnsentDraft ? gt`Unsent draft` : undefined}
               aria-current={accessibility.current}
               data-testid={grouped ? "sidebar-row-outline" : "sidebar-row-card"}
               aria-busy={isRegeneratingTitle || undefined}
@@ -2229,18 +2259,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             />
           }
         >
-          {/* A class height, as on cards, so unstyled contents cannot spill onto the next row. */}
-          <div
-            className={cn(
-              "relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset) py-1.5",
-            )}
-            style={
-              {
-                "--sidebar-inbox-row-height": `${height}rem`,
-              } as CSSProperties
-            }
-          >
-            <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
+          <SidebarInboxRowContent
+            height={`${height}rem`}
+            mark={
               <InboxRowMark
                 kind={kind}
                 activity={
@@ -2253,27 +2274,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         : null
                 }
               />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex h-[1.125rem] min-w-0 gap-2">
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip">
-                  {draftIndicator}
-                  {inboxTitle}
-                  {isRegeneratingTitle ? (
-                    <span role="status" className="sr-only">
-                      <T>Regenerating title</T>
-                    </span>
-                  ) : null}
-                  {pinIndicator}
-                  {hostPressureIcon}
-                </div>
+            }
+            title={
+              <>
+                {inboxTitle}
+                {isRegeneratingTitle ? (
+                  <span role="status" className="sr-only">
+                    <T>Regenerating title</T>
+                  </span>
+                ) : null}
+                {pinIndicator}
+                {hostPressureIcon}
+              </>
+            }
+            status={
+              <>
                 {sortable?.isDragging
                   ? dragDestination
                   : renderStatusSlot(inboxTime, "h-[1.125rem]")}
                 {props.sweepAction !== null && !sortable?.isDragging ? dragDestination : null}
-              </div>
-              {detail ? (
-                <div className="relative flex h-4 min-w-0 items-center gap-1.5 text-inbox-detail whitespace-nowrap text-muted-foreground">
+              </>
+            }
+            detail={
+              detail ? (
+                <>
                   {childAsk ? (
                     <span className="flex min-w-0 items-center gap-1">
                       {/* The child is named, but the ask keeps most of the line. */}
@@ -2288,11 +2312,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         {childAsk.text}
                       </span>
                     </span>
-                  ) : detail ? (
+                  ) : (
                     <span className="min-w-0 truncate" dir={textDirection(detail)}>
                       {detail}
                     </span>
-                  ) : null}
+                  )}
                   {prBadge || issueBadge ? (
                     <span
                       data-inbox-row-links
@@ -2302,10 +2326,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       {issueBadge}
                     </span>
                   ) : null}
-                </div>
-              ) : null}
-            </div>
-          </div>
+                  {draftIndicator}
+                </>
+              ) : null
+            }
+          />
         </ThreadHoverCardTrigger>
       </li>
     );
@@ -2390,6 +2415,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-sidebar-row={threadKey}
               data-sidebar-parent={props.navigationParent}
               aria-label={accessibility.label}
+              aria-description={hasUnsentDraft ? gt`Unsent draft` : undefined}
               aria-current={accessibility.current}
               data-testid={
                 outline
@@ -2631,6 +2657,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             data-sidebar-row={threadKey}
             data-sidebar-parent={props.navigationParent}
             aria-label={accessibility.label}
+            aria-description={hasUnsentDraft ? gt`Unsent draft` : undefined}
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
             aria-busy={isRegeneratingTitle || undefined}
