@@ -496,9 +496,9 @@ function SnoozeMenuButton(props: {
         label={onDismissWoke ? gt`Woke from snooze` : <T>Snooze thread</T>}
       >
         {onDismissWoke ? (
-          <AlarmClockFilledIcon className="size-3" />
+          <AlarmClockFilledIcon className="size-3.5" />
         ) : (
-          <ClockIcon className="size-3" />
+          <ClockIcon className="size-3.5" />
         )}
       </SharedTooltipTrigger>
       <MenuPopup side="bottom" align="end">
@@ -2119,7 +2119,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     aria-label={gt`Settle thread`}
                     onClick={handleSettleClick}
                     onPointerDown={handleActionPointerDown}
-                    className="-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    className="-mr-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
                   />
                 }
                 label={
@@ -2949,7 +2949,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               );
             }}
             className={cn(
-              "group/sidebar-row flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
+              "group/sidebar-row flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md ps-2.5 pe-2 py-1 text-left text-sm outline-none",
               props.isHighlighted || props.isRouteActive
                 ? "bg-sidebar-row-active text-sidebar-foreground"
                 : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",

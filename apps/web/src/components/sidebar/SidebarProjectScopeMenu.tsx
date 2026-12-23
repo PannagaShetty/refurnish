@@ -424,7 +424,8 @@ export function SidebarProjectScopeMenu({
                     }
                   />
                 ) : null}
-                <ProjectScopeRowCheck isSelected={isSelected} />
+                {/* The row's actions keep it as tall, and end at the edge when nothing is checked. */}
+                {!project || isSelected ? <ProjectScopeRowCheck isSelected={isSelected} /> : null}
               </ComboboxItem>
             );
           }}

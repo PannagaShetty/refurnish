@@ -64,7 +64,7 @@ export function SidebarThreadHeader({
     <div
       data-inbox-tools
       data-searching={isSearching || undefined}
-      className="relative z-20 flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
+      className="relative z-20 flex shrink-0 items-center [-webkit-app-region:no-drag]"
     >
       <div
         data-inbox-search
