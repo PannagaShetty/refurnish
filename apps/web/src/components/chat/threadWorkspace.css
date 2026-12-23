@@ -29,7 +29,7 @@
 }
 
 [data-details-stack] > [data-thread-details-block-id] [data-details-body] {
-  padding: 0 2px;
+  padding: 0 3px;
 }
 
 [data-workspace-rows],
@@ -71,13 +71,15 @@
   overflow: hidden;
 }
 
+/* Grips fill the 7px beside the rows, so they never cover a row's icon or highlight. */
 [data-details-stack] [data-thread-details-block-id] > button[aria-roledescription] {
-  inset-inline-start: 3px;
+  inset-inline-start: 0;
   top: 5px;
+  width: 7px;
   height: 28px;
 }
 [data-workspace-tray] [data-thread-details-block-id] > button[aria-roledescription] {
-  inset-inline-start: -4px;
+  inset-inline-start: -7px;
   top: 0;
 }
 @media (pointer: fine) {
@@ -91,6 +93,9 @@
     min-height: 28px;
     height: auto;
     padding-block: 0;
+  }
+  [data-workspace-meters] [data-context-meter] {
+    height: 28px;
   }
   [data-workspace-rows] [data-branch-actions] > button:not([aria-haspopup]) {
     height: 28px;

@@ -378,6 +378,7 @@ export function ThreadDetailsContext({
             render={
               <ThreadDetailsControl
                 part="row"
+                data-context-meter=""
                 className="cursor-default"
                 render={<span tabIndex={0} />}
               />
@@ -438,7 +439,13 @@ export function ThreadDetailsContext({
               aria-label={contextLabel}
               render={
                 <TooltipTrigger
-                  render={<ThreadDetailsControl part="row" className="min-w-0 flex-1" />}
+                  render={
+                    <ThreadDetailsControl
+                      part="row"
+                      data-context-meter=""
+                      className="min-w-0 flex-1"
+                    />
+                  }
                 />
               }
             >

@@ -499,11 +499,11 @@ export default function ProjectScriptsControl({
           }
           label={gt`Add action`}
         >
-          <PlusIcon className="size-3.5" />
+          <PlusIcon className={isPanel ? "size-4" : "size-3.5"} />
           <span
             className={cn(
               "sr-only @3xl/header-actions:not-sr-only @3xl/header-actions:ml-0.5",
-              isPanel && cn("not-sr-only ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS),
+              isPanel && cn("not-sr-only ml-0!", THREAD_DETAILS_PANEL_LABEL_CLASS),
             )}
           >
             {gt`Add action`}
