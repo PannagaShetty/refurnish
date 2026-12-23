@@ -242,17 +242,10 @@ export function AddEnvironmentDialog({
         m,
       );
     } catch (error) {
-      const message =
+      onErrorChange(
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`Failed to add backend.`;
-      onErrorChange(message);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not add backend`,
-          description: message,
-        }),
+          : gt`Failed to add backend.`,
       );
       setIsAddingSavedBackend(false);
       return;
@@ -270,14 +263,18 @@ export function AddEnvironmentDialog({
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`Failed to add backend.`;
-        onErrorChange(message);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not add backend`,
-            description: message,
-          }),
-        );
+        // The open dialog shows the error itself; a toast reports it only once that is closed.
+        if (session === savedBackendSessionRef.current) {
+          onErrorChange(message);
+        } else {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`Could not add backend`,
+              description: message,
+            }),
+          );
+        }
       }
       setIsAddingSavedBackend(false);
       return;
@@ -477,7 +474,11 @@ export function AddEnvironmentDialog({
         </div>
       ) : null}
       {renderRemoteFields()}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
   const renderSshFields = () => (
