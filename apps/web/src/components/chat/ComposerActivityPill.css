@@ -707,8 +707,13 @@
   gap: 6px;
   line-height: 16px;
 }
-[data-activity="notice-label"] > :first-child {
+/* The label as a whole keeps a minimum, so a short title leaves no gap before its description. */
+[data-activity="notice-label"]:has(> :nth-child(2)),
+[data-activity="notice-label"] > :only-child {
   min-width: min(4em, 100%);
+}
+[data-activity="notice-label"] > :first-child:not(:only-child) {
+  min-width: 0;
 }
 /* High enough that the title never loses a fraction of a pixel, which would cut its last letters. */
 [data-activity="notice-label"] > :nth-child(2) {
