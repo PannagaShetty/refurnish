@@ -166,7 +166,13 @@ function PullRequestRowStatus({
     ) : null;
   const review =
     open && entry.reviewDecision !== undefined ? (
-      <PullRequestReviewDecisionGlyph decision={entry.reviewDecision} />
+      // Its words follow, so a screen reader needs them once.
+      <span
+        className="inline-flex shrink-0"
+        aria-hidden={need === null && status?.about === "review"}
+      >
+        <PullRequestReviewDecisionGlyph decision={entry.reviewDecision} />
+      </span>
     ) : status?.about === "review" ? (
       <EyeIcon aria-hidden className="size-3.5 shrink-0" />
     ) : null;
