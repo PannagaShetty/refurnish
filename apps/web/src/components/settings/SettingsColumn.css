@@ -40,9 +40,6 @@
 [data-settings-split] [data-settings-slot-row] > button:last-child {
   margin-inline-end: -0.5rem;
 }
-[data-settings-split] [data-settings-steps] {
-  min-width: 0;
-}
 [data-settings-categories] [data-settings-list-link][aria-current="page"] {
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
   color: var(--foreground);

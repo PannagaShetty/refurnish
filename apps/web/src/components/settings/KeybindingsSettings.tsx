@@ -129,7 +129,7 @@ function KeybindingsSearchInput({
 }) {
   const gt = useGT();
   return (
-    <InputGroup className="min-w-0 basis-full **:[input]:h-9 sm:basis-0 sm:flex-1 sm:**:[input]:h-8">
+    <InputGroup className="min-w-0 basis-full sm:basis-0 sm:flex-1">
       <InputGroupAddon>
         <SearchIcon aria-hidden className="size-3.5" />
       </InputGroupAddon>
@@ -1416,23 +1416,22 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
           <NewKeybindingWhen draft={draft} variables={variables} />
         </span>
       }
-      control={
-        <div className="flex flex-wrap items-center gap-2">
-          <NewKeybindingCommandSelect
-            draft={draft}
-            commandOptions={commandOptions}
-            allRows={allRows}
-            className="w-56"
-          />
-          <KeybindingConflictWarning labels={draft.conflictLabels} />
-          <NewKeybindingKeyInput draft={draft} className="w-44" />
-          <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
-            {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
-          </Button>
-          <NewKeybindingCancelIcon isSaving={isSaving} onCancel={onCancel} />
-        </div>
-      }
-    />
+    >
+      <div className="flex flex-wrap items-center gap-2 pt-3 pb-2">
+        <NewKeybindingCommandSelect
+          draft={draft}
+          commandOptions={commandOptions}
+          allRows={allRows}
+          className="w-56"
+        />
+        <KeybindingConflictWarning labels={draft.conflictLabels} />
+        <NewKeybindingKeyInput draft={draft} className="w-44" />
+        <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
+          {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
+        </Button>
+        <NewKeybindingCancelIcon isSaving={isSaving} onCancel={onCancel} />
+      </div>
+    </SettingsRow>
   );
 }
 
@@ -1719,7 +1718,7 @@ export function KeybindingsSettingsPanel() {
               <Button
                 type="button"
                 variant="outline"
-                size="icon"
+                size="icon-sm"
                 disabled={!keybindingsConfigPath || !canOpenKeybindingsFile}
                 onClick={openKeybindingsFile}
                 aria-label={gt`Open keybindings.json`}

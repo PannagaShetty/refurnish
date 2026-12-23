@@ -51,7 +51,7 @@ export function SettingsStepFrame({
   });
 
   return (
-    <div data-settings-steps="" className="relative flex min-h-0 flex-1 flex-col">
+    <div data-settings-steps="" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <SettingsStepLayer
         key={stepKey}
         stepKey={stepKey}
