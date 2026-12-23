@@ -1,6 +1,7 @@
 import { closestCenter, type CollisionDetection, type Modifier } from "@dnd-kit/core";
 import type { SortingStrategy } from "@dnd-kit/sortable";
 import {
+  isLiveSectionMarker,
   resolveSidebarDropTarget,
   sidebarListItemId,
   sidebarMarkerId,
@@ -28,7 +29,7 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
   item?.kind === "marker" && (item.marker === "snoozed-header" || item.marker === "settled-header");
 
 const isLiveHeader = (item: SidebarListItem) =>
-  item.kind === "marker" && (item.marker === "needs-header" || item.marker === "working-header");
+  item.kind === "marker" && isLiveSectionMarker(item.marker);
 
 const endsSection = (item: SidebarListItem) =>
   item.kind === "marker" &&
@@ -216,6 +217,8 @@ export function createSidebarSortingStrategy(input: {
   );
   // The Idle heading lists only while that section has rows, and stays for the whole drag.
   const idleHeader = items.some((item) => item.kind === "marker" && item.marker === "idle-header");
+  // Drafts are one block of their own height, below Idle.
+  const drafts = items.some((item) => item.kind === "marker" && item.marker === "drafts");
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] = [];
@@ -325,6 +328,7 @@ export function createSidebarSortingStrategy(input: {
     marker("pinned-divider");
     if (idleHeader) marker("idle-header");
     section("active");
+    if (drafts) marker("drafts");
     if (working >= 0) {
       marker("working-header");
       projected.push(...groups.working);

@@ -105,6 +105,37 @@ export function SidebarDragBoundary(props: {
   );
 }
 
+/** Unsent drafts: a heading and its rows as one block, since draft rows are never sorted. */
+export function SidebarDraftsSection(props: {
+  label: string;
+  count: number;
+  toggle: { expanded: boolean; onToggle: () => void };
+  children: ReactNode;
+}) {
+  return (
+    <SortableSidebarMarker marker="drafts" data-testid="sidebar-drafts" className="relative">
+      <div className="mx-0.5 mb-px h-8">
+        <CollapsibleSectionHeader
+          data-sidebar-row="shelf:drafts"
+          aria-label={`${props.label} ${props.count}`}
+          onClick={props.toggle.onToggle}
+          expanded={props.toggle.expanded}
+          variant="plain"
+          data-testid="sidebar-drafts-shelf-toggle"
+        >
+          {props.label}
+          <span className="ms-1.5 text-inbox-detail font-normal tabular-nums opacity-80">
+            {props.count}
+          </span>
+        </CollapsibleSectionHeader>
+      </div>
+      <ul role="presentation" className="flex flex-col gap-px">
+        {props.children}
+      </ul>
+    </SortableSidebarMarker>
+  );
+}
+
 export function SidebarSectionHeader(props: {
   marker:
     | "pinned-header"

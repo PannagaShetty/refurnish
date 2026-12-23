@@ -313,7 +313,8 @@ function NoticeFace({
         {notice.leading ? null : <NoticeIcon notice={notice} />}
         <span data-activity="notice-label">
           <span className="truncate">{notice.title}</span>
-          {notice.description ? (
+          {/* Open, the panel above holds the full text. */}
+          {notice.description && !open ? (
             <span className="truncate text-muted-foreground">{notice.description}</span>
           ) : null}
         </span>
@@ -555,6 +556,28 @@ export function ComposerActivityPill({
     !cardShown
       ? (task ?? (current ? null : activity.startup))
       : null;
+  // A task list updates in an instant, so its progress stays in the panel between updates.
+  const taskList = activity?.working
+    ? activity.items.findLast(({ item }) => item.runId === runId && item.type === "todo_list")
+    : undefined;
+  const tasksLabel =
+    taskList?.item.type === "todo_list" &&
+    isCompleteTurnItemRow(taskList) &&
+    taskList.item.steps.some((entry) => entry.status !== "completed")
+      ? stepLabel(
+          projectedWorkEntry(taskList, m),
+          activity?.workspaceRoot,
+          !!activity?.workspaceRoot?.includes("\\"),
+          m,
+        )
+      : null;
+  // The pill's face already says what a waiting subagent needs, and the line above names it.
+  const attentionLine = attention?.childThreadIds
+    ? { ...attention, title: attention.description, description: undefined }
+    : attention;
+  const listedAgents = agents.filter(
+    (row) => !row.childShell || !attention?.childThreadIds?.includes(row.childShell.id),
+  );
   // The newest passive fact rides beside the pill's state; the rest wait in the panel.
   const suffix =
     newestPassive && faceNotice !== newestPassive && face.kind !== "none" ? newestPassive : null;
@@ -576,6 +599,7 @@ export function ComposerActivityPill({
         !!approval ||
         !!cardShown ||
         !!step ||
+        !!tasksLabel ||
         !!question ||
         !!status ||
         !!command ||
@@ -659,8 +683,14 @@ export function ComposerActivityPill({
   const visible = paired || !!scroll;
   const activityRows = (
     <>
-      <ThreadNow attention={attention} work={background ? null : work} goal={null} />
-      {step && (
+      <ThreadNow attention={attentionLine} work={background ? null : work} goal={null} />
+      {tasksLabel && (
+        <div data-activity="command">
+          <ActivityIcon aria-hidden />
+          <span className="truncate">{tasksLabel}</span>
+        </div>
+      )}
+      {step && step !== tasksLabel && (
         <div data-activity="command">
           <ActivityIcon aria-hidden />
           <span className="truncate">{step}</span>
@@ -718,7 +748,7 @@ export function ComposerActivityPill({
           </span>
         </button>
       )}
-      {agents.slice(0, agents.length > 4 ? 3 : 4).map((row) => {
+      {listedAgents.slice(0, listedAgents.length > 4 ? 3 : 4).map((row) => {
         const agent = row.subagent;
         const title = formatSubagentDisplayTitle(
           row.workflowGroup?.workflow.workflowName ||
@@ -753,7 +783,7 @@ export function ComposerActivityPill({
           </button>
         );
       })}
-      {agents.length > 4 && (
+      {listedAgents.length > 4 && (
         <button
           type="button"
           data-activity="row"
@@ -827,12 +857,11 @@ export function ComposerActivityPill({
           ) : faceNotice && open ? (
             faceNotice.description || faceNotice.children ? (
               <div data-activity="details">
-                <div data-activity="limit">
-                  <span data-activity="limit-title">{faceNotice.title}</span>
-                  {faceNotice.description ? (
+                {faceNotice.description ? (
+                  <div data-activity="limit">
                     <span data-activity="limit-description">{faceNotice.description}</span>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
                 {faceNotice.children ? (
                   <div data-activity="notice-body">{faceNotice.children}</div>
                 ) : null}

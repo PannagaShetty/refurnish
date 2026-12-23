@@ -339,10 +339,16 @@ export type SidebarListMarker =
   | "settled-placeholder"
   | "pinned-divider"
   | "needs-header"
+  | "drafts"
   | "working-header"
   | "idle-header"
   | "snoozed-header"
   | "settled-header";
+
+/** Sections the app fills itself. They take no drops and are never part of a manual order. */
+export function isLiveSectionMarker(marker: SidebarListMarker): boolean {
+  return marker === "needs-header" || marker === "drafts" || marker === "working-header";
+}
 
 export function sidebarMarkerId(marker: SidebarListMarker): string {
   return `${SIDEBAR_MARKER_PREFIX}${marker}`;
@@ -379,8 +385,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
     else if (item.marker === "pinned-header") section = "pinned";
-    else if (item.marker === "working-header" || item.marker === "needs-header")
-      section = "working";
+    else if (isLiveSectionMarker(item.marker)) section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
   }
@@ -474,8 +479,7 @@ export function resolveSidebarDropTarget(
     if (item.kind === "marker") {
       if (item.marker === "pinned-divider") currentSection = "active";
       else if (item.marker === "pinned-header") currentSection = "pinned";
-      else if (item.marker === "working-header" || item.marker === "needs-header")
-        currentSection = "working";
+      else if (isLiveSectionMarker(item.marker)) currentSection = "working";
       else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;
       continue;
     }

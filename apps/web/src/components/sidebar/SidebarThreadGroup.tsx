@@ -96,6 +96,7 @@ const HEADING_STATUS_RANK: Partial<Record<ThreadListStatus, number>> = {
   waiting: 5,
 };
 const UNREAD_DONE_RANK = 6;
+const NO_VISITS: Readonly<Record<string, string>> = {};
 
 /** The status of the member whose row status is most urgent, or null when none has one. */
 function resolveHeadingStatus(
@@ -285,9 +286,9 @@ export function SidebarThreadGroup(props: {
   const localLastVisitedAtById = useUiStateStore((state) =>
     collapsed ? state.threadLastVisitedAtById : null,
   );
-  const headingStatus = localLastVisitedAtById
-    ? resolveHeadingStatus(members, localLastVisitedAtById)
-    : null;
+  // An open group still says that it is working or needs you. Its rows show their own unread marks.
+  const memberStatus = resolveHeadingStatus(members, localLastVisitedAtById ?? NO_VISITS);
+  const headingStatus = collapsed || memberStatus?.unread !== true ? memberStatus : null;
   const status = headingStatus
     ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
     : null;

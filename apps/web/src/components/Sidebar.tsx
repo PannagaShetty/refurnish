@@ -310,6 +310,7 @@ import {
 } from "./sidebar/SidebarProjectFolderHeader";
 import {
   SidebarDragBoundary,
+  SidebarDraftsSection,
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
@@ -422,6 +423,7 @@ const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+const DRAFTS_EXPANDED_KEY = "classic:sidebar:drafts-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -611,7 +613,6 @@ function useSidebarThreads(input: {
           unreadExpiredBefore,
         });
   const pinnedThreads = listedPinned;
-  const workingThreads = listedWorking;
   // A closed Pinned section keeps the open thread's row, as Needs you and Working do.
   const visiblePinned = pinnedExpanded
     ? pinnedThreads
@@ -623,11 +624,27 @@ function useSidebarThreads(input: {
     readonly at: number;
   }> = [];
   const unlifted: EnvironmentThreadShell[] = [];
+  // A group lists under Working, whole, while any of its threads work, and returns to Idle after.
+  const workingGroupIds = new Set(
+    workingShelfEnabled
+      ? loose.flatMap((thread) =>
+          thread.group && partition.isWorking(thread) ? [thread.group.id] : [],
+        )
+      : [],
+  );
+  const groupedWorking: EnvironmentThreadShell[] = [];
   for (const thread of loose) {
+    if (thread.group && workingGroupIds.has(thread.group.id)) {
+      groupedWorking.push(thread);
+      continue;
+    }
     const lift = freshLift(thread);
     if (lift === null) unlifted.push(thread);
     else lifted.push({ thread, ...lift });
   }
+  const workingThreads = [...sortSidebarRowsByActivity(groupedWorking), ...listedWorking];
+  // Only the threads that work are counted; a group brings its idle ones along.
+  const workingCount = listedWorking.length + groupedWorking.filter(partition.isWorking).length;
   // Idle threads list most recent activity first so finished threads land at the top.
   const activeThreads = folderGroups === null ? sortSidebarRowsByActivity(unlifted) : unlifted;
   // Newest ask first, then unread results, newest first.
@@ -730,6 +747,7 @@ function useSidebarThreads(input: {
     ...partition,
     pinnedThreads,
     workingThreads,
+    workingCount,
     snoozedThreads,
     settledThreads,
     visiblePinned,
@@ -903,6 +921,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     visibleThreads: partition.visibleThreads,
     snoozeNow: preciseNow,
     inboxReturnAt: inboxObservation.returnedAt,
+    isWorking: inboxObservation.isWorking,
   };
 }
 
@@ -1508,6 +1527,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     idleExpanded,
     toggleIdle,
     workingThreads,
+    workingCount,
     snoozedThreads,
     settledThreads,
     snoozeNow,
@@ -1698,11 +1718,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeDraftIdForRows,
     draftTerminalLabels,
   );
-  // Draft rows sit above the threads, so jumps and traversal reach them first.
+  const [draftsExpanded, setDraftsExpanded] = useLocalStorage(
+    DRAFTS_EXPANDED_KEY,
+    true,
+    Schema.Boolean,
+  );
+  // A closed Drafts section keeps the open draft's row, as the other sections do.
+  const visibleDraftIds = draftsExpanded
+    ? draftIds
+    : draftIds.filter((id) => id === routeDraftIdForRows);
   // Search hides them, so they drop out while it is open.
-  const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : draftIds;
+  const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : visibleDraftIds;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  // Drafts list below Idle and above Working, so jumps and traversal reach them there.
+  const belowDrafts = orderedThreadKeys.findIndex((key) => {
+    const section = sectionByThreadKey.get(key);
+    return section === "working" || section === "snoozed" || section === "settled";
+  });
+  const draftsAt = belowDrafts < 0 ? orderedThreadKeys.length : belowDrafts;
+  const orderedRowKeys = [
+    ...orderedThreadKeys.slice(0, draftsAt),
+    ...draftIdByRowKey.keys(),
+    ...orderedThreadKeys.slice(draftsAt),
+  ];
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -2560,7 +2598,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         settledCount ===
         0
     ) {
-      return [];
+      return draftIds.length > 0 ? [{ kind: "marker", marker: "drafts" }] : [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
     items.push(...rowsOf(visiblePinned, "pinned"));
@@ -2576,6 +2614,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...rowsOf(visibleActiveThreads, "active"));
+    if (draftIds.length > 0) items.push({ kind: "marker", marker: "drafts" });
     if (workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
@@ -2633,7 +2672,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           `${folder.group.projectKey}:${folder.canShowLess}:${folder.threads.map(threadShellKey).join(",")}`,
       )
       .join("\n") ?? "",
-    draftIds.join("\n"),
+    visibleDraftIds.join("\n"),
   ].join("\0");
   const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
@@ -2641,6 +2680,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const shelfLayoutKey = [
     pinnedExpanded,
     idleExpanded,
+    draftsExpanded,
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -4182,20 +4222,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                    const items: ReactNode[] = [
-                      <SidebarDraftBlock
-                        key="draft-sessions"
-                        draftIds={draftIds}
-                        routeDraftComposer={routeDraftComposer}
-                        terminalLabels={draftTerminalLabels}
-                        jumpLabelByDraftId={draftJumpLabelById}
-                        projectDisplayNameByKey={projectDisplayNameByKey}
-                        routeDraftId={routeDraftIdForRows}
-                        layout={rowLayout}
-                        onNavigateToDraft={navigateToDraft}
-                        onDraftContextMenu={handleDraftContextMenu}
-                      />,
-                    ];
+                    const items: ReactNode[] = [];
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
@@ -4419,13 +4446,39 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           break;
+                        case "drafts":
+                          items.push(
+                            <SidebarDraftsSection
+                              key="drafts"
+                              label={gt({ context: "sidebar section" })`Drafts`}
+                              count={draftIds.length}
+                              toggle={{
+                                expanded: draftsExpanded,
+                                onToggle: () => setDraftsExpanded((value) => !value),
+                              }}
+                            >
+                              <SidebarDraftBlock
+                                draftIds={visibleDraftIds}
+                                routeDraftComposer={routeDraftComposer}
+                                terminalLabels={draftTerminalLabels}
+                                jumpLabelByDraftId={draftJumpLabelById}
+                                projectByKey={projectByKey}
+                                projectIconFallbacksByKey={projectIconFallbacksByKey}
+                                projectDisplayNameByKey={projectDisplayNameByKey}
+                                routeDraftId={routeDraftIdForRows}
+                                onNavigateToDraft={navigateToDraft}
+                                onDraftContextMenu={handleDraftContextMenu}
+                              />
+                            </SidebarDraftsSection>,
+                          );
+                          break;
                         case "working-header":
                           items.push(
                             <SidebarSectionHeader
                               key="working-shelf-header"
                               marker="working-header"
                               label={gt({ context: "sidebar section" })`Working`}
-                              count={workingThreads.length}
+                              count={workingCount}
                               toggle={{
                                 expanded: workingShelfExpanded,
                                 onToggle: toggleWorkingShelf,

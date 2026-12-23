@@ -2185,7 +2185,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             : null) ??
           projectLine ??
           statusWord);
-    // The default row names no project or machine; the hover card and the layout setting do.
+    // The default row shows its project's icon; the hover card and the layout setting name it.
     const childAsk =
       kind === "needs" && ask?.childTitle != null
         ? { child: ask.childTitle, text: ask.text ?? reason?.trim() ?? "" }
@@ -2298,6 +2298,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             detail={
               detail ? (
                 <>
+                  {props.project && !props.project.isScratch ? (
+                    <ProjectFavicon
+                      project={props.project}
+                      fallbackProjects={projectIconFallbacks}
+                      className="size-3.5 shrink-0"
+                    />
+                  ) : null}
                   {childAsk ? (
                     <span className="flex min-w-0 items-center gap-1">
                       {/* The child is named, but the ask keeps most of the line. */}

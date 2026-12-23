@@ -1,4 +1,5 @@
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
@@ -34,43 +35,13 @@ import {
   SidebarInboxRowContent,
   JUMP_HINT_SLOT_CLASS_NAME,
   JumpHintBadge,
-  sidebarCardHeightRem,
 } from "./SidebarThreadRow";
+import { ProjectFavicon } from "../ProjectFavicon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import {
-  sidebarRowUsesInboxStyle,
-  SIDEBAR_INBOX_ROW_HEIGHT_REM,
-  resolveSidebarRowLines,
-  type SidebarRowLayout,
-} from "./sidebarRowLayout";
+import { SIDEBAR_INBOX_ROW_HEIGHT_REM } from "./sidebarRowLayout";
 
-/**
- * As tall as a thread card with something for every item on the layout, but never shorter than the
- * draft's own two lines (header and preview).
- */
-function draftCardHeightRem(layout: SidebarRowLayout): number {
-  if (sidebarRowUsesInboxStyle(layout)) return SIDEBAR_INBOX_ROW_HEIGHT_REM;
-  const titleLine =
-    (["top", "middle", "bottom"] as const).find((line) =>
-      layout[line].some((token) => token.id === "title"),
-    ) ?? "middle";
-  const lines = resolveSidebarRowLines({
-    lines: layout,
-    titleLine,
-    keepLines: layout.keepLines,
-    hasContent: () => true,
-  });
-  const titleWraps = (["top", "middle", "bottom"] as const).some((line) =>
-    layout[line].some((token) => token.id === "title" && token.form === "wrap"),
-  );
-  const threadCardHeight = sidebarCardHeightRem({
-    middleFolds: lines.middle === null,
-    bottomFolds: lines.bottom === null,
-    titleLine,
-    reservesWrappedTitle: titleWraps && (titleLine === "top" || layout.keepLines.length > 0),
-  });
-  return Math.max(threadCardHeight, 60 / 16);
-}
+// Drafts always use the inbox row, so a custom card layout must not leave them taller than it.
+const DRAFT_ROW_HEIGHT = `${SIDEBAR_INBOX_ROW_HEIGHT_REM}rem`;
 
 const EMPTY_COMPOSER_PARTS = {
   prompt: "",
@@ -85,6 +56,7 @@ const EMPTY_COMPOSER_PARTS = {
   replyTo: null,
 } as const;
 
+const NO_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
 const EMPTY_ENVIRONMENT_IDS: ReadonlyArray<EnvironmentId> = [];
 const EMPTY_WANTED_THREAD_KEYS: ReadonlySet<string> = new Set();
 
@@ -134,10 +106,11 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   draftId: DraftId;
   composer: ComposerThreadDraftState | null;
   terminalLabel: string | null;
+  project: EnvironmentProject | null;
+  projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
   projectDisplayName: string | null;
   isActive: boolean;
   jumpLabel: string | null;
-  cardHeight: string;
   onNavigate: (draftId: DraftId) => void;
   onDiscard: (draftId: DraftId) => void;
   onContextMenu: (
@@ -224,6 +197,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         role="button"
         tabIndex={0}
         data-sidebar-row={`draft:${draftId}`}
+        data-sidebar-parent="shelf:drafts"
         aria-label={accessibility.label}
         aria-current={accessibility.current}
         data-testid="sidebar-draft-row"
@@ -234,7 +208,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         onKeyDown={handleKeyDown}
       >
         <SidebarInboxRowContent
-          height={props.cardHeight}
+          height={DRAFT_ROW_HEIGHT}
           title={
             <span
               className={inboxTitleClassName(props.isActive)}
@@ -250,7 +224,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 props.jumpLabel && JUMP_HINT_SLOT_CLASS_NAME,
               )}
             >
-              <span className="col-start-1 row-start-1 group-any-hover/sidebar-row:invisible group-has-[:focus-visible]/sidebar-row:invisible">
+              <span className="col-start-1 row-start-1 text-warning-foreground group-any-hover/sidebar-row:invisible group-has-[:focus-visible]/sidebar-row:invisible">
                 <T>Draft</T>
               </span>
               <SharedTooltipTrigger
@@ -275,9 +249,18 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           }
           detail={
             props.projectDisplayName ? (
-              <span className="min-w-0 truncate" dir={textDirection(props.projectDisplayName)}>
-                {props.projectDisplayName}
-              </span>
+              <>
+                {props.project && !props.project.isScratch ? (
+                  <ProjectFavicon
+                    project={props.project}
+                    fallbackProjects={props.projectIconFallbacks ?? NO_PROJECTS}
+                    className="size-3.5 shrink-0"
+                  />
+                ) : null}
+                <span className="min-w-0 truncate" dir={textDirection(props.projectDisplayName)}>
+                  {props.projectDisplayName}
+                </span>
+              </>
             ) : null
           }
         />
@@ -297,7 +280,7 @@ function listedDraftComposer(draftId: string | null): ComposerThreadDraftState |
 }
 
 /**
- * Unsent drafts listed above the threads, newest first. The open draft keeps the
+ * Unsent drafts for the Drafts section, newest first. The open draft keeps the
  * row it had on arrival (frozen content), so its row and jump number stay put.
  */
 export function useSidebarDrafts(
@@ -345,9 +328,10 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   routeDraftComposer: ComposerThreadDraftState | null;
   terminalLabels: ReadonlyMap<string, string>;
   jumpLabelByDraftId: ReadonlyMap<DraftId, string> | null;
+  projectByKey: ReadonlyMap<string, EnvironmentProject>;
+  projectIconFallbacksByKey: ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
   routeDraftId: string | null;
-  layout: SidebarRowLayout;
   onNavigateToDraft: (draftId: DraftId) => void;
   onDraftContextMenu: (
     draftId: DraftId,
@@ -379,7 +363,6 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   if (drafts.length === 0) {
     return null;
   }
-  const cardHeight = `${draftCardHeightRem(props.layout)}rem`;
   return (
     <>
       {drafts.map(({ composer, draftId, session }) => {
@@ -390,21 +373,17 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             draftId={draftId}
             composer={composer}
             terminalLabel={draftTerminalLabel(session, props.terminalLabels)}
+            project={props.projectByKey.get(projectKey) ?? null}
+            projectIconFallbacks={props.projectIconFallbacksByKey.get(projectKey)}
             projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
             isActive={draftId === props.routeDraftId}
             jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
-            cardHeight={cardHeight}
             onNavigate={props.onNavigateToDraft}
             onDiscard={discardComposerDraft}
             onContextMenu={props.onDraftContextMenu}
           />
         );
       })}
-      <li
-        aria-hidden
-        data-testid="sidebar-draft-divider"
-        className="mx-2.5 my-1.5 h-px list-none bg-sidebar-border/60"
-      />
     </>
   );
 });

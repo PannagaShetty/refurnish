@@ -311,7 +311,11 @@ import { useEnvironmentScope } from "~/state/session";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import {
+  childThreadApprovalsAtom,
+  environmentThreadDetails,
+  threadEnvironment,
+} from "../state/threads";
 import {
   resolveProviderSkillsForCwd,
   resolveProvidersForCwd,
@@ -3847,6 +3851,11 @@ export default function ChatView(props: ChatViewProps) {
 
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
   const footerWork = composerMounted ? null : workNow;
+  const childApprovals = useAtomValue(childThreadApprovalsAtom(activeThreadRef));
+  const childApprovalsShown =
+    childInputNow?.childThreadIds?.every((id) =>
+      childApprovals.some((entry) => entry.thread.threadId === id),
+    ) === true;
   const footerAttention = composerMounted ? null : attentionNow;
   const hasThreadNow = footerAttention !== null || footerWork !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
@@ -4502,9 +4511,11 @@ export default function ChatView(props: ChatViewProps) {
                                     activeLatestRun?.runId ??
                                     null,
                                   work: workNow,
-                                  // The pill asks the child's question itself; its "needs input" line would repeat it.
+                                  // The pill asks the child's question itself, and an approval has its own
+                                  // card above the composer; a "needs input" line would repeat either.
                                   attention:
-                                    childQuestion && !pillRequest && attentionNow === childInputNow
+                                    attentionNow === childInputNow &&
+                                    ((childQuestion && !pillRequest) || childApprovalsShown)
                                       ? null
                                       : attentionNow,
                                   startup: composerStartup?.providerStartingLabelMsg

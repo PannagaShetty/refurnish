@@ -87,6 +87,7 @@ vi.mock(import("../state/server"), async (original) => {
     { key: "mod+1", command: "thread.jump.1" },
     { key: "mod+2", command: "thread.jump.2" },
     { key: "mod+shift+[", command: "thread.previous" },
+    { key: "mod+shift+]", command: "thread.next" },
   ]);
   return { ...(await original()), primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -162,9 +163,9 @@ describe("sidebar header new thread", () => {
   });
 });
 
-// regression: #38623 unsent drafts are listed above threads but mod+1..9 skipped them
+// regression: #38623 unsent drafts are listed but mod+1..9 skipped them
 describe("sidebar numbered jumps", () => {
-  it("numbers the unsent draft at the top before the threads below it", async () => {
+  it("numbers the unsent draft below the Idle threads above it", async () => {
     const initial = useComposerDraftStore.getState();
     using stack = new DisposableStack();
     stack.defer(() => useComposerDraftStore.setState(initial, true));
@@ -204,20 +205,19 @@ describe("sidebar numbered jumps", () => {
     await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
     await userEvent.keyboard("{Control>}");
     await expect.element(screen.getByText("Ctrl+1")).toBeVisible();
-    await expect.element(draftRow.getByText("Ctrl+1")).toBeVisible();
-    await expect.element(screen.getByText("Ctrl+2")).toBeVisible();
+    await expect.element(draftRow.getByText("Ctrl+2")).toBeVisible();
     await userEvent.keyboard("{/Control}");
 
-    // Previous thread from the open thread steps up to the draft above it.
-    await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
+    // Next thread from the open thread steps down to the draft below it.
+    await userEvent.keyboard("{Control>}{Shift>}{BracketRight}{/Shift}{/Control}");
     await vi.waitFor(() =>
       expect(screen.router!.state.location.pathname).toBe(`/draft/${draftId}`),
     );
-    await userEvent.keyboard("{Control>}2{/Control}");
+    await userEvent.keyboard("{Control>}1{/Control}");
     await vi.waitFor(() =>
       expect(screen.router!.state.location.pathname).not.toBe(`/draft/${draftId}`),
     );
-    await userEvent.keyboard("{Control>}1{/Control}");
+    await userEvent.keyboard("{Control>}2{/Control}");
     await vi.waitFor(() =>
       expect(screen.router!.state.location.pathname).toBe(`/draft/${draftId}`),
     );

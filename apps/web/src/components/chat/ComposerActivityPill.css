@@ -101,8 +101,9 @@
   height: 32px;
   gap: 0;
   font-weight: 500;
-  /* Reserve equal space on both sides so the label moves with the frame. */
-  --arrow-half: 13px;
+  /* Reserve equal space on both sides so the label moves with the frame. Twice this clears the
+     26px arrow, its 3px inset and a 2px gap, so the label's hover never runs under the arrow. */
+  --arrow-half: 15.5px;
   padding-inline: 0;
 }
 :is([data-chat-composer-dictation-pill], [data-voice-indicator])

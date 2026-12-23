@@ -1,3 +1,4 @@
+import type { ThreadId } from "@t3tools/contracts";
 import { CircleAlertIcon, RefreshCwIcon } from "~/classicIcons";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
@@ -13,6 +14,8 @@ export interface ThreadNowItem {
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
+  /** The child threads this line already names, so a list beside it can leave them out. */
+  readonly childThreadIds?: ReadonlyArray<ThreadId>;
   /** The composer separates the background process from the current turn. */
   readonly background?: {
     readonly summary: string;
