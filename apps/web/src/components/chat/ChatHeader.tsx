@@ -69,10 +69,10 @@ interface ChatHeaderProps {
 function resolveRenameCommit(input: {
   readonly title: string;
   readonly originalTitle: string;
-}): { action: "commit"; title: string } | { action: "reject-empty" } | { action: "noop" } {
+}): { action: "commit"; title: string } | { action: "noop" } {
   const trimmed = input.title.trim();
-  if (trimmed.length === 0) return { action: "reject-empty" };
-  if (trimmed === input.originalTitle) return { action: "noop" };
+  // An emptied title is a cancelled rename: the old one comes back.
+  if (trimmed.length === 0 || trimmed === input.originalTitle) return { action: "noop" };
   return { action: "commit", title: trimmed };
 }
 
@@ -154,10 +154,6 @@ export const ChatHeader = memo(function ChatHeader({
       title,
       originalTitle: renamingTitle ?? activeThreadTitle,
     });
-    if (resolution.action === "reject-empty") {
-      toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
-      return;
-    }
     if (resolution.action === "noop") return;
     void updateThreadMetadata({
       environmentId: activeThreadEnvironmentId,

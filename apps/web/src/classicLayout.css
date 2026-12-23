@@ -707,42 +707,23 @@
 [data-slot="toast-viewport"] [data-compact-confirmation] {
   width: max-content;
   max-width: 100%;
-  border-radius: 12px;
-  box-shadow:
-    0 3px 14px #0002,
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent);
-  > div:has(> [data-slot="toast-close"]) {
-    right: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: flex;
-  }
-  [data-slot="toast-close"] {
-    width: 22px;
-    height: 22px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-  [data-slot="toast-close"]:hover {
-    background: var(--accent);
-    color: var(--foreground);
-  }
-  > div:has([data-slot="toast-title"]) {
-    padding: 8px 11px;
-    font-size: 13px;
-    line-height: 18px;
-  }
   &[data-position*="center"] {
     margin-inline: auto;
   }
-  [data-slot="toast-title"] {
-    font-weight: 450;
-  }
-  [data-slot="toast-icon"] svg {
-    width: 14px;
+}
+/* Toasts open beside the thread details card, and in the corner when it is closed. */
+[data-thread-details-panel="inline"] {
+  anchor-name: --thread-details;
+}
+@supports (right: anchor(--thread-details left, 0px)) {
+  [data-slot="toast-viewport"][data-position*="right"] {
+    right: max(
+      var(--toast-inset),
+      min(
+        anchor(--thread-details left, 0px) + var(--toast-inset),
+        100vw - 22.5rem - var(--toast-inset)
+      )
+    );
   }
 }
 
