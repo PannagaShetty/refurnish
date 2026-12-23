@@ -2162,7 +2162,7 @@ export function PullRequestDetailPanel({
                       }}
                       copyLabel={gt`Copy checkout command`}
                       copiedLabel={gt`Checkout command copied`}
-                      className="-mr-1 shrink-99 font-mono"
+                      className="-mr-1 font-mono"
                       tooltipSide="bottom"
                       onError={(error) => reportCheckoutCommandError(error, resolve)}
                     />

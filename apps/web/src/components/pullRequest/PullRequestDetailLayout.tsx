@@ -61,7 +61,8 @@ export function PullRequestDetailHeaderBody({
     <div className="col-span-2 mt-1 min-w-0 px-4 pb-3">
       {title}
       <div className="mt-1.5 flex min-h-5 min-w-0 items-center justify-between gap-3 text-xs text-ink-muted">
-        <PullRequestMetaLine className="min-w-0 whitespace-nowrap">
+        {/* Only the command shortens for ordinary names; it copies in full either way. */}
+        <PullRequestMetaLine className="max-w-3/4 shrink-0 whitespace-nowrap">
           {author}
           {updated}
         </PullRequestMetaLine>
