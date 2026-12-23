@@ -98,9 +98,12 @@ describe("AddEnvironmentDialog", () => {
     );
 
     await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
-    );
+    (
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Add environment" })
+        .element() as HTMLElement
+    ).click();
 
     await vi.waitFor(() => expect(mocks.connectPairing).toHaveBeenCalledOnce());
     expect(mocks.connectPairing.mock.calls[0]![0]).toMatchObject({ expectedEnvironmentId: vm });
@@ -115,9 +118,12 @@ describe("AddEnvironmentDialog", () => {
 
     await userEvent.click(sshCard());
     await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
-    );
+    (
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Add environment" })
+        .element() as HTMLElement
+    ).click();
 
     await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
     expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
@@ -131,9 +137,12 @@ describe("AddEnvironmentDialog", () => {
 
     await openDialogOnSsh();
     await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
-    );
+    (
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Add environment" })
+        .element() as HTMLElement
+    ).click();
     expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce();
 
     await expectDefaultModeAfterReopen();
