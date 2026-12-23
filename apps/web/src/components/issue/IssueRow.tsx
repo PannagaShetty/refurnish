@@ -121,11 +121,7 @@ function IssueRowImpl({
           metaClassName="@container/issue-row-meta"
           meta={
             <>
-              <PullRequestRowAuthor
-                actor={entry.author}
-                className="min-w-3.5 max-w-40"
-                labelClassName="sr-only @xs/issue-row-meta:not-sr-only @xs/issue-row-meta:truncate"
-              />
+              <PullRequestRowAuthor actor={entry.author} className="max-w-40" />
               {showTracker ? (
                 <span className="inline-flex shrink-0">
                   <tracker.Icon aria-hidden className="size-3" />
