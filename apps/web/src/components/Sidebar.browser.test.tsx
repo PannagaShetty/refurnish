@@ -1253,7 +1253,8 @@ describe("sidebar thread card layout", () => {
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
+      // A custom layout shows the environment wherever it places it, even with one machine. The
+      // default row names only a remote one.
       const resolved = resolveSidebarRowLayout(layout);
       const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
         resolved[line].some((token) => token.id === "environment"),
@@ -1263,7 +1264,7 @@ describe("sidebar thread card layout", () => {
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
         card.textContent?.includes(environmentLabel) === true;
       expect(showsEnvironment, `${state}: environment shown`).toBe(
-        placesEnvironment && (Object.keys(layout).length > 0 || environmentLabel === remoteLabel),
+        inbox ? environmentLabel === remoteLabel : placesEnvironment,
       );
       const title = screen.getByText(thread(state).title, { exact: true }).first().element();
       expect(title.getBoundingClientRect().width, state).toBeGreaterThan(0);

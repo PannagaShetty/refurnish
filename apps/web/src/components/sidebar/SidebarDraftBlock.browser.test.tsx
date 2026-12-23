@@ -27,6 +27,7 @@ function DraftBlock(props: {
       projectByKey={new Map()}
       projectIconFallbacksByKey={new Map()}
       projectDisplayNameByKey={props.projectDisplayNameByKey ?? new Map()}
+      remoteMachineLabelById={new Map()}
       routeDraftId={routeDraftId}
       onNavigateToDraft={vi.fn()}
       onDraftContextMenu={vi.fn()}

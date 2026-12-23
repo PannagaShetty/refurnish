@@ -898,6 +898,28 @@
 
 /* A thread row's pull request and issue markers wait for the pointer or focus, and stay grey. An
    open marker menu keeps them shown. Touch has no hover, so they stay visible there. */
+/* The machine and the links share one spot, so hovering a row moves nothing. */
+[data-inbox-row-end] {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  align-items: center;
+  justify-items: end;
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+[data-inbox-row-machine] {
+  transition: opacity 100ms;
+}
+@media not (pointer: coarse) {
+  [data-sidebar-row]:is(:hover, :focus-visible, :focus-within)
+    [data-inbox-row-machine]:not(:only-child),
+  [data-inbox-row-machine]:has(
+    + [data-inbox-row-links] :is([data-popup-open], [aria-expanded="true"])
+  ) {
+    opacity: 0;
+  }
+}
 [data-inbox-row-links] {
   opacity: 0;
   filter: grayscale(1);
@@ -908,6 +930,10 @@
   opacity: 0.8;
 }
 @media (pointer: coarse) {
+  [data-inbox-row-end] {
+    display: flex;
+    gap: 6px;
+  }
   [data-inbox-row-links] {
     opacity: 0.8;
   }

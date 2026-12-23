@@ -1394,6 +1394,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
   // The default layout names only remote machines.
   const rowsHidePrimaryEnvironment = isDefaultSidebarRowLayout(rowLayout);
+  const remoteMachineLabelById = new Map(
+    [...environmentLabelById].filter(([environmentId]) => environmentId !== primaryEnvironmentId),
+  );
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
@@ -4470,6 +4473,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 projectByKey={projectByKey}
                                 projectIconFallbacksByKey={projectIconFallbacksByKey}
                                 projectDisplayNameByKey={projectDisplayNameByKey}
+                                remoteMachineLabelById={remoteMachineLabelById}
                                 routeDraftId={routeDraftIdForRows}
                                 onNavigateToDraft={navigateToDraft}
                                 onDraftContextMenu={handleDraftContextMenu}

@@ -603,6 +603,19 @@ export function SidebarInboxRowContent(props: {
   );
 }
 
+/** Names a remote machine at the end of a default row's second line, under the time. */
+export function SidebarInboxMachine(props: { label: string }) {
+  return (
+    <span
+      data-inbox-row-machine
+      className="min-w-0 max-w-full truncate text-secondary-label"
+      dir={textDirection(props.label)}
+    >
+      {props.label}
+    </span>
+  );
+}
+
 /** A card's height in rem, from the lines it shows; summed in px at the 16px default. */
 export function sidebarCardHeightRem(input: {
   middleFolds: boolean;
@@ -2213,10 +2226,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         : childAsk
           ? `${childAsk.child} · ${childAsk.text}`
           : ownAsk?.trim() || reason?.trim() || projectLine || statusWord;
-    // A thread's pull request and issues show at the end of the second line while the row is
-    // hovered or focused, without their colors (classicLayout.css). Terminal and subagent badges
-    // are off the default row; a custom row layout brings them back. Every default row is
-    // the same two lines tall.
+    const machineLabel = props.hidesEnvironment ? null : props.environmentLabel;
+    // The end of the second line names a remote machine. The thread's pull request and issues take
+    // its place while the row is hovered or focused, without their colors (classicLayout.css).
+    // Terminal and subagent badges are off the default row; a custom row layout brings them back.
+    // Every default row is the same two lines tall.
     const height = SIDEBAR_INBOX_ROW_HEIGHT_REM;
     return (
       <li
@@ -2259,7 +2273,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-sidebar-parent={props.navigationParent}
               data-row-style="inbox"
               aria-label={accessibility.label}
-              aria-description={hasUnsentDraft ? gt`Unsent draft` : undefined}
+              aria-description={
+                [hasUnsentDraft ? gt`Unsent draft` : null, machineLabel]
+                  .filter((part) => part !== null)
+                  .join(", ") || undefined
+              }
               aria-current={accessibility.current}
               data-testid={grouped ? "sidebar-row-outline" : "sidebar-row-card"}
               aria-busy={isRegeneratingTitle || undefined}
@@ -2343,13 +2361,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       {detail}
                     </span>
                   )}
-                  {prBadge || issueBadge ? (
+                  {machineLabel !== null || prBadge || issueBadge ? (
                     <span
-                      data-inbox-row-links
-                      className="ms-auto flex max-w-3/5 shrink-0 items-center gap-1.5"
+                      data-inbox-row-end
+                      className={cn(
+                        "ms-auto shrink-0",
+                        prBadge || issueBadge ? "max-w-3/5" : "max-w-2/5",
+                      )}
                     >
-                      {prBadge}
-                      {issueBadge}
+                      {machineLabel !== null ? <SidebarInboxMachine label={machineLabel} /> : null}
+                      {prBadge || issueBadge ? (
+                        <span
+                          data-inbox-row-links
+                          className="flex min-w-0 max-w-full items-center gap-1.5"
+                        >
+                          {prBadge}
+                          {issueBadge}
+                        </span>
+                      ) : null}
                     </span>
                   ) : null}
                   {draftIndicator}

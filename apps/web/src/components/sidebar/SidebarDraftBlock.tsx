@@ -32,6 +32,7 @@ import {
   sidebarRowBase,
   sidebarRowActive,
   sidebarRowIdle,
+  SidebarInboxMachine,
   SidebarInboxRowContent,
   JUMP_HINT_SLOT_CLASS_NAME,
   JumpHintBadge,
@@ -109,6 +110,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   project: EnvironmentProject | null;
   projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
   projectDisplayName: string | null;
+  /** The draft's machine, unless it is this one. */
+  machineLabel: string | null;
   isActive: boolean;
   jumpLabel: string | null;
   onNavigate: (draftId: DraftId) => void;
@@ -199,6 +202,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         data-sidebar-row={`draft:${draftId}`}
         data-sidebar-parent="shelf:drafts"
         aria-label={accessibility.label}
+        aria-description={props.machineLabel ?? undefined}
         aria-current={accessibility.current}
         data-testid="sidebar-draft-row"
         data-row-style="inbox"
@@ -248,7 +252,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             </span>
           }
           detail={
-            props.projectDisplayName ? (
+            props.projectDisplayName || props.machineLabel !== null ? (
               <>
                 {props.project && !props.project.isScratch ? (
                   <ProjectFavicon
@@ -257,9 +261,16 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                     className="size-3.5 shrink-0"
                   />
                 ) : null}
-                <span className="min-w-0 truncate" dir={textDirection(props.projectDisplayName)}>
-                  {props.projectDisplayName}
-                </span>
+                {props.projectDisplayName ? (
+                  <span className="min-w-0 truncate" dir={textDirection(props.projectDisplayName)}>
+                    {props.projectDisplayName}
+                  </span>
+                ) : null}
+                {props.machineLabel !== null ? (
+                  <span data-inbox-row-end className="ms-auto max-w-2/5 shrink-0">
+                    <SidebarInboxMachine label={props.machineLabel} />
+                  </span>
+                ) : null}
               </>
             ) : null
           }
@@ -331,6 +342,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   projectByKey: ReadonlyMap<string, EnvironmentProject>;
   projectIconFallbacksByKey: ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
+  /** Every machine but this one. */
+  remoteMachineLabelById: ReadonlyMap<EnvironmentId, string>;
   routeDraftId: string | null;
   onNavigateToDraft: (draftId: DraftId) => void;
   onDraftContextMenu: (
@@ -376,6 +389,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             project={props.projectByKey.get(projectKey) ?? null}
             projectIconFallbacks={props.projectIconFallbacksByKey.get(projectKey)}
             projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
+            machineLabel={props.remoteMachineLabelById.get(session.environmentId) ?? null}
             isActive={draftId === props.routeDraftId}
             jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
             onNavigate={props.onNavigateToDraft}
