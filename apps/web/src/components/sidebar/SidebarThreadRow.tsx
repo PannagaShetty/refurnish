@@ -894,7 +894,7 @@ export function ThreadTopStatusLabel(props: {
 }
 
 /** Statuses that wait on the user: an inbox row marks them and keeps its title at full strength. */
-const INBOX_ATTENTION_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
+export const INBOX_ATTENTION_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
   "approval",
   "input",
   "action",
@@ -997,7 +997,7 @@ function latestReplyLine(thread: SidebarThreadSummary): string | null {
 type InboxRowKind = "needs" | "failed" | "unread" | "quiet";
 
 /** A row's dot: amber when it needs the user, red when it failed, foreground when unread. */
-function InboxRowMark(props: {
+export function InboxRowMark(props: {
   kind: InboxRowKind;
   activity: "working" | "waiting" | "disconnected" | null;
   /** Names the lost connection. */
@@ -2266,12 +2266,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "list-none [content-visibility:auto]",
           sortable?.isDragging && "relative z-20 [content-visibility:visible]",
-          (props.dragInGroup ?? grouped) && "ps-5",
+          // One step in: the row's mark starts where its group's name starts.
+          (props.dragInGroup ?? grouped) && "ps-4.5",
+          grouped && "relative",
           props.followsGroupDrag && "z-20 bg-sidebar",
-          grouped &&
-            props.dragInGroup == null &&
-            "relative after:absolute after:start-3 after:-top-px after:bottom-0 after:w-px after:bg-sidebar-foreground/15",
-          grouped && props.lastInGroup && "after:bottom-1/2",
           grouped &&
             props.groupTint &&
             props.dragInGroup == null &&

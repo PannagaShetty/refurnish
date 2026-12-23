@@ -57,6 +57,8 @@ import {
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
 import {
+  INBOX_ATTENTION_STATUSES,
+  InboxRowMark,
   SIDEBAR_GROUP_DRAG_OFFSET,
   SIDEBAR_SORTABLE_DRAG_DISABLED,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
@@ -330,6 +332,8 @@ export function SidebarThreadGroup(props: {
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
   tint: ProjectIconColor | undefined;
+  /** Compact rows hang from a branching line; the default rows are only set in. */
+  branches: boolean;
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, rows, id, section } = props.outline;
@@ -372,6 +376,9 @@ export function SidebarThreadGroup(props: {
           woke: false,
         })
       : null;
+  // Default rows show their own state, so only a folded group shows one beside its count.
+  const showsMark = !props.branches && collapsed && status !== null;
+  const markStatus = headingStatus?.status ?? "ready";
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -402,10 +409,12 @@ export function SidebarThreadGroup(props: {
       ref={setNodeRef}
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
-        "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        "group/thread-group relative flex shrink-0 list-none items-center",
+        props.branches ? "h-9 pt-1" : "h-8",
         props.tint &&
           cn(
-            "isolate before:absolute before:inset-x-0 before:top-1 before:bottom-0 before:-z-10 before:rounded-t-md",
+            "isolate before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:rounded-t-md",
+            props.branches ? "before:top-1" : "before:top-0",
             collapsed && "before:rounded-b-md",
             projectIconTintClassName(props.tint),
           ),
@@ -443,15 +452,24 @@ export function SidebarThreadGroup(props: {
         onClick={props.onToggle}
         className={cn(
           // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-inbox-title font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md any-pointer-coarse:pe-9 text-left text-inbox-title font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          props.branches ? "ps-1.5 pe-2.5" : "ps-2 pe-2",
           active
             ? "text-sidebar-foreground"
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
         )}
       >
-        <ChevronDownIcon
-          className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
-        />
+        <span
+          className={cn(
+            "flex shrink-0 items-center justify-center",
+            // The chevron takes the place of a row's mark, so names line up with row titles.
+            props.branches ? "w-3" : "w-2.5",
+          )}
+        >
+          <ChevronDownIcon
+            className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
+          />
+        </span>
         {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
         <SharedTooltipTrigger
           render={
@@ -483,14 +501,34 @@ export function SidebarThreadGroup(props: {
         ) : null}
         <span
           className={cn(
-            "flex min-w-3 items-center justify-center gap-1 text-xs font-normal text-secondary-label tabular-nums",
+            "flex min-w-3 items-center gap-1 text-xs font-normal text-secondary-label tabular-nums",
+            props.branches ? "justify-center" : "justify-end",
             !bundle &&
               "not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
-          {bundle ? members.length : null}
-          {status ? (
+          {showsMark || (props.branches && bundle) ? members.length : null}
+          {showsMark ? (
+            <>
+              <span className="flex w-2.5 shrink-0 items-center justify-center">
+                <InboxRowMark
+                  kind={
+                    markStatus === "ready"
+                      ? "unread"
+                      : markStatus === "failed"
+                        ? "failed"
+                        : INBOX_ATTENTION_STATUSES.has(markStatus)
+                          ? "needs"
+                          : "quiet"
+                  }
+                  activity={markStatus === "waiting" ? "waiting" : "working"}
+                  label={undefined}
+                />
+              </span>
+              <span className="sr-only">{status.label}</span>
+            </>
+          ) : props.branches && status ? (
             <>
               <TopStatusIcon
                 icon={status.icon}
@@ -523,7 +561,8 @@ export function SidebarThreadGroup(props: {
           {/* Sits over the count, which hides while this shows. The open menu takes the hover. */}
           <span
             className={cn(
-              "absolute top-1 right-0.5 bottom-0 flex items-center opacity-0 group-any-hover/thread-group:opacity-100 has-[:focus-visible]:opacity-100 any-pointer-coarse:opacity-100 sm:right-1",
+              "absolute right-0.5 bottom-0 flex items-center opacity-0 group-any-hover/thread-group:opacity-100 has-[:focus-visible]:opacity-100 any-pointer-coarse:opacity-100 sm:right-1",
+              props.branches ? "top-1" : "top-0",
               menuOpen && "opacity-100",
             )}
           >
@@ -663,7 +702,7 @@ export function SidebarGroupNeedsRow(props: {
   outline: Outline;
   id: string;
   count: number;
-  /** The default rows draw a straight rail; the others branch it into each row. */
+  /** Compact rows hang from a branching line; the default rows are only set in. */
   branches: boolean;
   followsGroupDrag: boolean;
   tint: ProjectIconColor | undefined;
@@ -680,7 +719,8 @@ export function SidebarGroupNeedsRow(props: {
       ref={setNodeRef}
       data-group-item={props.outline.id}
       className={cn(
-        "relative h-7 list-none ps-5",
+        "relative h-7 list-none",
+        props.branches ? "ps-5" : "ps-4.5",
         props.followsGroupDrag && "z-20 bg-sidebar",
         props.tint &&
           cn(
@@ -696,13 +736,12 @@ export function SidebarGroupNeedsRow(props: {
         visibility: !props.followsGroupDrag && transform?.scaleY === 0 ? "hidden" : undefined,
       }}
     >
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute start-3 -top-px bottom-1/2 w-2 border-s border-sidebar-foreground/15",
-          props.branches && "rounded-es border-b border-sidebar-foreground/20",
-        )}
-      />
+      {props.branches ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute start-3 -top-px bottom-1/2 w-2 rounded-es border-s border-b border-sidebar-foreground/20"
+        />
+      ) : null}
       <button
         type="button"
         data-sidebar-row={props.id}
@@ -710,7 +749,7 @@ export function SidebarGroupNeedsRow(props: {
         onClick={props.onJump}
         className={cn(
           "flex h-full w-full cursor-pointer items-center gap-1.5 rounded-md pe-2.5 text-left text-xs text-secondary-label outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          props.branches ? "ps-3" : "ps-(--sidebar-row-content-inset)",
+          props.branches ? "ps-3" : "ps-2",
         )}
       >
         <ArrowUpIcon aria-hidden className="size-3 shrink-0" />
