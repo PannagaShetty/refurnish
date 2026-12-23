@@ -468,6 +468,7 @@ import { useDelayedStatus } from "../hooks/useDelayedStatus";
 import { useTimelineFollow } from "./chat/useTimelineFollow";
 import {
   type EnvironmentUnavailableState,
+  isEnvironmentUnavailableNotice,
   useSystemComposerBanners,
 } from "./chat/useSystemComposerBanners";
 import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
@@ -717,8 +718,6 @@ export default function ChatView(props: ChatViewProps) {
     [syncingPrimaryThread],
   );
   const threadDetailLoading = threadSyncPhase === "loading";
-  // Held back briefly, so a quick sync does not flash a status line at the end of the timeline.
-  const delayedThreadSyncPhase = useDelayedStatus(routeThreadKey, threadSyncPhase);
   const activeProviderThread = serverProjection?.providerThreads.find(
     (thread) => thread.id === serverProjection.thread.activeProviderThreadId,
   );
@@ -1655,7 +1654,10 @@ export default function ChatView(props: ChatViewProps) {
     hasMultipleRegisteredEnvironments: environments.length > 1,
     automaticEnvironment,
     autoUpdateEnvironments,
+    threadKey: routeThreadKey,
+    threadSyncing: threadSyncPhase === "loading" || threadSyncPhase === "syncing",
   });
+  const reconnectNoticeShown = systemComposerBannerItems.some(isEnvironmentUnavailableNotice);
   const providerInstanceEntries = providerInstanceEntriesFor(
     providerStatuses,
     settings,
@@ -3848,7 +3850,12 @@ export default function ChatView(props: ChatViewProps) {
     workLocallyResendReady,
   ]);
 
-  const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
+  // Held back briefly, so a quick sync does not flash a status line at the end of the timeline.
+  // While the pill says the environment is reconnecting, it stands for the sync that follows too.
+  const shownThreadSyncPhase = useDelayedStatus(
+    routeThreadKey,
+    activeEnvironmentUnavailable || reconnectNoticeShown ? null : threadSyncPhase,
+  );
   const footerWork = composerMounted ? null : workNow;
   const childApprovals = useAtomValue(childThreadApprovalsAtom(activeThreadRef));
   const childApprovalsShown =

@@ -31,7 +31,15 @@ import {
   ActivityIcon,
   XIcon,
 } from "~/classicIcons";
-import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  memo,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys } from "~/state/entities";
@@ -362,6 +370,14 @@ function NoticeRow({ notice }: { notice: Notice }) {
   );
 }
 
+/** The pill's face. It stays as it was while the pill fades out, instead of turning into another. */
+const PillFace = memo(
+  function PillFace({ children }: { readonly children: ReactNode; readonly leaving: boolean }) {
+    return children;
+  },
+  (_shown, next) => next.leaving,
+);
+
 const NO_NOTICES: ReadonlyArray<Notice> = [];
 
 export function ComposerActivityPill({
@@ -681,6 +697,8 @@ export function ComposerActivityPill({
     prompt.options.every((o) => o.label.length <= 22 && !o.preview && !o.description);
   const paired = shown || !!stashButton;
   const visible = paired || !!scroll;
+  const [faded, setFaded] = useState(true);
+  if (visible && faded) setFaded(false);
   const activityRows = (
     <>
       <ThreadNow attention={attentionLine} work={background ? null : work} goal={null} />
@@ -801,7 +819,15 @@ export function ComposerActivityPill({
       data-chat-composer-dictation-pill={showVoice ? "true" : undefined}
       style={parked ? { display: "none" } : undefined}
     >
-      <div data-activity="frame" data-expanded={open || stashOpen} inert={!visible || parked}>
+      <div
+        data-activity="frame"
+        data-expanded={open || stashOpen}
+        inert={!visible || parked}
+        onTransitionEnd={(event) => {
+          if (event.target !== event.currentTarget || event.propertyName !== "opacity") return;
+          if (!visible) setFaded(true);
+        }}
+      >
         <div
           ref={measurePill}
           data-activity="inner"
@@ -938,98 +964,103 @@ export function ComposerActivityPill({
             role={!stashOpen && faceNotice?.toolbarLabel ? "toolbar" : undefined}
             aria-label={stashOpen ? undefined : faceNotice?.toolbarLabel}
           >
-            {showVoice && voice ? (
-              <ComposerVoiceStepFace step={voice} working={!!activity?.working} />
-            ) : stashOpen ? null : face.kind === "limit" && limit ? (
-              <>
+            <PillFace leaving={!visible && !faded}>
+              {showVoice && voice ? (
+                <ComposerVoiceStepFace step={voice} working={!!activity?.working} />
+              ) : stashOpen ? null : face.kind === "limit" && limit ? (
+                <>
+                  <button
+                    type="button"
+                    data-activity="main"
+                    aria-expanded={open}
+                    onClick={() => setToggle({ key, open: !open })}
+                  >
+                    <span data-activity="limit-icon" aria-hidden>
+                      {limit.icon}
+                    </span>
+                    <span data-activity="limit-label">
+                      <span className="truncate">{limit.title}</span>
+                      <span className="truncate text-muted-foreground">{limit.description}</span>
+                    </span>
+                  </button>
+                  {limit.actions && (
+                    <span data-activity="controls" data-limit-actions="">
+                      {limit.actions}
+                    </span>
+                  )}
+                </>
+              ) : faceNotice ? (
+                <NoticeFace
+                  // One face per notice, so a notice taking the pill enters like a new state.
+                  key={faceNotice.id}
+                  notice={faceNotice}
+                  open={open}
+                  detail={detail}
+                  onToggle={() => setToggle({ key, open: !open })}
+                />
+              ) : shown ? (
                 <button
                   type="button"
                   data-activity="main"
-                  aria-expanded={open}
+                  disabled={!detail}
+                  aria-expanded={detail ? open : undefined}
+                  data-pending-user-input-toggle={
+                    question ? (open ? "expanded" : "collapsed") : undefined
+                  }
                   onClick={() => setToggle({ key, open: !open })}
                 >
-                  <span data-activity="limit-icon" aria-hidden>
-                    {limit.icon}
-                  </span>
-                  <span data-activity="limit-label">
-                    <span className="truncate">{limit.title}</span>
-                    <span className="truncate text-muted-foreground">{limit.description}</span>
-                  </span>
-                </button>
-                {limit.actions && (
-                  <span data-activity="controls" data-limit-actions="">
-                    {limit.actions}
-                  </span>
-                )}
-              </>
-            ) : faceNotice ? (
-              <NoticeFace
-                // One face per notice, so a notice taking the pill enters like a new state.
-                key={faceNotice.id}
-                notice={faceNotice}
-                open={open}
-                detail={detail}
-                onToggle={() => setToggle({ key, open: !open })}
-              />
-            ) : shown ? (
-              <button
-                type="button"
-                data-activity="main"
-                disabled={!detail}
-                aria-expanded={detail ? open : undefined}
-                data-pending-user-input-toggle={
-                  question ? (open ? "expanded" : "collapsed") : undefined
-                }
-                onClick={() => setToggle({ key, open: !open })}
-              >
-                {cardShown ? (
-                  <ComposerThreadRequestIcon request={cardShown.request} className="text-warning" />
-                ) : question ? (
-                  <MessageCircleQuestionMarkIcon className="text-warning" />
-                ) : approval ? (
-                  <ShieldIcon className="text-warning" />
-                ) : (
-                  activityIcon
-                )}
-                <span
-                  key={typeof label === "string" ? label : status?.id}
-                  aria-live={attention || approval || cardShown || asker ? "polite" : undefined}
-                  className="max-w-72 truncate"
-                >
-                  {step && !open && label === fallback ? (
-                    <SustainedStep key={runId + ":" + step} step={step} fallback={fallback} />
+                  {cardShown ? (
+                    <ComposerThreadRequestIcon
+                      request={cardShown.request}
+                      className="text-warning"
+                    />
+                  ) : question ? (
+                    <MessageCircleQuestionMarkIcon className="text-warning" />
+                  ) : approval ? (
+                    <ShieldIcon className="text-warning" />
                   ) : (
-                    label
+                    activityIcon
                   )}
+                  <span
+                    key={typeof label === "string" ? label : status?.id}
+                    aria-live={attention || approval || cardShown || asker ? "polite" : undefined}
+                    className="max-w-72 truncate"
+                  >
+                    {step && !open && label === fallback ? (
+                      <SustainedStep key={runId + ":" + step} step={step} fallback={fallback} />
+                    ) : (
+                      label
+                    )}
+                  </span>
+                  {!question && !cardShown && (done && totals ? <Diff totals={totals} /> : elapsed)}
+                  {(question || approval || cardShown) &&
+                    (open ? (
+                      <ChevronDownIcon aria-hidden className="text-muted-foreground" />
+                    ) : (
+                      <ChevronUpIcon aria-hidden className="text-muted-foreground" />
+                    ))}
+                </button>
+              ) : stashButton ? null : (
+                <button
+                  type="button"
+                  aria-label={scrollTitle}
+                  data-scroll-to-end={scroll ? "true" : undefined}
+                  disabled={!scroll}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={scroll?.onClick}
+                  data-activity="main"
+                >
+                  <ChevronDownIcon />
+                  <span className="truncate">{scrollTitle}</span>
+                </button>
+              )}
+              {!stashOpen && suffix && (
+                <span data-activity="suffix">
+                  <span className="truncate">{suffix.title}</span>
                 </span>
-                {!question && !cardShown && (done && totals ? <Diff totals={totals} /> : elapsed)}
-                {(question || approval || cardShown) &&
-                  (open ? (
-                    <ChevronDownIcon aria-hidden className="text-muted-foreground" />
-                  ) : (
-                    <ChevronUpIcon aria-hidden className="text-muted-foreground" />
-                  ))}
-              </button>
-            ) : stashButton ? null : (
-              <button
-                type="button"
-                aria-label={scrollTitle}
-                data-scroll-to-end={scroll ? "true" : undefined}
-                disabled={!scroll}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={scroll?.onClick}
-                data-activity="main"
-              >
-                <ChevronDownIcon />
-                <span className="truncate">{scrollTitle}</span>
-              </button>
-            )}
-            {!stashOpen && suffix && (
-              <span data-activity="suffix">
-                <span className="truncate">{suffix.title}</span>
-              </span>
-            )}
-            {stashButton}
+              )}
+              {stashButton}
+            </PillFace>
           </div>
         </div>
         {paired && (
