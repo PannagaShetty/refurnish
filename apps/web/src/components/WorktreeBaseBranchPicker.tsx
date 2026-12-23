@@ -89,6 +89,7 @@ export function WorktreeBaseBranchPicker({
       activeWorktreePath: null,
       effectiveEnvMode: "worktree",
       resolvedActiveBranch: value || null,
+      branchPending: false,
       resolvedActiveBranchIsRemote: selectedRef ? selectedRef.isRemote === true : null,
       startFromOrigin,
     },
