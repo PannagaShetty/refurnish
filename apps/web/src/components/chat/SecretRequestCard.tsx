@@ -364,7 +364,7 @@ export function PendingSecretRequestForm(props: {
           )}
           {/* One group, so a narrow pane wraps both buttons together. */}
           <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-            {inPill ? decline : null}
+            {decline}
             <Button
               type="submit"
               data-activity={inPill ? "submit" : undefined}
@@ -372,7 +372,6 @@ export function PendingSecretRequestForm(props: {
             >
               <T>Save securely</T>
             </Button>
-            {inPill ? null : decline}
           </div>
         </div>
         {error !== null ? (
