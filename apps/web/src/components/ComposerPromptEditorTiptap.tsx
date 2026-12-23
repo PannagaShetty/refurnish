@@ -567,13 +567,36 @@ const ComposerCitationExtension = Node.create({
     return ["span", { "data-composer-citation": "", ...HTMLAttributes }];
   },
   addNodeView() {
-    // The quote fills the line, so the space Cite leaves after it hangs and the prompt starts below.
     return ReactNodeViewRenderer(ComposerCitationNodeView, { className: "composer-citation-node" });
   },
   addProseMirrorPlugins() {
     return [
-      new Plugin({
+      new Plugin<DecorationSet>({
+        key: CitationLinePluginKey,
+        state: {
+          init: (_, state) => citationLineDecorations(state),
+          apply: (tr, old, _, state) =>
+            tr.docChanged || tr.selectionSet ? citationLineDecorations(state) : old,
+        },
         props: {
+          decorations: (state) => CitationLinePluginKey.getState(state),
+          handleKeyDown: (view, event) => {
+            const { doc, selection } = view.state;
+            if (!view.editable || view.composing || !selection.empty) return false;
+            const pos = selection.from;
+            if (event.key === "Backspace") {
+              const end = hasCitationSpaceAt(doc, pos - 1) ? pos - 1 : pos;
+              const quote = doc.resolve(end).nodeBefore;
+              if (quote?.type.name !== "composer-citation") return false;
+              removeCitation(view, end - quote.nodeSize);
+              return true;
+            }
+            if (event.key === "Delete" && doc.nodeAt(pos)?.type.name === "composer-citation") {
+              removeCitation(view, pos);
+              return true;
+            }
+            return false;
+          },
           handleDOMEvents: {
             // Tiptap hands a mousedown on the source link to ProseMirror, which would select the
             // chip, so the next keystroke would replace the citation.
@@ -586,6 +609,89 @@ const ComposerCitationExtension = Node.create({
     ];
   },
 });
+
+const CitationLinePluginKey = new PluginKey<DecorationSet>("composer-citation-line");
+
+/** Whether the space Cite leaves after a quote starts here. */
+function hasCitationSpaceAt(doc: ProseMirrorNode, pos: number): boolean {
+  if (pos < 0) return false;
+  const { nodeBefore, nodeAfter } = doc.resolve(pos);
+  return nodeBefore?.type.name === "composer-citation" && nodeAfter?.text?.startsWith(" ") === true;
+}
+
+/**
+ * Whatever follows a quote, even only the caret, starts an ordinary line below it. The space Cite
+ * leaves after the quote would indent that line, so it is hidden unless the caret is before it.
+ */
+function citationLineDecorations({ doc, selection }: EditorState): DecorationSet {
+  const decorations: Decoration[] = [];
+  const widget = (pos: number, side: -1 | 1, tag: "span" | "br", className = "") =>
+    Decoration.widget(
+      pos,
+      (view) => {
+        const element = view.dom.ownerDocument.createElement(tag);
+        element.className = className;
+        return element;
+      },
+      { side, key: `${tag}${className}` },
+    );
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "composer-citation") return;
+    const end = pos + node.nodeSize;
+    decorations.push(widget(end, -1, "span", "composer-citation-line-end"));
+    const hidesSpace = hasCitationSpaceAt(doc, end) && selection.head !== end;
+    const lineStart = hidesSpace ? end + 1 : end;
+    if (hidesSpace) {
+      decorations.push(Decoration.inline(end, lineStart, { class: "composer-citation-space" }));
+    }
+    const $lineStart = doc.resolve(lineStart);
+    if (hidesSpace && lineStart === $lineStart.end()) {
+      // ProseMirror adds the line break an empty last line needs after a widget, not after text.
+      decorations.push(widget(lineStart, 1, "span"));
+    } else if (
+      selection.empty &&
+      selection.head === lineStart &&
+      $lineStart.nodeAfter?.type.name === "composer-citation"
+    ) {
+      // Stacked quotes have no line between them until the caret needs one to type on.
+      decorations.push(widget(lineStart, 1, "br"));
+    }
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
+/** Removing a quote keeps its comment where the quote was, as plain prompt text on its own line. */
+function removeCitation(view: EditorView, pos: number): void {
+  const { doc, schema, tr } = view.state;
+  const node = doc.nodeAt(pos);
+  if (node?.type.name !== "composer-citation") return;
+  const end = pos + node.nodeSize;
+  const comment = (node.attrs.citation as AssistantCitation).comment ?? "";
+  const hardBreak = schema.nodes.hardBreak;
+  const spaceAfter = doc.textBetween(end, end + 1) === " ";
+  if (comment) {
+    const lines = comment.split("\n");
+    const inline = lines.flatMap((line, index) => [
+      ...(index > 0 ? [hardBreak ? hardBreak.create() : schema.text(" ")] : []),
+      ...(line ? [schema.text(line)] : []),
+    ]);
+    // Text after the quote would otherwise run on from the comment.
+    const following = spaceAfter ? doc.nodeAt(end + 1) : null;
+    const breakAfter = hardBreak !== undefined && following?.isText === true;
+    tr.replaceWith(pos, breakAfter ? end + 1 : end, [
+      ...inline,
+      ...(breakAfter && hardBreak ? [hardBreak.create()] : []),
+    ]);
+    const caret = pos + inline.reduce((size, item) => size + item.nodeSize, 0);
+    tr.setSelection(TextSelection.create(tr.doc, caret));
+  } else {
+    const startsLine = doc.resolve(pos).parentOffset === 0 || doc.textBetween(pos - 1, pos) === " ";
+    tr.delete(pos, spaceAfter && startsLine ? end + 1 : end);
+    tr.setSelection(TextSelection.create(tr.doc, pos));
+  }
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
+}
 
 function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
   const commentContext = use(ComposerCitationCommentContext);
@@ -683,43 +789,12 @@ function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
     (editor.isEditable ? chain.focus() : chain).deleteRange({ from, to }).run();
   };
 
-  // Removing a quote keeps its comment where the quote was, as plain prompt text on its own line.
   const onRemoveQuote = () => {
     if (!editor.isEditable) return;
     const target = currentNode();
     if (!target) return;
     commentContext.onOpenChange(citeKey, false);
-    const { state } = editor;
-    const { doc, schema } = state;
-    const { pos } = target;
-    const end = pos + target.node.nodeSize;
-    const comment = (target.node.attrs.citation as AssistantCitation).comment ?? "";
-    const hardBreak = schema.nodes.hardBreak;
-    const spaceAfter = doc.textBetween(end, end + 1) === " ";
-    const tr = state.tr;
-    if (comment) {
-      const lines = comment.split("\n");
-      const inline = lines.flatMap((line, index) => [
-        ...(index > 0 ? [hardBreak ? hardBreak.create() : schema.text(" ")] : []),
-        ...(line ? [schema.text(line)] : []),
-      ]);
-      // Text after the quote would otherwise run on from the comment.
-      const following = spaceAfter ? doc.nodeAt(end + 1) : null;
-      const breakAfter = hardBreak !== undefined && following?.isText === true;
-      tr.replaceWith(pos, breakAfter ? end + 1 : end, [
-        ...inline,
-        ...(breakAfter && hardBreak ? [hardBreak.create()] : []),
-      ]);
-      const caret = pos + inline.reduce((size, node) => size + node.nodeSize, 0);
-      tr.setSelection(TextSelection.create(tr.doc, caret));
-    } else {
-      const startsLine =
-        doc.resolve(pos).parentOffset === 0 || doc.textBetween(pos - 1, pos) === " ";
-      tr.delete(pos, spaceAfter && startsLine ? end + 1 : end);
-      tr.setSelection(TextSelection.create(tr.doc, pos));
-    }
-    editor.view.dispatch(tr.scrollIntoView());
-    editor.view.focus();
+    removeCitation(editor.view, target.pos);
   };
 
   const sentRef = useRef(false);
@@ -2240,16 +2315,21 @@ function ComposerPromptEditorTiptapInner(
               view.dispatch(step);
               return true;
             }
-            const adjacent = direction === -1 ? $from.nodeBefore : $from.nodeAfter;
+            // A quote and its hidden space are one stop.
+            const { doc } = view.state;
+            const start =
+              direction === -1 && hasCitationSpaceAt(doc, $from.pos - 1)
+                ? $from.pos - 1
+                : $from.pos;
+            const $start = doc.resolve(start);
+            const adjacent = direction === -1 ? $start.nodeBefore : $start.nodeAfter;
             if (horizontal && adjacent?.type.name.startsWith("composer-")) {
               event.preventDefault();
               event.stopPropagation();
+              const past = start + direction * adjacent.nodeSize;
+              const target = direction === 1 && hasCitationSpaceAt(doc, past) ? past + 1 : past;
               view.dispatch(
-                view.state.tr
-                  .setSelection(
-                    TextSelection.create(view.state.doc, $from.pos + direction * adjacent.nodeSize),
-                  )
-                  .scrollIntoView(),
+                view.state.tr.setSelection(TextSelection.create(doc, target)).scrollIntoView(),
               );
               return true;
             }

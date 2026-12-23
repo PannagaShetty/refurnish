@@ -3,6 +3,7 @@ import {
   serializeAssistantCitation,
   withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
+import type { TiptapEditorHTMLElement } from "@tiptap/core";
 import { createRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
 
@@ -202,4 +203,50 @@ it("keeps the citation comment open and draft intact when undoing past the comme
   // Redo in the comment field still restores the undone comment text.
   await userEvent.keyboard("{ControlOrMeta>}{Shift>}z{/Shift}{/ControlOrMeta}");
   await expect.element(comment).toHaveValue("ab");
+});
+
+it.each([
+  ["with the space Cite leaves", " "],
+  ["without a space", ""],
+])("puts the caret on its own line below a quote %s", async (_, space) => {
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  const prompt = `${serializeAssistantCitation(citation)}${space}`;
+  await using screen = await render(
+    <Composer question={false} editorRef={editorRef} initialPrompt={prompt} />,
+  );
+  const status = screen.getByRole("status");
+  const { editor } = page.getByTestId("composer-editor").element() as TiptapEditorHTMLElement;
+  if (!editor) throw new Error("Composer editor did not mount");
+  await act(async () => editorRef.current?.focusAtEnd());
+
+  const line = editor.view.dom.querySelector("p")!.getBoundingClientRect();
+  const quote = editor.view.dom
+    .querySelector("[data-composer-citation-chip]")!
+    .getBoundingClientRect();
+  const caret = editor.view.coordsAtPos(editor.state.selection.head);
+  expect(caret.left).toBeCloseTo(line.left, 0);
+  expect(caret.top).toBeGreaterThanOrEqual(quote.bottom);
+  expect(caret.bottom - caret.top).toBeLessThan(quote.height);
+
+  await userEvent.keyboard("{Backspace}");
+  await expect.element(status).toHaveAttribute("data-prompt", "");
+  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  await expect.element(status).toHaveAttribute("data-prompt", prompt);
+  await userEvent.keyboard("x");
+  await expect.element(status).toHaveAttribute("data-prompt", `${prompt}x`);
+});
+
+it("types between stacked quotes and steps over each quote with its space", async () => {
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  const source = serializeAssistantCitation(citation);
+  await using screen = await render(
+    <Composer question={false} editorRef={editorRef} initialPrompt={`${source} ${source} `} />,
+  );
+  const status = screen.getByRole("status");
+  await act(async () => editorRef.current?.focusAtEnd());
+
+  await userEvent.keyboard("{ArrowLeft}x");
+  await expect.element(status).toHaveAttribute("data-prompt", `${source} x${source} `);
+  await userEvent.keyboard("{Backspace}{ArrowLeft}y");
+  await expect.element(status).toHaveAttribute("data-prompt", `y${source} ${source} `);
 });

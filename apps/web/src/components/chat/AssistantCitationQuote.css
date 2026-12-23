@@ -1,14 +1,20 @@
 /* Citations as quote lines. In the composer a quote sits inside the prompt with its comment
    under it as prompt text; a sent message shows the same quote. No accent color anywhere. */
 
-/* The quote fills its line, so the space Cite leaves after it hangs at the line end and the
-   prompt continues below. Stacked quotes follow each other without blank lines. */
+/* The quote fills its line and the text after it starts a new one. Stacked quotes follow each
+   other without blank lines. */
 .composer-tiptap span.react-renderer.composer-citation-node {
   display: inline-flex;
   flex-direction: column;
   width: 100%;
   min-width: 0;
   vertical-align: top;
+}
+.composer-citation-line-end {
+  display: block;
+}
+.composer-citation-space {
+  display: none;
 }
 
 [data-citation-quote="item"] {
