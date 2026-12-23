@@ -76,7 +76,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   if (envLocked || forceNewWorktree) {
     const lockedRow = (
       <span
-        className="inline-flex h-7 min-w-0 items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
+        className="inline-flex h-7 min-w-0 items-center gap-1.5 border border-transparent px-1.5 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
         data-composer-context-control
       >
         {activeWorktreePath ? (
@@ -161,7 +161,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             <T>Workspace</T>
           </SelectGroupLabel>
           <SelectItem value="local">
-            <span className="inline-flex items-center gap-2">
+            <span className="flex items-center gap-2">
               {activeWorktreePath ? (
                 <FolderGitIcon className="size-4" />
               ) : (
@@ -171,7 +171,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             </span>
           </SelectItem>
           <SelectItem value="worktree">
-            <span className="inline-flex items-center gap-2">
+            <span className="flex items-center gap-2">
               <FolderGit2Icon className="size-4" />
               {resolveEnvModeLabel("worktree", m)}
             </span>

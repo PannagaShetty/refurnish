@@ -304,15 +304,15 @@
   /* With attachments the body shares the card's columns (subgrid): the prompt spans them all on
      top, and the chip row (ComposerAttachmentStrip.css) takes the middle column of the bottom
      row, the space the + button and the actions leave, so chips can never run under either.
-     9px under the 30px row centers it on the 32px buttons. Display, rows, wrapping and margins
+     Chips are as tall as the 32px buttons beside them. Display, rows, wrapping and margins
      are !important because a saved theme that carries the earlier tray layout sets them too. */
   &:has([data-composer-attachments]) [data-chat-composer-body] {
     display: grid !important;
     grid-template-columns: subgrid;
-    grid-template-rows: auto 30px;
+    grid-template-rows: auto 32px;
     align-content: end;
     row-gap: 6px;
-    padding-bottom: 9px !important;
+    padding-bottom: 8px !important;
     & > * {
       grid-column: 1 / -1;
     }
@@ -322,7 +322,7 @@
     & > [data-composer-attachments] {
       grid-area: 2 / 2 !important;
       flex-wrap: nowrap !important;
-      height: 30px;
+      height: 32px;
       margin: 0 6px !important;
     }
   }
@@ -681,6 +681,13 @@
   [data-composer-label-motion] {
     opacity: 1 !important;
   }
+}
+/* A sent message locks the workspace; its icon stays where the draft's control had it. */
+[data-slot="composer-context-strip"][data-workspace-summary]
+  [data-slot="popover-trigger"][data-composer-context-control] {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
 }
 /* Icon-only workspace control and branch read as one chip: workspace icon, then branch name. */
 [data-slot="composer-context-strip"]:is(

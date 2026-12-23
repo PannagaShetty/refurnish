@@ -62,7 +62,7 @@
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  height: 30px;
+  height: 32px;
   padding: 0 4px;
   border-radius: 10px;
   background: var(--chip-fill);
@@ -199,12 +199,39 @@
   background: var(--chip-fill-hover);
   color: var(--foreground);
 }
-/* Remove appears on hover and focus, and always where there is no hover. */
+/* Remove appears on hover and focus over the faded end of the chip, so no chip changes width. It
+   always shows where there is no hover and beside a warning or another action. */
 [data-composer-chip-remove] {
   display: none;
 }
-[data-composer-chip]:is(:hover, :focus-within) [data-composer-chip-remove] {
+@media (pointer: fine) {
+  [data-composer-chip]:is(:hover, :focus-within) > [data-composer-chip-remove] {
+    display: flex;
+    position: absolute;
+    inset-inline-end: 6px;
+  }
+  [data-composer-chip]:is(:hover, :focus-within) > :has(+ [data-composer-chip-remove]) {
+    mask-image: linear-gradient(
+      var(--chip-fade-direction),
+      #000 calc(100% - 36px),
+      transparent calc(100% - 20px)
+    );
+  }
+}
+[data-composer-chip]:has(
+    [data-composer-chip-warning],
+    [data-slot="button"]:not([data-composer-chip-remove])
+  )
+  > [data-composer-chip-remove] {
   display: flex;
+  position: static;
+}
+[data-composer-chip]:has(
+    [data-composer-chip-warning],
+    [data-slot="button"]:not([data-composer-chip-remove])
+  )
+  > :has(+ [data-composer-chip-remove]) {
+  mask-image: none;
 }
 @media (pointer: coarse) {
   [data-composer-chip-remove] {
@@ -223,7 +250,7 @@
   flex: none;
   margin: 0;
   width: 202px;
-  height: 30px;
+  height: 32px;
   padding: 2px;
   gap: 6px;
   border: 0;
