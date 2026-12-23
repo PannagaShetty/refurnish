@@ -80,7 +80,7 @@ export function WizardSteps({
   const Step = onStepChange ? "button" : "div";
   return (
     <ol
-      className="flex min-w-0 items-center gap-1.5 pt-1 pb-1.5 text-body"
+      className="flex min-w-0 items-center gap-1.5 pt-1 text-body"
       role="list"
       aria-label={gt`Setup progress`}
     >
@@ -128,7 +128,10 @@ export function WizardPanel({
   readonly className?: string;
 }) {
   return (
-    <div data-slot="dialog-panel" className="flex min-h-0 min-w-0 flex-col border-t border-line">
+    <div
+      data-slot="dialog-panel"
+      className="mt-1.5 flex min-h-0 min-w-0 flex-col border-t border-line"
+    >
       <ScrollArea observeContent>
         <div className={cn("p-4 [&_[data-slot=settings-row]]:px-0", className)}>
           <AnimatedHeight holdHeight={holdHeight}>{children}</AnimatedHeight>
