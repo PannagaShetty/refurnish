@@ -332,7 +332,7 @@ export function SidebarThreadGroup(props: {
   tint: ProjectIconColor | undefined;
 }) {
   const gt = useGT();
-  const { group, active, collapsed, members, id, section } = props.outline;
+  const { group, active, collapsed, members, rows, id, section } = props.outline;
   const settled = section === "settled";
   const snoozed = section === "snoozed";
   // The unread results of a group in Needs you: a count and the mark, and no actions of its own.
@@ -355,12 +355,13 @@ export function SidebarThreadGroup(props: {
     ? snoozeWakeLabel(props.outline.sharedWakeAt, { now: props.snoozeNow }, m)
     : null;
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
-  // Open or closed, the mark is the same, and it covers members listed in Needs you.
-  const headingStatus = resolveHeadingStatus(
-    members,
-    localLastVisitedAtById,
-    useUnreadExpiredBefore(),
-  );
+  const unreadExpiredBefore = useUnreadExpiredBefore();
+  // The mark covers members listed in Needs you. An unread mark is left to the row that shows it.
+  const memberStatus = resolveHeadingStatus(members, localLastVisitedAtById, unreadExpiredBefore);
+  const headingStatus =
+    collapsed || rows.length < members.length || memberStatus?.unread !== true
+      ? memberStatus
+      : null;
   const status = headingStatus
     ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
     : bundle
