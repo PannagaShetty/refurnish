@@ -9,6 +9,8 @@ import {
 } from "react";
 
 import { cn } from "~/lib/utils";
+import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { useSidebarStageBackdropVariant } from "../SidebarStageBackdrop";
 import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -53,6 +55,7 @@ export function SidebarThreadHeader({
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
   const history = useSearchQueryHistoryStore();
+  const onBackdrop = useSidebarStageBackdropVariant(useEnvironmentIdentificationMode()) !== null;
   const resultsVisible = isSearching && searchResultCount > 0;
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists = resultsVisible && activeSearchResultIndex < searchResultCount;
@@ -64,6 +67,7 @@ export function SidebarThreadHeader({
     <div
       data-inbox-tools
       data-searching={isSearching || undefined}
+      data-on-backdrop={onBackdrop || undefined}
       className="relative z-20 flex shrink-0 items-center [-webkit-app-region:no-drag]"
     >
       <div

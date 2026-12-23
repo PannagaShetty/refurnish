@@ -60,7 +60,8 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   return (
     <div
       className={cn(
-        "relative flex h-[var(--workspace-topbar-height)] min-w-0 flex-1 flex-row items-center",
+        // Not positioned: the backdrop fills the whole header row, behind the thread tools beside this.
+        "flex h-[var(--workspace-topbar-height)] min-w-0 flex-1 flex-row items-center",
         isElectron && "drag-region",
       )}
     >

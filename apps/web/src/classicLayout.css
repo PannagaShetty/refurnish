@@ -826,6 +826,16 @@
     display: none;
   }
 }
+/* Light on the artwork like the titlebar controls beside them. The open search field has its own surface. */
+[data-inbox-tools][data-on-backdrop]:not([data-searching]):not(
+    :has([data-inbox-search]:focus-within, [data-inbox-search] button[aria-expanded="true"])
+  ) {
+  --sidebar-icon-color: rgb(255 255 255 / 90%);
+  --contrast-sidebar-muted-foreground: rgb(255 255 255 / 90%);
+  --contrast-sidebar-foreground: #fff;
+  --contrast-sidebar-row-hover: rgb(255 255 255 / 10%);
+  --contrast-sidebar-row-active: rgb(255 255 255 / 10%);
+}
 @media (min-width: 768px) {
   [data-app-sidebar][data-has-history-controls="true"] {
     --sidebar-header-content-left: calc(
@@ -841,6 +851,7 @@
   inset-inline: var(--sidebar-header-content-left, var(--workspace-titlebar-content-left, 2.75rem))
     0.5rem;
   background: var(--sidebar);
+  border-radius: var(--radius-md);
   > :not([data-inbox-search]) {
     display: none;
   }
