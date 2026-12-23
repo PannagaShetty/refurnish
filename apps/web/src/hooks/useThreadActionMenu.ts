@@ -152,7 +152,6 @@ export function useThreadActionMenu(input: {
     };
     const isRegeneratingTitle = thread.titleRegeneration != null;
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId, m);
-    const groups = joinableGroups([thread]);
     // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
     const wasPoppedOut = isThreadPoppedOut(threadRef);
     const items = buildThreadActionMenuItems(
@@ -164,7 +163,7 @@ export function useThreadActionMenu(input: {
         canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
         isPoppedOut: wasPoppedOut,
         canRename: onStartRename !== undefined,
-        ...(groups ? { grouped: !!thread.group, groups } : {}),
+        ...(joinableGroups([thread]) ? { grouped: !!thread.group } : {}),
         branch: thread.branch ?? null,
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
@@ -184,6 +183,7 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+        confirmsDelete: confirmThreadDelete,
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -220,12 +220,6 @@ export function useThreadActionMenu(input: {
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result), m);
         }
-        return;
-      }
-      if (action.startsWith("group:")) {
-        // Read again: a group can be renamed or removed while the menu is open.
-        const group = joinableGroups([thread])?.find((g) => g.id === action.slice("group:".length));
-        if (group) void setThreadGroups([{ thread, group }]);
         return;
       }
       const reportFailure = async (

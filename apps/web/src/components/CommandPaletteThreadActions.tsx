@@ -24,6 +24,7 @@ import {
   TimerIcon,
   Trash2Icon,
 } from "~/classicIcons";
+import { msg, useMessages, type Msg } from "gt-react";
 
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import {
@@ -65,6 +66,19 @@ const SKIPPED: ReadonlySet<ThreadActionMenuId> = new Set([
   "copy-thread",
 ]);
 
+// Palette rows stand on their own, so these say what they act on. The thread's own menu need not.
+const TITLES: Partial<Record<ThreadActionMenuId, string | Msg>> = {
+  pin: msg("Pin thread"),
+  unpin: msg("Unpin thread"),
+  settle: msg("Settle thread"),
+  unsettle: msg("Un-settle thread"),
+  unsnooze: msg("Wake thread"),
+  archive: msg("Archive thread"),
+};
+
+// Submenus that only shorten the thread menu. The palette lists what they hold.
+const FLATTENED: ReadonlySet<ThreadActionMenuId> = new Set(["organize", "hand-off"]);
+
 const SEARCH_TERMS: Partial<Record<ThreadActionMenuId, ReadonlyArray<string>>> = {
   popout: ["popout", "pop out", "detach", "window", "new window", "main window"],
 };
@@ -74,6 +88,7 @@ export function useCommandPaletteThreadActions(input: {
   readonly threadRef: ScopedThreadRef | null;
   readonly projectCwd: string | null;
 }): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> {
+  const m = useMessages();
   const { readMenu } = useThreadActionMenu({ ...input, canShareWithGuest: false });
   const menu = readMenu();
   if (!menu) return [];
@@ -83,10 +98,11 @@ export function useCommandPaletteThreadActions(input: {
   ): CommandPaletteActionItem | CommandPaletteSubmenuItem | null => {
     if (SKIPPED.has(item.id)) return null;
     const Icon = item.icon ? ICONS[item.icon] : undefined;
+    const title = TITLES[item.id];
     const shared = {
       value: `thread-action:${item.id}`,
       searchTerms: [...(SEARCH_TERMS[item.id] ?? [])],
-      title: item.label,
+      title: title ? m(title) : item.label,
       icon: Icon ? <Icon className={ITEM_ICON_CLASS} /> : null,
       ...(item.detail ? { description: item.detail } : {}),
       ...(item.disabled ? { disabled: true } : {}),
@@ -121,5 +137,7 @@ export function useCommandPaletteThreadActions(input: {
     };
   };
 
-  return menu.items.flatMap((item) => toPaletteItem(item) ?? []);
+  return menu.items
+    .flatMap((item) => (FLATTENED.has(item.id) ? (item.children ?? []) : [item]))
+    .flatMap((item) => toPaletteItem(item) ?? []);
 }

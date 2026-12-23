@@ -19,6 +19,7 @@ const baseState: ThreadActionMenuState = {
   isRegeneratingTitle: false,
   isRunning: false,
   hasCompletedRun: true,
+  confirmsDelete: true,
   supports: {
     settlement: true,
     autoSettleOptOut: true,
@@ -45,21 +46,21 @@ describe("buildThreadActionMenuItems", () => {
       const expected = reversed
         ? [
             "unpin",
-            "unsettle",
             "unsnooze",
+            "unsettle",
+            "auto-settle",
             "rename",
             "regenerate-title",
-            "auto-settle",
             "archive",
             "delete",
           ]
         : [
             "pin",
-            "settle",
             "snooze",
+            "settle",
+            "auto-settle",
             "rename",
             "regenerate-title",
-            "auto-settle",
             "archive",
             "delete",
           ];
@@ -95,7 +96,6 @@ describe("buildSidebarThreadMenuItems", () => {
       canShareWithGuest: true,
       canContinueElsewhere: true,
       canMoveWorkspace: true,
-      confirmsDelete: true,
     });
     const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
       list.flatMap((item) => [
