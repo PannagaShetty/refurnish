@@ -332,7 +332,12 @@ export function createSidebarSortingStrategy(input: {
     const grouped = groups.active.filter((item) => item.group !== undefined);
     marker("pinned-header");
     projected.push(...groups.pinned);
-    if (liveStart >= 0) projected.push(...items.slice(liveStart, divider));
+    // The rows of a closed group in Needs you mount nothing, so they take no room.
+    if (liveStart >= 0) {
+      projected.push(
+        ...items.slice(liveStart, divider).filter((item) => item.kind !== "thread" || !item.hidden),
+      );
+    }
     marker("pinned-divider");
     if (groupsHeader && grouped.length > 0) marker("groups-header");
     projected.push(...grouped);

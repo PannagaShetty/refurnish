@@ -2249,6 +2249,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         : childAsk
           ? `${childAsk.child} · ${childAsk.text}`
           : ownAsk?.trim() || reason?.trim() || projectLine || statusWord;
+    // The group's name says more than its project, so with nothing else to say it stands alone.
+    const detailText = props.groupName && detail === projectLine ? null : detail;
     const machineLabel = props.hidesEnvironment ? null : props.environmentLabel;
     // The end of the second line names a remote machine. The thread's pull request and issues take
     // its place while the row is hovered or focused, without their colors (classicLayout.css).
@@ -2369,12 +2371,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     <>
                       <span
                         data-row-group
-                        className="max-w-2/5 shrink-0 truncate"
+                        className={cn("shrink-0 truncate", detailText ? "max-w-2/5" : "max-w-full")}
                         dir={textDirection(props.groupName)}
                       >
                         {props.groupName}
                       </span>
-                      <span aria-hidden>·</span>
+                      {detailText ? <span aria-hidden>·</span> : null}
                     </>
                   ) : null}
                   {childAsk ? (
@@ -2391,11 +2393,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         {childAsk.text}
                       </span>
                     </span>
-                  ) : (
-                    <span className="min-w-0 truncate" dir={textDirection(detail)}>
-                      {detail}
+                  ) : detailText ? (
+                    <span className="min-w-0 truncate" dir={textDirection(detailText)}>
+                      {detailText}
                     </span>
-                  )}
+                  ) : null}
                   {machineLabel !== null || prBadge || issueBadge ? (
                     <span
                       data-inbox-row-end

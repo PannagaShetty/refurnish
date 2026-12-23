@@ -617,6 +617,44 @@ describe("sidebar drag projection", () => {
     expect(pinned.get("b")!.y).toBeLessThan(0);
   });
 
+  it("gives the hidden rows of a closed group in Needs you no room while dragging", () => {
+    const items: SidebarListItem[] = [
+      pinnedHeader,
+      marker("needs-header"),
+      { kind: "group", key: "bundle", section: "active", group: "G" },
+      { kind: "thread", key: "done-1", section: "active", group: "G", hidden: true },
+      { kind: "thread", key: "done-2", section: "active", group: "G", hidden: true },
+      divider,
+      marker("groups-header"),
+      ...groupRows("G", "active", ["g1"]),
+      marker("idle-header"),
+      thread("a", "active"),
+      thread("b", "active"),
+      settledHeader,
+    ];
+    const isHidden = (item: SidebarListItem) => item.kind === "thread" && item.hidden === true;
+    const mounted = items.filter((item) => !isHidden(item));
+    const args = layout(mounted, "a", "g1");
+    const rects: typeof args.rects = Array(items.length);
+    for (const [index, item] of mounted.entries()) rects[items.indexOf(item)] = args.rects[index]!;
+    const strategy = createSidebarSortingStrategy({
+      items,
+      settledOrder: [],
+      settledExpanded: true,
+    });
+    const indexOf = (id: string) => items.findIndex((item) => sidebarListItemId(item) === id);
+    const at = (id: string) =>
+      strategy({
+        ...args,
+        rects,
+        activeIndex: indexOf("a"),
+        overIndex: indexOf("g1"),
+        index: indexOf(id),
+      })?.y;
+    expect(["bundle", sidebarMarkerId("groups-header"), "heading:G"].map(at)).toEqual([0, 0, 0]);
+    expect(["g1", sidebarMarkerId("idle-header"), "b"].map(at)).toEqual([83, 83, 0]);
+  });
+
   // regression: #52953 a group drag counted an empty shelf's hint and lifted the bottom shelves
   it("keeps bottom-pinned shelves in place while a group moves", () => {
     const items: SidebarListItem[] = [
