@@ -2,9 +2,15 @@ import type { ConfirmDialogOptions, ConfirmDialogVariant } from "@t3tools/contra
 
 import { useThreadPopoutStore } from "./threadPopoutStore";
 
+export interface AppConfirmDialogOptions extends ConfirmDialogOptions {
+  /** The confirm button's verb, such as Delete. Defaults to Confirm. */
+  readonly confirmLabel?: string;
+}
+
 type Confirmation = {
   readonly message: string;
   readonly variant: ConfirmDialogVariant;
+  readonly confirmLabel: string | undefined;
   readonly initialFocus: ConfirmDialogOptions["initialFocus"];
 };
 
@@ -27,8 +33,8 @@ function createConfirmDialogQueue() {
   function showNext() {
     const next = pending[0];
     if (!next) return publish(idleState);
-    const { message, variant, initialFocus } = next;
-    publish({ status: "confirming", message, variant, initialFocus });
+    const { message, variant, confirmLabel, initialFocus } = next;
+    publish({ status: "confirming", message, variant, confirmLabel, initialFocus });
   }
 
   function reset() {
@@ -45,12 +51,13 @@ function createConfirmDialogQueue() {
         if (listeners.delete(listener) && listeners.size === 0) reset();
       };
     },
-    request(message: string, options?: ConfirmDialogOptions) {
+    request(message: string, options?: AppConfirmDialogOptions) {
       if (listeners.size === 0) return undefined;
       return new Promise<boolean>((resolve) => {
         pending.push({
           message,
           variant: options?.variant ?? "default",
+          confirmLabel: options?.confirmLabel,
           initialFocus: options?.initialFocus,
           resolve,
         });
@@ -92,7 +99,7 @@ function workingWindow() {
 /** Undefined means no themed host is available. */
 export function requestConfirmDialog(
   message: string,
-  options?: ConfirmDialogOptions,
+  options?: AppConfirmDialogOptions,
   view = workingWindow(),
 ): Promise<boolean> | undefined {
   if (view?.closed) return undefined;

@@ -1,26 +1,27 @@
-import type {
-  ConfirmDialogOptions,
-  ContextMenuItem,
-  ContextMenuSource,
-  LocalApi,
-} from "@t3tools/contracts";
+import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts";
 import { getMessages, msg } from "gt-react";
 
 import { isWebUrl } from "./browser/webUrl";
-import { requestConfirmDialog } from "./confirmDialog";
+import { requestConfirmDialog, type AppConfirmDialogOptions } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
 
-let cachedApi: LocalApi | undefined;
+export interface AppLocalApi extends LocalApi {
+  readonly dialogs: Omit<LocalApi["dialogs"], "confirm"> & {
+    readonly confirm: (message: string, options?: AppConfirmDialogOptions) => Promise<boolean>;
+  };
+}
 
-export function createLocalApi(): LocalApi {
+let cachedApi: AppLocalApi | undefined;
+
+export function createLocalApi(): AppLocalApi {
   return {
     dialogs: {
       pickFolder: async (options) => {
         if (!window.desktopBridge) return null;
         return window.desktopBridge.pickFolder(options);
       },
-      confirm: async (message, options?: ConfirmDialogOptions) => {
+      confirm: async (message, options) => {
         return requestConfirmDialog(message, options) ?? false;
       },
     },
@@ -91,7 +92,7 @@ export function createLocalApi(): LocalApi {
   };
 }
 
-export function readLocalApi(): LocalApi | undefined {
+export function readLocalApi(): AppLocalApi | undefined {
   if (typeof window === "undefined") return undefined;
   if (cachedApi) return cachedApi;
 
@@ -99,7 +100,7 @@ export function readLocalApi(): LocalApi | undefined {
   return cachedApi;
 }
 
-export function ensureLocalApi(): LocalApi {
+export function ensureLocalApi(): AppLocalApi {
   const api = readLocalApi();
   if (!api) {
     throw new Error("Local API not found");

@@ -431,7 +431,10 @@ export default function WorkflowDefinitionEditor({
   const removeFile = async (target: string) => {
     const confirmed = await (requestConfirmDialog(
       gt`Delete ${{ file: target }}? The workflows it defines can no longer be started.`,
-      { variant: "destructive" },
+      {
+        variant: "destructive",
+        confirmLabel: gt({ context: "verb, delete the workflow file" })`Delete`,
+      },
     ) ?? Promise.resolve(false));
     if (!confirmed) return false;
     const result = await remove({ environmentId, input: { name: target } });
