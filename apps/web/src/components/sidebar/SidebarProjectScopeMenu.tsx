@@ -10,7 +10,6 @@ import { CheckIcon, FolderIcon, FolderPlusIcon, SettingsIcon } from "~/classicIc
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type ReactNode,
   useReducer,
   useRef,
   useState,
@@ -48,18 +47,11 @@ function identityKey(value: string) {
   return value;
 }
 
-function ProjectScopeRowIcon(props: {
-  readonly isSelected: boolean;
-  readonly children: ReactNode;
-}) {
+/** The far-right column of every row: a check on what the sidebar shows, and the shared row height. */
+function ProjectScopeRowCheck(props: { readonly isSelected: boolean }) {
   return (
-    <span className="relative flex shrink-0">
-      {props.children}
-      {props.isSelected ? (
-        <span className="pointer-events-none absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-full bg-primary ring-2 ring-popover">
-          <CheckIcon className="size-2 text-primary-foreground" strokeWidth={4} aria-hidden />
-        </span>
-      ) : null}
+    <span className="grid size-7 shrink-0 place-items-center sm:size-6">
+      {props.isSelected ? <CheckIcon aria-hidden className="size-3.5" /> : null}
     </span>
   );
 }
@@ -354,9 +346,8 @@ export function SidebarProjectScopeMenu({
                   value={key}
                 >
                   <FolderPlusIcon className="size-4 shrink-0" />
-                  <span className="min-w-0 truncate text-sm">{label}</span>
-                  {/* Keeps "Add project" as tall as the project rows. */}
-                  <span className="ml-auto size-7 shrink-0 sm:size-6" />
+                  <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
+                  <ProjectScopeRowCheck isSelected={false} />
                 </ComboboxItem>
               );
             }
@@ -373,26 +364,26 @@ export function SidebarProjectScopeMenu({
                 hideIndicator
                 value={key}
                 aria-selected={isSelected}
-                // The icon badge marks selection; Base UI's single value would shade one row.
+                // The check marks selection; Base UI's single value would shade one row.
                 data-selected={undefined}
                 onContextMenu={(event) => {
                   if (project) handleProjectSettings(event, project);
                 }}
               >
-                <ProjectScopeRowIcon isSelected={isSelected}>
-                  {project ? (
-                    <ProjectFavicon
-                      project={project}
-                      fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
-                      className="size-4 shrink-0"
-                      defer
-                    />
-                  ) : (
-                    <FolderIcon className="size-4 shrink-0" />
-                  )}
-                </ProjectScopeRowIcon>
+                {project ? (
+                  <ProjectFavicon
+                    project={project}
+                    fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
+                    className="size-4 shrink-0"
+                    defer
+                  />
+                ) : (
+                  <FolderIcon className="size-4 shrink-0" />
+                )}
                 <span
-                  className="min-w-0 truncate text-sm"
+                  className={
+                    project ? "min-w-0 truncate text-sm" : "min-w-0 flex-1 truncate text-sm"
+                  }
                   dir={project ? textDirection(label) : undefined}
                 >
                   {label}
@@ -432,10 +423,8 @@ export function SidebarProjectScopeMenu({
                       </Button>
                     }
                   />
-                ) : (
-                  // Keeps "All projects" as tall as the project rows.
-                  <span className="ml-auto size-7 shrink-0 sm:size-6" />
-                )}
+                ) : null}
+                <ProjectScopeRowCheck isSelected={isSelected} />
               </ComboboxItem>
             );
           }}
