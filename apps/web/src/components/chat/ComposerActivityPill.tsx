@@ -36,6 +36,7 @@ import {
   memo,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -630,6 +631,24 @@ export function ComposerActivityPill({
     expanded &&
     detail &&
     (!voiceFace || (!!attention && !question && !cardShown));
+  // What someone opened to look at closes on a press anywhere else. A question, an approval or a
+  // request stays, so reading the thread never hides what waits for an answer.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const closesOnOutsidePress = open && !questionId && !cardShown && !approval && !attention;
+  const closeOnOutsidePress = useEffectEvent((event: PointerEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element) || frameRef.current?.contains(target)) return;
+    // Its own menus and tooltips render in portals.
+    if (target.closest("[data-base-ui-portal]")) return;
+    setToggle({ key, open: false });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for presses outside the open panel
+  useEffect(() => {
+    const ownerDocument = frameRef.current?.ownerDocument;
+    if (!closesOnOutsidePress || !ownerDocument) return;
+    ownerDocument.addEventListener("pointerdown", closeOnOutsidePress, true);
+    return () => ownerDocument.removeEventListener("pointerdown", closeOnOutsidePress, true);
+  }, [closesOnOutsidePress]);
   const dictating = voice !== null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer retires a finished turn after its last live event
   useLayoutEffect(() => {
@@ -825,7 +844,12 @@ export function ComposerActivityPill({
       data-chat-composer-dictation-pill={showVoice ? "true" : undefined}
       style={parked ? { display: "none" } : undefined}
     >
-      <div data-activity="frame" data-expanded={open || stashOpen} inert={!visible || parked}>
+      <div
+        ref={frameRef}
+        data-activity="frame"
+        data-expanded={open || stashOpen}
+        inert={!visible || parked}
+      >
         <div
           ref={measurePill}
           data-activity="inner"
