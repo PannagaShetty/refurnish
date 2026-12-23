@@ -2,8 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { CheckIcon, ChevronDownIcon } from "~/classicIcons";
+import { ChevronDownIcon } from "~/classicIcons";
 import { useState } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
@@ -38,7 +37,7 @@ import { Dialog } from "../ui/dialog";
 import { Badge } from "../ui/badge";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
-import { RadioGroup } from "../ui/radio-group";
+import { RadioCard, RadioGroup } from "../ui/radio-group";
 import { toastManager } from "../ui/toast";
 import { providerClients } from "./providerDriverMeta";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
@@ -102,8 +101,7 @@ function ProviderOptionGrid({
   readonly value: ProviderDriverKind;
   readonly disabled: boolean;
   readonly onValueChange: (value: string) => void;
-  readonly "aria-label"?: string;
-  readonly "aria-labelledby"?: string;
+  readonly "aria-label": string;
 }) {
   return (
     <RadioGroup
@@ -114,31 +112,19 @@ function ProviderOptionGrid({
       className="grid grid-cols-1 sm:grid-cols-2"
     >
       {options.map((option) => (
-        <RadioPrimitive.Root
-          key={option.driverKind}
-          value={option.driverKind}
-          className="relative flex cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-3 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
-        >
+        <RadioCard key={option.driverKind} value={option.driverKind}>
           <ProviderInstanceIcon
             driverKind={option.driverKind}
             displayName={option.label}
             iconClassName="size-4"
           />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-            {option.label}
-          </span>
-          <RadioPrimitive.Indicator
-            className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
-            aria-hidden
-          >
-            <CheckIcon className="size-3.5 shrink-0" />
-          </RadioPrimitive.Indicator>
+          <span className="min-w-0 truncate font-medium">{option.label}</span>
           {option.badgeLabel ? (
             <Badge variant="warning" size="sm">
               {option.badgeLabel}
             </Badge>
           ) : null}
-        </RadioPrimitive.Root>
+        </RadioCard>
       ))}
     </RadioGroup>
   );
@@ -501,15 +487,12 @@ export function AddProviderInstanceDialog({
           <>
             <WizardPanel className={cn(isAcpRegistry && wizardStep === identityStep && "min-h-72")}>
               <div className={cn("grid gap-2", wizardStep !== 0 && "hidden")}>
-                <div id="add-instance-driver-label" className="text-sm font-medium text-foreground">
-                  {gt({ context: "wizard step" })`Provider`}
-                </div>
                 <ProviderOptionGrid
                   options={featuredDriverOptions}
                   value={driver}
                   disabled={isPreparingRegistryAgent}
                   onValueChange={selectDriver}
-                  aria-labelledby="add-instance-driver-label"
+                  aria-label={gt({ context: "wizard step" })`Provider`}
                 />
                 <MultipleAccountsNote environmentId={environmentId} driver={driver} />
                 {offerChatGptAccount &&
@@ -518,7 +501,7 @@ export function AddProviderInstanceDialog({
                   <Button
                     variant="ghost-muted"
                     size="xs"
-                    className="w-fit"
+                    className="-ms-2 w-fit"
                     onClick={() => setAddingChatGptAccount(true)}
                   >
                     <T>Connect a ChatGPT account instead</T>
@@ -528,7 +511,7 @@ export function AddProviderInstanceDialog({
 
               {wizardStep === 0 && (moreDriverOptions.length > 0 || acpRegistryAllowed) ? (
                 <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
-                  <div className="flex pt-2">
+                  <div className="-ms-2 flex pt-2">
                     <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
                       {showMoreProviders ? gt`Show less` : gt`Show more`}
                       <ChevronDownIcon

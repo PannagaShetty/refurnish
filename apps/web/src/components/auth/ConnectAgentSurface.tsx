@@ -8,7 +8,6 @@ import {
   parseMcpApprovalCode,
 } from "@t3tools/contracts";
 import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 import { EyeIcon, type LucideIcon } from "~/classicIcons";
 import type * as Context from "effect/Context";
@@ -21,7 +20,6 @@ import type { MessageResolver } from "../../i18n/messages";
 
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
-import { cn } from "~/lib/utils";
 import {
   agentRedirectUrl,
   resolveApprovalDecision,
@@ -31,7 +29,7 @@ import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { RadioGroup } from "../ui/radio-group";
+import { RadioCard, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 
@@ -381,7 +379,6 @@ export function McpConsent({
                 <AccessOption
                   key={option}
                   access={option}
-                  selected={option === access}
                   disabledReason={ceilingReason(details, option, messages)}
                 />
               ))}
@@ -454,12 +451,10 @@ function ceilingReason(
 /** One access level in a radio group; `description` replaces the level's own, null hides it. */
 export function AccessOption({
   access,
-  selected,
   disabledReason,
   description,
 }: {
   readonly access: AuthMcpClientAccess;
-  readonly selected: boolean;
   readonly disabledReason: string | undefined;
   readonly description?: string | null;
 }) {
@@ -469,30 +464,18 @@ export function AccessOption({
     disabledReason ??
     (description === undefined ? messages(accessConfig[access].description) : description);
   return (
-    <RadioPrimitive.Root
+    <RadioCard
       value={access}
       disabled={disabledReason !== undefined}
-      className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
-        "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-        selected
-          ? "border-primary bg-background ring-2 ring-inset ring-primary/25 dark:border-transparent dark:bg-primary/10 dark:ring-1 dark:ring-primary/30"
-          : "border-border bg-background hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
-      )}
+      className="items-start [&>svg]:mt-px"
     >
-      <Icon
-        aria-hidden
-        className={cn(
-          "mt-0.5 size-4 shrink-0",
-          selected ? "text-primary" : "text-muted-foreground",
-        )}
-      />
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0">
-        <span className="block text-sm font-medium text-foreground">{messages(label)}</span>
+        <span className="block font-medium">{messages(label)}</span>
         {detail === null ? null : (
           <span className="block text-xs text-muted-foreground">{detail}</span>
         )}
       </span>
-    </RadioPrimitive.Root>
+    </RadioCard>
   );
 }

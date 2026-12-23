@@ -1,6 +1,7 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 
+import { CheckIcon } from "~/classicIcons";
 import { cn } from "~/lib/utils";
 
 function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
@@ -31,4 +32,23 @@ function Radio({ className, ...props }: RadioPrimitive.Root.Props) {
   );
 }
 
-export { RadioGroup, Radio, Radio as RadioGroupItem };
+/** One choice drawn as a card: a fill and a trailing check mark the picked one. */
+function RadioCard({ className, children, ...props }: RadioPrimitive.Root.Props) {
+  return (
+    <RadioPrimitive.Root
+      className={cn(
+        "relative flex min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-body text-foreground outline-none ring-1 ring-inset ring-line hover:bg-fill-hover focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-fill-active data-disabled:cursor-not-allowed data-disabled:opacity-64",
+        className,
+      )}
+      data-slot="radio-card"
+      {...props}
+    >
+      {children}
+      <RadioPrimitive.Indicator aria-hidden className="ms-auto flex shrink-0">
+        <CheckIcon className="size-4" />
+      </RadioPrimitive.Indicator>
+    </RadioPrimitive.Root>
+  );
+}
+
+export { RadioGroup, Radio, RadioCard, Radio as RadioGroupItem };
