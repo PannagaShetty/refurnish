@@ -238,7 +238,7 @@ describe("IssuesPage selection", () => {
     expect(writeText).toHaveBeenCalledWith("https://github.com/owner/repo/issues/7");
   });
 
-  it("reads an issue assigned to you at full strength, and every other one as a quiet line", async () => {
+  it("says when an issue is assigned to you, and its state when it is more than open", async () => {
     using setupState = setup();
     const page = issuePage("7", "Selected issue", "next");
     const base = page.entries[0]!;
@@ -279,7 +279,7 @@ describe("IssuesPage selection", () => {
     await expect.element(screen.getByText("Assigned to you")).toBeVisible();
     const rows = [...document.querySelectorAll<HTMLElement>("[data-issue-row]")];
     expect(rows.map((row) => row.dataset.issueRow)).toEqual(["needs", "quiet", "quiet"]);
-    // A quiet row names its state only when it is more than plainly open.
+    // Every row carries its state mark; only a state beyond plainly open is also a word.
     expect(rows[1]!.textContent).not.toContain("Open");
     expect(rows[2]!.textContent).toContain("Closed");
   });

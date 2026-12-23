@@ -1,12 +1,10 @@
 import type {
   PullRequestActor,
-  PullRequestLabel,
   PullRequestMergeability,
   PullRequestState,
 } from "@t3tools/contracts";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { TagIcon } from "~/classicIcons";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { RelativeTime } from "~/components/RelativeTime";
@@ -23,120 +21,10 @@ export const PULL_REQUEST_ROW_CLASS =
   "group/pr-row flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left";
 
 export const PULL_REQUEST_PAGE_ROW_CLASS =
-  "min-w-0 flex-1 cursor-pointer px-3 py-2.5 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+  "min-w-0 flex-1 cursor-pointer rounded-lg px-3 py-2.5 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 
 export const PULL_REQUEST_ROW_NUMBER_CLASS =
   "shrink-0 font-mono text-xs tabular-nums text-muted-foreground";
-
-/** Keep the label list available without a run of colored badges beside every title. */
-function InboxRowLabels({ labels }: { labels: readonly PullRequestLabel[] }) {
-  const first = labels[0];
-  if (!first) return null;
-  const details = labels
-    .map((label) => (label.description ? `${label.name} · ${label.description}` : label.name))
-    .join("\n");
-  return (
-    <SharedTooltipTrigger
-      render={
-        <span className="hidden shrink-0 items-center @md/inbox-row:inline-flex text-inbox-detail text-ink-faint tabular-nums hover:text-ink" />
-      }
-      label={details}
-      className="whitespace-pre-line text-left"
-    >
-      <span className="sr-only">{details}</span>
-      <span aria-hidden className="inline-flex items-center gap-0.5 @4xl/inbox-row:hidden">
-        <TagIcon className="size-3" />
-        {labels.length}
-      </span>
-      <span aria-hidden className="hidden max-w-24 items-center gap-1 @4xl/inbox-row:flex">
-        <bdi className="truncate">{first.name}</bdi>
-        {labels.length > 1 ? <span className="shrink-0">+{labels.length - 1}</span> : null}
-      </span>
-    </SharedTooltipTrigger>
-  );
-}
-
-/** Both inboxes reserve the same space for state and age, even before counts arrive. */
-export function InboxRowContent({
-  title,
-  identity,
-  reason,
-  scope,
-  labels,
-  status,
-  counts,
-  updatedAt,
-}: {
-  title: string;
-  identity: ReactNode;
-  reason?: ReactNode;
-  scope?: string | undefined;
-  labels: readonly PullRequestLabel[];
-  status?: ReactNode;
-  counts: ReactNode;
-  updatedAt: string | null | undefined;
-}) {
-  return (
-    <>
-      <span aria-hidden className="flex w-2 shrink-0 items-center">
-        {reason ? <span className="mt-1.75 size-1.5 rounded-full bg-warning" /> : null}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-2 @2xl/inbox-row:gap-3">
-          <span className="flex min-w-0 flex-1 items-center gap-1.5">
-            <span
-              className={cn("min-w-0 truncate", reason ? "text-ink" : "text-ink-muted")}
-              dir={textDirection(title)}
-            >
-              {title}
-            </span>
-            {scope ? <span className="sr-only @2xl/inbox-row:hidden">{scope}</span> : null}
-            {identity}
-          </span>
-          <InboxRowLabels labels={labels} />
-          {scope ? (
-            <SharedTooltipTrigger
-              render={
-                <span className="hidden w-28 shrink-0 truncate text-inbox-detail text-ink-faint @2xl/inbox-row:block @5xl/inbox-row:w-36" />
-              }
-              label={scope}
-            >
-              {scope}
-            </SharedTooltipTrigger>
-          ) : null}
-          {status || scope || labels.length > 0 ? (
-            <span className="flex w-30 shrink-0 items-center overflow-hidden text-xs whitespace-nowrap text-ink-muted @max-lg/inbox-row:max-w-[22cqi] @max-lg/inbox-row:empty:hidden">
-              {status}
-            </span>
-          ) : null}
-        </span>
-        {reason ? (
-          <span className="flex min-w-0 items-center gap-2 truncate text-xs text-ink-muted">
-            {reason}
-          </span>
-        ) : null}
-      </span>
-      <span
-        className={cn(
-          "flex shrink-0 items-center gap-2 text-inbox-detail text-ink-faint @2xl/inbox-row:gap-3",
-          reason ? "pt-px" : undefined,
-        )}
-      >
-        {counts}
-        <span
-          className={cn(
-            "w-16 truncate text-right tabular-nums @max-md/inbox-row:w-12",
-            reason
-              ? "group-hover/pr-row:invisible group-focus-within/pr-row:invisible"
-              : "@max-md/inbox-row:hidden",
-          )}
-        >
-          {updatedAt ? <RelativeTime timestamp={updatedAt} /> : null}
-        </span>
-      </span>
-    </>
-  );
-}
 
 export function PullRequestRowGlyph({
   state,
@@ -157,14 +45,16 @@ export function PullRequestRowGlyph({
     <span className={cn("flex w-4 shrink-0 flex-col items-center gap-0.5", className)}>
       <span className="relative inline-flex">
         <PullRequestStateGlyph state={state} isDraft={isDraft} />
-        {/* Offset the wrapper to keep the badge-sized tooltip trigger anchored. */}
-        <span className="absolute -right-1 -bottom-1 inline-flex">
+        {/* Offset the wrapper to keep the badge-sized tooltip trigger anchored. This frontend's
+            triangle has no fill of its own, so the disc behind it keeps the state mark from
+            showing through. */}
+        <span className="absolute -right-1.5 -bottom-1.5 inline-flex rounded-full bg-background p-px empty:hidden">
           <PullRequestConflictGlyph
             state={state}
             isDraft={isDraft}
             {...(mergeability === undefined ? {} : { mergeability })}
             {...(baseBranch === undefined ? {} : { baseBranch })}
-            className="size-3 fill-background [stroke-width:2.5]"
+            className="size-3"
           />
         </span>
       </span>
@@ -190,103 +80,88 @@ export function PullRequestRowLines({
   signals?: ReactNode;
   meta?: ReactNode;
   metaClassName?: string;
-  /** Right of the second line, before the time: what the pull request is waiting on. */
+  /** Right of a page row's second line, before the time: what the item is waiting on. */
   metaStatus?: ReactNode;
   updatedAt?: string | null | undefined;
   /** Page rows read title first with the number after it; narrow panels lead with the number. */
   layout?: "panel" | "page";
 }) {
-  if (layout === "page") {
-    // A page row has no status column: what it waits on, its counts and its time follow the
-    // repository on the muted second line.
-    const trailing = [
-      metaStatus ? (
-        <span key="status" className="flex min-w-0 items-center gap-1.5">
-          {metaStatus}
-        </span>
-      ) : null,
-      status ? (
-        <span key="counts" className="flex shrink-0 items-center gap-1.5">
-          {status}
-        </span>
-      ) : null,
-      updatedAt ? (
-        <span key="time" className="shrink-0 whitespace-nowrap tabular-nums">
-          <RelativeTime timestamp={updatedAt} />
-        </span>
-      ) : null,
-    ].filter((part) => part !== null);
-    return (
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5 @max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-1 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1">
-          <span
-            className="min-w-0 truncate text-inbox-title text-foreground @max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere"
-            dir={textDirection(title)}
-          >
-            {title}
-          </span>
-          {number}
-          {signals ? (
-            <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
-          ) : null}
-        </span>
-        <span
-          className={cn(
-            "mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted-foreground",
-            metaClassName,
-          )}
-        >
-          {meta ? (
-            <span className="flex min-w-0 shrink items-center gap-1.5 overflow-hidden">{meta}</span>
-          ) : null}
-          {trailing.map((part, index) => (
-            <Fragment key={part.key}>
-              {meta || index > 0 ? (
-                <span aria-hidden className="shrink-0 text-muted-foreground/70">
-                  ·
-                </span>
-              ) : null}
-              {part}
-            </Fragment>
-          ))}
-        </span>
-      </span>
-    );
-  }
+  const page = layout === "page";
   return (
     <span className="min-w-0 flex-1">
-      <span className="flex min-w-0 items-center gap-1.5">
-        {number}
-        <span className="min-w-0 truncate text-sm" dir={textDirection(title)}>
+      <span
+        className={cn(
+          "flex min-w-0 items-center gap-1.5",
+          // A narrow list gives the title its own line or two; the number and counts follow it.
+          page &&
+            "@max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-0.5 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-0.5",
+        )}
+      >
+        {page ? null : number}
+        <span
+          className={cn(
+            "min-w-0 truncate",
+            page
+              ? "text-body text-ink @max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere"
+              : "text-sm",
+          )}
+          dir={textDirection(title)}
+        >
           {title}
         </span>
+        {page ? number : null}
         {signals ? (
           <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
         ) : null}
         {status ? (
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-2xs">{status}</span>
+          <span
+            className={cn("ml-auto flex shrink-0 items-center gap-1.5 text-2xs", page && "pl-2")}
+          >
+            {status}
+          </span>
         ) : null}
       </span>
       <span
         className={cn(
-          "flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground",
-          metaStatus && "@max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
+          "flex min-w-0 items-center gap-1.5 overflow-hidden",
+          // The status keeps its words: when both do not fit, it takes a line of its own.
+          page
+            ? "mt-0.5 flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted"
+            : "text-2xs text-muted-foreground",
           metaClassName,
         )}
       >
-        {meta}
-        {metaStatus ? (
-          <span className="ml-auto flex min-w-0 max-w-3/5 shrink-0 items-center gap-2 pl-2 @max-md/pr-list:ml-0 @max-md/pr-list:max-w-none @max-md/pr-list:basis-full @max-md/pr-list:justify-between @max-md/pr-list:pl-0">
+        {page ? (
+          <span className="flex min-w-0 flex-1 basis-32 items-center gap-1.5 overflow-hidden">
+            {meta}
+          </span>
+        ) : (
+          meta
+        )}
+        {metaStatus || updatedAt ? (
+          <span
+            className={cn(
+              "ml-auto flex shrink-0 items-center whitespace-nowrap",
+              page && "max-w-full min-w-0 gap-2",
+              // A narrow list always gives the status its own line, from the title's edge.
+              page &&
+                metaStatus &&
+                "@max-md/issue-list:basis-full @max-md/issue-list:justify-between @max-md/pr-list:basis-full @max-md/pr-list:justify-between",
+            )}
+          >
             {metaStatus}
             {updatedAt ? (
-              <span className="shrink-0 whitespace-nowrap tabular-nums">
+              <span
+                className={cn(
+                  "shrink-0 tabular-nums",
+                  // A row that needs the viewer shows its action here while hovered or focused.
+                  page &&
+                    "min-w-14 text-right group-has-[[data-pull-request-need-action]]/pr-row:group-focus-within/pr-row:invisible group-has-[[data-pull-request-need-action]]/pr-row:group-hover/pr-row:invisible",
+                )}
+              >
                 <RelativeTime timestamp={updatedAt} />
               </span>
             ) : null}
-          </span>
-        ) : updatedAt ? (
-          <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
-            <RelativeTime timestamp={updatedAt} />
           </span>
         ) : null}
       </span>

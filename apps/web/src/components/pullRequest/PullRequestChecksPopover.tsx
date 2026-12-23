@@ -151,7 +151,6 @@ export function PullRequestChecksPopover({
   variant = "icon",
   align = "start",
   label,
-  labelMark = "icon",
   className,
   render,
 }: {
@@ -165,8 +164,6 @@ export function PullRequestChecksPopover({
   variant?: "icon" | "count" | "summary";
   /** Words beside the icon, for a list row that states its status instead of only showing it. */
   label?: React.ReactNode;
-  /** A list row's status words lead with a dot only when checks fail, never an icon. */
-  labelMark?: "icon" | "failing-dot";
   className?: string;
   render?: React.ReactElement;
 }) {
@@ -227,17 +224,10 @@ export function PullRequestChecksPopover({
         checks !== undefined &&
         !checks.some((check) => check.status === "action-required") ? (
           <PullRequestCheckStatusIcon status="pending" />
-        ) : labelMark === "failing-dot" && label !== undefined && variant === "icon" ? (
-          checksState === "failing" ? (
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
-          ) : null
         ) : (
           <presentation.Icon
             aria-hidden
-            className={cn(
-              label === undefined || variant !== "icon" ? "size-3.5" : "size-3 shrink-0",
-              presentation.toneClassName,
-            )}
+            className={cn("size-3.5 shrink-0", presentation.toneClassName)}
           />
         )}
         {label !== undefined && variant === "icon" ? (

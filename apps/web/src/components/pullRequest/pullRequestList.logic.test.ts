@@ -587,7 +587,7 @@ describe("filter picker choices", () => {
   });
 });
 
-describe("the inbox: what needs you, then the rest", () => {
+describe("the list's groups: what needs you, then the rest by role", () => {
   const mine = { login: "bilal", name: null, avatarUrl: null };
   const fix = entry({
     number: 1,
@@ -627,11 +627,10 @@ describe("the inbox: what needs you, then the rest", () => {
     createdAt: "2026-06-05T00:00:00Z",
   });
   const rows = [fix, merge, review, waiting, others];
-  const shape = (inbox: boolean, sort: "ready" | "oldest") =>
+  const shape = (sort: "ready" | "blocked" | "oldest", searchText = "") =>
     shapePullRequestGroups(groupPullRequestsByInvolvement(rows, VIEWERS), {
-      inbox,
       sort,
-      searchText: "",
+      searchText,
       involvement: "all",
       viewers: VIEWERS,
     });
@@ -653,16 +652,39 @@ describe("the inbox: what needs you, then the rest", () => {
     expect(pullRequestNeed({ ...review, isDraft: true }, "bilal")).toBeNull();
   });
 
-  it("groups fixes, merges and reviews under Needs you, and the rest after them", () => {
-    const groups = shape(true, "ready");
+  it("lists fixes, merges and reviews under Needs you, and the rest by role after them", () => {
+    const groups = shape("ready");
     expect(groups.map((group) => [group.key, group.entries.map((row) => row.number)])).toEqual([
       ["needs", [1, 2, 3]],
-      ["rest", [4, 5]],
+      ["authored", [4]],
+      ["others", [5]],
     ]);
   });
 
+  it("names the rest after its role when the list is narrowed to one", () => {
+    const mineOnly = [fix, waiting];
+    const groups = shapePullRequestGroups([{ key: "others", label: "", entries: mineOnly }], {
+      sort: "ready",
+      searchText: "",
+      involvement: "authored",
+      viewers: VIEWERS,
+    });
+    expect(
+      groups.map((group) => [group.key, group.label, group.entries.map((row) => row.number)]),
+    ).toEqual([
+      ["needs", "Needs you", [1]],
+      ["authored", "Authored", [4]],
+    ]);
+  });
+
+  it("keeps the role groups for text matches and blocked on me, which rank within them", () => {
+    const keys = ["authored", "reviewRequested", "others"];
+    expect(shape("ready", "fix").map((group) => group.key)).toEqual(keys);
+    expect(shape("blocked").map((group) => group.key)).toEqual(keys);
+  });
+
   it("yields to any other sort with one flat list in that sort's order", () => {
-    const groups = shape(false, "oldest");
+    const groups = shape("oldest");
     expect(groups).toHaveLength(1);
     expect(groups[0]!.label).toBe("");
     expect(groups[0]!.entries.map((row) => row.number)).toEqual([2, 4, 1, 3, 5]);

@@ -206,7 +206,7 @@ export function PullRequestNeedAction<Entry extends PullRequestSpeedActionEntry>
     const armed = confirm.isArmed("merge");
     return (
       <Button
-        size="sm"
+        size="xs"
         variant="default"
         data-pull-request-action-pending={actionPending}
         disabled={busy || actionPending}
@@ -224,7 +224,7 @@ export function PullRequestNeedAction<Entry extends PullRequestSpeedActionEntry>
   }
   return (
     <Button
-      size="sm"
+      size="xs"
       variant="outline"
       aria-label={
         kind === "review"

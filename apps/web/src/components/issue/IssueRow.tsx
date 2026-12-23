@@ -5,9 +5,18 @@ import { memo } from "react";
 
 import { cn } from "~/lib/utils";
 
-import { InboxRowContent, PULL_REQUEST_ROW_NUMBER_CLASS } from "../pullRequest/PullRequestListRow";
-import { PullRequestActorAvatar } from "../pullRequest/pullRequestPresentation";
-import { issueTrackerPresentation } from "./issuePresentation";
+import {
+  PULL_REQUEST_PAGE_ROW_CLASS,
+  PULL_REQUEST_ROW_CLASS,
+  PULL_REQUEST_ROW_NUMBER_CLASS,
+  PullRequestRowAuthor,
+  PullRequestRowLines,
+} from "../pullRequest/PullRequestListRow";
+import {
+  PullRequestActorAvatar,
+  PullRequestLabelChip,
+} from "../pullRequest/pullRequestPresentation";
+import { IssueStateGlyph, issueTrackerPresentation } from "./issuePresentation";
 
 export type IssueRowTarget = Pick<
   EnvironmentIssueEntry,
@@ -25,9 +34,9 @@ export function issueAssignedToViewer(
 }
 
 /**
- * A page row with the pull-request inbox's rules: an issue assigned to you reads at full strength
- * over two lines with the reason under its title; any other is one quiet line, its state a word
- * only when it is more than plainly open.
+ * The page row in the pull-request list's shape: state mark, then title and key over who, where
+ * and labels. The right side says when it is assigned to you, or its state when that is more than
+ * plainly open.
  */
 function IssueRowImpl({
   entry,
@@ -55,15 +64,11 @@ function IssueRowImpl({
   const tracker = issueTrackerPresentation(entry.tracker);
   const plainOpen =
     entry.state.category === "open" && entry.state.name.trim().toLowerCase() === "open";
-  const location = environmentLabel ? `${entry.scope} · ${environmentLabel}` : entry.scope;
   return (
     <div
       data-issue-row={assignedToYou ? "needs" : "quiet"}
       className={cn(
-        "flex items-center rounded-lg transition-colors duration-(--duration-hover) [content-visibility:auto]",
-        assignedToYou
-          ? "[contain-intrinsic-block-size:48px]"
-          : "[contain-intrinsic-block-size:32px]",
+        "group/pr-row flex items-center rounded-lg transition-colors duration-(--duration-hover) [content-visibility:auto] [contain-intrinsic-block-size:56px]",
         // The browser anchors scrolling on the selected row; a write that moves it to the top
         // would drag the list there with it.
         selected
@@ -83,56 +88,73 @@ function IssueRowImpl({
         onBlur={(event) => {
           if (!event.currentTarget.matches(":hover")) onIntent?.(null);
         }}
-        className={cn(
-          "@container/inbox-row flex min-w-0 flex-1 cursor-pointer gap-2 rounded-lg px-3 text-left text-body focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-          assignedToYou ? "items-start py-1.5" : "h-8 items-center",
-        )}
+        className={cn(PULL_REQUEST_ROW_CLASS, PULL_REQUEST_PAGE_ROW_CLASS)}
       >
-        <InboxRowContent
+        <span className="mt-px inline-flex shrink-0 self-start">
+          <IssueStateGlyph state={entry.state} />
+        </span>
+        <PullRequestRowLines
+          layout="page"
+          number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{entry.displayKey}</span>}
           title={entry.title}
-          identity={
+          status={
             <>
-              <span className={cn(PULL_REQUEST_ROW_NUMBER_CLASS, "text-ink-faint")}>
-                {entry.displayKey}
-              </span>
-              {showTracker ? (
-                <span className="inline-flex shrink-0 text-ink-faint">
-                  <tracker.Icon aria-hidden className="size-3" />
-                  <span className="sr-only">{tracker.providerName}</span>
+              {entry.assignees.length > 0 ? (
+                <span className="flex items-center -space-x-1">
+                  {entry.assignees.slice(0, 3).map((assignee) => (
+                    <PullRequestActorAvatar
+                      key={assignee.login}
+                      actor={assignee}
+                      className="ring-1 ring-background"
+                    />
+                  ))}
+                </span>
+              ) : null}
+              {entry.commentCount > 0 ? (
+                <span className="inline-flex items-center gap-1 text-ink-muted tabular-nums">
+                  <MessageSquareIcon aria-hidden className="size-3" />
+                  {entry.commentCount}
                 </span>
               ) : null}
             </>
           }
-          reason={
+          metaClassName="@container/issue-row-meta"
+          meta={
+            <>
+              <PullRequestRowAuthor
+                actor={entry.author}
+                className="min-w-3.5 max-w-40"
+                labelClassName="sr-only @xs/issue-row-meta:not-sr-only @xs/issue-row-meta:truncate"
+              />
+              {showTracker ? (
+                <span className="inline-flex shrink-0">
+                  <tracker.Icon aria-hidden className="size-3" />
+                  <span className="sr-only">{tracker.providerName}</span>
+                </span>
+              ) : null}
+              {showScope ? <span className="truncate">{entry.scope}</span> : null}
+              {environmentLabel ? <span className="truncate">{environmentLabel}</span> : null}
+              {entry.labels.length > 0 ? (
+                <span className="hidden min-w-0 items-center gap-1 @xl/issue-row-meta:flex">
+                  {entry.labels.slice(0, 3).map((label, index) => (
+                    <PullRequestLabelChip key={label.name} label={label}>
+                      {index === 2 && entry.labels.length > 3 ? (
+                        <span className="shrink-0">+{entry.labels.length - 3}</span>
+                      ) : null}
+                    </PullRequestLabelChip>
+                  ))}
+                </span>
+              ) : null}
+            </>
+          }
+          metaStatus={
             assignedToYou ? (
-              <span className="truncate">
+              <span className="truncate text-ink">
                 <T>Assigned to you</T>
               </span>
-            ) : null
-          }
-          scope={showScope ? location : environmentLabel}
-          labels={entry.labels}
-          status={plainOpen ? null : <span className="truncate">{entry.state.name}</span>}
-          counts={
-            <>
-              <span className="hidden w-10 items-center justify-end -space-x-1 @lg/inbox-row:flex">
-                {entry.assignees.slice(0, 3).map((assignee) => (
-                  <PullRequestActorAvatar
-                    key={assignee.login}
-                    actor={assignee}
-                    className="ring-1 ring-background"
-                  />
-                ))}
-              </span>
-              <span className="inline-flex min-w-10 items-center justify-end gap-1 tabular-nums">
-                {entry.commentCount > 0 ? (
-                  <>
-                    <MessageSquareIcon aria-hidden className="size-3" />
-                    {entry.commentCount}
-                  </>
-                ) : null}
-              </span>
-            </>
+            ) : plainOpen ? null : (
+              <span className="truncate">{entry.state.name}</span>
+            )
           }
           updatedAt={entry.updatedAt}
         />

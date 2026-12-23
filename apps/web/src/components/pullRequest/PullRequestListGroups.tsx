@@ -1,8 +1,17 @@
 import type { EnvironmentId, PullRequestAction } from "@t3tools/contracts";
+import {
+  EyeIcon,
+  InboxIcon,
+  LayersIcon,
+  PenLineIcon,
+  UsersIcon,
+  type LucideIcon,
+} from "~/classicIcons";
 import { useMessages } from "gt-react";
-import { useDeferredValue, type RefCallback } from "react";
+import { Fragment, useDeferredValue, type RefCallback } from "react";
 
 import { cn } from "~/lib/utils";
+import { Separator } from "../ui/separator";
 import {
   pullRequestEntryKey,
   pullRequestNeedOf,
@@ -16,6 +25,13 @@ import {
   PullRequestSpeedModeProvider,
   type PullRequestSpeedActionResult,
 } from "./PullRequestSpeedActions";
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  needs: InboxIcon,
+  authored: PenLineIcon,
+  reviewRequested: EyeIcon,
+  others: UsersIcon,
+};
 
 const MATCHED_ELSEWHERE_SCORE = 10;
 const FIRST_PAINT_ROWS = 24;
@@ -39,12 +55,16 @@ function PullRequestGroupHeader({
   count: number;
 }) {
   const resolve = useMessages();
-  // The sidebar's section heading: a small muted label and its count.
+  const Icon = GROUP_ICONS[group.key] ?? LayersIcon;
+  // The sidebar's section heading, with its mark in the column of the rows' state marks.
   return (
     <div
       data-pull-request-group={group.key}
       className="flex h-8 items-center gap-2 px-3 text-xs font-medium text-ink-muted"
     >
+      <span aria-hidden className="flex w-4 shrink-0 justify-center">
+        <Icon className="size-3.5" />
+      </span>
       <h2 className="shrink-0">
         {resolve(group.label)}{" "}
         <span className="ms-1 text-inbox-detail font-normal tabular-nums opacity-80">{count}</span>
@@ -94,53 +114,51 @@ export function PullRequestListGroups({
   // Every row mounts tooltips and actions; painting a first screenful before the rest keeps
   // opening the page from blocking on the whole list.
   const shownGroups = useDeferredValue(groups, firstPaintGroups(groups));
-  const repository = groups.find((group) => group.entries.length > 0)?.entries[0]?.repository;
-  const showProjectTitle = groups.some((group) =>
-    group.entries.some((entry) => entry.repository !== repository),
-  );
   const counts = new Map(groups.map((group) => [group.key, group.entries.length]));
   return (
     <PullRequestSpeedModeProvider>
       <div className={cn("space-y-4", sweepingKeys.size > 0 && "**:pointer-events-none")}>
         {shownGroups.map((group) => (
-          <div key={group.key} className="flex flex-col gap-px">
+          <div key={group.key}>
             {group.label ? (
               <PullRequestGroupHeader
                 group={group}
                 count={counts.get(group.key) ?? group.entries.length}
               />
             ) : null}
-            {group.entries.map((entry) => {
+            {group.entries.map((entry, index) => {
               const entryKey = pullRequestEntryKey(entry);
               const environmentLabel = environmentLabels?.get(entry.environmentId);
               return (
-                <PullRequestRow
-                  key={entryKey}
-                  need={pullRequestNeedOf(entry, viewers)}
-                  statsKey={entryKey}
-                  statsRef={statsRef}
-                  entry={entry}
-                  showProjectTitle={showProjectTitle}
-                  showProvider={showProvider}
-                  {...(environmentLabel !== undefined ? { environmentLabel } : {})}
-                  matchedElsewhere={
-                    query.length > 0 &&
-                    scorePullRequestMatch(entry, query) <= MATCHED_ELSEWHERE_SCORE
-                  }
-                  selected={
-                    selected?.environmentId === entry.environmentId &&
-                    selected.repository === entry.repository &&
-                    selected.host?.toLowerCase() === entry.host.toLowerCase() &&
-                    selected.number === entry.number
-                  }
-                  onSelect={onSelect}
-                  onIntent={onIntent}
-                  hostActions={hostActionsOf(entry)}
-                  onActed={onActed}
-                  closing={closingKeys.has(entryKey)}
-                  sweeping={sweepingKeys.has(entryKey)}
-                  onCloseSweepStart={onCloseSweepStart}
-                />
+                <Fragment key={entryKey}>
+                  {index > 0 ? <Separator /> : null}
+                  <PullRequestRow
+                    need={pullRequestNeedOf(entry, viewers)}
+                    statsKey={entryKey}
+                    statsRef={statsRef}
+                    entry={entry}
+                    showProjectTitle
+                    showProvider={showProvider}
+                    {...(environmentLabel !== undefined ? { environmentLabel } : {})}
+                    matchedElsewhere={
+                      query.length > 0 &&
+                      scorePullRequestMatch(entry, query) <= MATCHED_ELSEWHERE_SCORE
+                    }
+                    selected={
+                      selected?.environmentId === entry.environmentId &&
+                      selected.repository === entry.repository &&
+                      selected.host?.toLowerCase() === entry.host.toLowerCase() &&
+                      selected.number === entry.number
+                    }
+                    onSelect={onSelect}
+                    onIntent={onIntent}
+                    hostActions={hostActionsOf(entry)}
+                    onActed={onActed}
+                    closing={closingKeys.has(entryKey)}
+                    sweeping={sweepingKeys.has(entryKey)}
+                    onCloseSweepStart={onCloseSweepStart}
+                  />
+                </Fragment>
               );
             })}
           </div>

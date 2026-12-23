@@ -44,8 +44,8 @@ export interface EnvironmentPullRequestError extends PullRequestListProjectError
 }
 
 type PullRequestInvolvementGroupKey = "reviewRequested" | "authored" | "others";
-/** The involvement groups, and the inbox's two: what needs the viewer, then the rest. */
-export type PullRequestGroupKey = PullRequestInvolvementGroupKey | "needs" | "rest";
+/** The involvement groups, and what needs the viewer, which the default order lists before them. */
+export type PullRequestGroupKey = PullRequestInvolvementGroupKey | "needs";
 
 export interface PullRequestGroup<Entry extends PullRequestListEntry = PullRequestListEntry> {
   readonly key: PullRequestGroupKey;
@@ -75,7 +75,6 @@ const GROUP_LABELS: Record<PullRequestGroupKey, string> = {
   authored: msg("Authored"),
   others: msg("Others"),
   needs: msg("Needs you"),
-  rest: msg("Everything else"),
 };
 
 function normalize(value: string | null | undefined): string | null {
@@ -1216,22 +1215,20 @@ export function pullRequestNeedOf(
 }
 
 /**
- * The groups the list shows. The inbox (open pull requests, the default sort, nothing typed or
- * filtered) puts what needs the viewer first, fixes then merges then reviews, and everything
- * else after it in the order the sort gave. Any other sort or filter gets one flat list in its
- * own order.
+ * The groups the list shows. The default order puts what needs the viewer first, fixes then merges
+ * then reviews, and keeps the rest in its involvement groups. Text matches and "blocked on me" are
+ * ranked per group, so those keep the groups as they are. Every other sort orders the whole list,
+ * which only reads as one list.
  */
 export function shapePullRequestGroups<Entry extends ScopedEntry>(
   groups: ReadonlyArray<PullRequestGroup<Entry>>,
   {
-    inbox,
     sort,
     searchText,
     hasMeasuredSize,
     involvement,
     viewers,
   }: {
-    inbox: boolean;
     sort: PullRequestListSort;
     searchText: string;
     hasMeasuredSize?: (entry: Entry) => boolean;
@@ -1239,45 +1236,45 @@ export function shapePullRequestGroups<Entry extends ScopedEntry>(
     viewers: PullRequestViewers;
   },
 ): ReadonlyArray<PullRequestGroup<Entry>> {
-  const concat = (sorted: ReadonlyArray<PullRequestGroup<Entry>>) =>
-    sorted.flatMap((group) => group.entries);
-  if (inbox) {
-    const ordered = concat(sortPullRequestGroups(groups, sort, searchText, hasMeasuredSize));
-    const needs: Array<{ entry: Entry; order: number }> = [];
-    const rest: Entry[] = [];
-    for (const entry of ordered) {
+  if (searchText.trim().length > 0 || sort === "blocked") {
+    return sortPullRequestGroups(groups, sort, searchText, hasMeasuredSize, involvement);
+  }
+  if (sort !== "ready") {
+    const merged = groups.flatMap((group) => group.entries).toSorted(comparePullRequestsByRecency);
+    return merged.length === 0
+      ? []
+      : sortPullRequestGroups([flatGroup(merged)], sort, searchText, hasMeasuredSize, "all");
+  }
+  const needs: Array<{ entry: Entry; order: number }> = [];
+  const waiting = sortPullRequestGroups(groups, sort, searchText, hasMeasuredSize).map((group) => ({
+    ...group,
+    entries: group.entries.filter((entry) => {
       const need = pullRequestNeedOf(entry, viewers);
-      if (need === null) rest.push(entry);
-      else needs.push({ entry, order: NEED_ORDER[need.kind] });
-    }
-    const needEntries = needs
-      .toSorted(
-        (left, right) =>
-          left.order - right.order || comparePullRequestsByRecency(left.entry, right.entry),
-      )
-      .map((need) => need.entry);
-    if (needEntries.length === 0) return rest.length === 0 ? [] : [flatGroup(rest)];
-    return [
-      { key: "needs", label: GROUP_LABELS.needs, entries: needEntries },
-      ...(rest.length === 0
-        ? []
-        : [{ key: "rest" as const, label: GROUP_LABELS.rest, entries: rest }]),
-    ];
-  }
-  // Ranked text matches and the per-role "blocked on me" order keep each group's order, read
-  // one after another. Every other sort orders the whole list at once.
-  const keepsGroupOrder = groups.length <= 1 || searchText.trim().length > 0 || sort === "blocked";
-  if (keepsGroupOrder) {
-    const entries = concat(
-      sortPullRequestGroups(groups, sort, searchText, hasMeasuredSize, involvement),
-    );
-    return entries.length === 0 ? [] : [flatGroup(entries)];
-  }
-  const merged = concat(groups).toSorted(comparePullRequestsByRecency);
-  const entries = concat(
-    sortPullRequestGroups([flatGroup(merged)], sort, searchText, hasMeasuredSize, "all"),
-  );
-  return entries.length === 0 ? [] : [flatGroup(entries)];
+      if (need !== null) needs.push({ entry, order: NEED_ORDER[need.kind] });
+      return need === null;
+    }),
+  }));
+  if (needs.length === 0) return groups.length === 0 ? [] : waiting;
+  return [
+    {
+      key: "needs",
+      label: GROUP_LABELS.needs,
+      entries: needs
+        .toSorted(
+          (left, right) =>
+            left.order - right.order || comparePullRequestsByRecency(left.entry, right.entry),
+        )
+        .map((need) => need.entry),
+    },
+    ...waiting
+      .filter((group) => group.entries.length > 0)
+      // A list narrowed to one role is one unnamed group; after "Needs you" it needs its name.
+      .map((group) => {
+        if (group.label || involvement === "all") return group;
+        const key = involvement === "authored" ? "authored" : "reviewRequested";
+        return { ...group, key, label: GROUP_LABELS[key] } as const;
+      }),
+  ];
 }
 
 function flatGroup<Entry extends PullRequestListEntry>(

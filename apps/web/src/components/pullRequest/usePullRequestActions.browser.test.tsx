@@ -408,12 +408,11 @@ const INBOX_ROWS = [
   }),
 ];
 
-function InboxList({ inbox, sort }: { inbox: boolean; sort: "ready" | "oldest" }) {
+function InboxList({ sort }: { sort: "ready" | "oldest" }) {
   return (
     <ToastProvider>
       <PullRequestListGroups
         groups={shapePullRequestGroups(groupPullRequestsByInvolvement(INBOX_ROWS, INBOX_VIEWERS), {
-          inbox,
           sort,
           searchText: "",
           involvement: "all",
@@ -437,11 +436,12 @@ function InboxList({ inbox, sort }: { inbox: boolean; sort: "ready" | "oldest" }
   );
 }
 
-it("lists what needs you first with the reason, and everything else on one quiet line", async () => {
+it("lists what needs you first with the reason, and the rest by role with its status", async () => {
   setup();
-  await using screen = await render(<InboxList inbox sort="ready" />);
+  await using screen = await render(<InboxList sort="ready" />);
   await expect.element(screen.getByRole("heading", { name: "Needs you 3" })).toBeVisible();
-  await expect.element(screen.getByRole("heading", { name: "Everything else 2" })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Authored 1" })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Others 1" })).toBeVisible();
   const rows = [...document.querySelectorAll<HTMLElement>("[data-pull-request-row]")];
   expect(rows.map((row) => row.dataset.pullRequestRow)).toEqual([
     "needs",
@@ -463,21 +463,23 @@ it("lists what needs you first with the reason, and everything else on one quiet
   await expect.element(screen.getByRole("button", { name: "Confirm merge #52982?" })).toBeVisible();
   expect(state.runAction).not.toHaveBeenCalled();
   await expect.element(screen.getByRole("button", { name: "Review #30023" })).toBeInTheDocument();
-  // A quiet row names its state only when it is more than plainly open.
+  // Every row says who wrote it, where, and what it waits on.
+  expect(rows[4]!.textContent).toContain("julius");
+  expect(rows[4]!.textContent).toContain("pingdotgg/t3code");
   expect(rows[3]!.textContent).toContain("Checks running");
   expect(rows[4]!.textContent).not.toContain("Checks");
 });
 
 it("drops the groups for one flat list when another sort is chosen", async () => {
   setup();
-  await using screen = await render(<InboxList inbox={false} sort="oldest" />);
+  await using screen = await render(<InboxList sort="oldest" />);
   await expect.element(screen.getByText("Waiting on your review")).toBeVisible();
   expect(document.querySelector("[data-pull-request-group]")).toBeNull();
   const numbers = [...document.querySelectorAll<HTMLElement>("[data-pull-request-key]")].map(
     (row) => row.dataset.pullRequestKey?.split("#")[1],
   );
   expect(numbers).toEqual(["30144", "28991", "52982", "30023", "30101"]);
-  // What needs you keeps its full strength inside the flat list.
+  // What needs you keeps its reason and action inside the flat list.
   expect(
     [...document.querySelectorAll<HTMLElement>("[data-pull-request-row]")].map(
       (row) => row.dataset.pullRequestRow,

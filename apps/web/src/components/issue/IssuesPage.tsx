@@ -48,6 +48,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { cn } from "~/lib/utils";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
 import { IssueRow, issueAssignedToViewer, type IssueRowTarget } from "~/components/issue/IssueRow";
@@ -84,6 +85,7 @@ import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { PanelLayoutControls } from "~/components/chat/PanelLayoutControls";
 import { Button } from "~/components/ui/button";
+import { Separator } from "~/components/ui/separator";
 import {
   Empty,
   EmptyContent,
@@ -640,10 +642,12 @@ export function IssuesPage() {
         const presentation = issueTrackerPresentation(group.tracker.tracker);
         const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
-          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-px">
-            {/* The sidebar's section heading: label, count, one hairline. */}
+          <section key={issueTrackerKey(group.tracker)} className="flex flex-col">
+            {/* The sidebar's section heading, with its mark in the column of the rows' marks. */}
             <h2 className="flex h-8 min-w-0 items-center gap-2 whitespace-nowrap px-3 text-xs font-medium text-ink-muted">
-              <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
+              <span aria-hidden className="flex w-4 shrink-0 justify-center">
+                <presentation.Icon className="size-3.5" />
+              </span>
               <span className="shrink-0">{presentation.providerName}</span>
               <span className="min-w-0 truncate font-normal text-ink-faint">
                 {presentation.providerName.toLowerCase() !== group.tracker.host
@@ -682,9 +686,10 @@ export function IssuesPage() {
                 )}
               </p>
             ) : null}
-            {group.rows.map((row) => {
+            {group.rows.map((row, index) => {
               return (
                 <Fragment key={`${row.environmentId}:${issueEntryKey(row)}`}>
+                  {index > 0 ? <Separator /> : null}
                   <IssueRow
                     entry={row}
                     assignedToYou={issueAssignedToViewer(
@@ -756,7 +761,12 @@ export function IssuesPage() {
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
             <div
-              className="flex items-center gap-1 [-webkit-app-region:no-drag]"
+              className={cn(
+                "flex items-center gap-1 [-webkit-app-region:no-drag]",
+                // At the window's edge it takes the place this button has on every other page.
+                !rightPanelState.isOpen &&
+                  "absolute top-(--workspace-controls-top) right-(--workspace-controls-right) mr-px h-(--workspace-topbar-height)",
+              )}
               data-workspace-titlebar-controls
             >
               <PanelLayoutControls

@@ -344,19 +344,12 @@ export function PullRequestsPage() {
     localFilters,
     hasLocalFilters,
   } = usePullRequestQueryFilters(search, typedQuery);
-  // The inbox is the unfiltered default: open pull requests, merge readiness, nothing typed.
-  // Any other sort or filter gets one flat list in its own order.
   const listFiltered =
     menuFiltered ||
     search.state !== "open" ||
     search.involvement !== "all" ||
     scopedProjectId !== undefined ||
     search.host !== undefined;
-  const listIsInbox =
-    sort === "ready" &&
-    typedQuery.length === 0 &&
-    !listFiltered &&
-    search.environmentId === undefined;
   const turnRefreshes = usePullRequestTurnRefreshes([
     ...new Set(environmentQueries.map(({ environmentId }) => environmentId)),
   ]);
@@ -1076,7 +1069,6 @@ export function PullRequestsPage() {
     sort,
     text: typedParsed.text,
     involvement: search.involvement,
-    inbox: listIsInbox,
   });
   const showProvider = hostEntries.length > 1;
   const [closeSweepKeys, setCloseSweepKeys] = useState<ReadonlySet<string>>(() => new Set());

@@ -288,7 +288,6 @@ export function usePullRequestDisplayGroups({
   sort,
   text,
   involvement,
-  inbox,
 }: {
   answered: MergedPullRequestList | null;
   allHostsAnswered: boolean;
@@ -305,8 +304,6 @@ export function usePullRequestDisplayGroups({
   sort: PullRequestListSort;
   text: string;
   involvement: PullRequestInvolvement;
-  /** The default view: what needs the viewer first, then the rest. Otherwise one flat list. */
-  inbox: boolean;
 }) {
   const [hostsState, setHostsState] = useState<{
     readonly scope: string;
@@ -360,7 +357,6 @@ export function usePullRequestDisplayGroups({
       };
     });
     return shapePullRequestGroups(enriched, {
-      inbox,
       sort,
       searchText: text,
       hasMeasuredSize: (entry) =>
