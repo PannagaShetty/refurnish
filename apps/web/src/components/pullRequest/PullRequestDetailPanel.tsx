@@ -1828,6 +1828,11 @@ export function PullRequestDetailPanel({
     </>
   ) : null;
   const viewerLogin = detail?.viewer?.trim().toLowerCase();
+  // Older servers report no decision with the detail; the list row's is better than none.
+  const stateReviewDecision =
+    detail?.reviewDecision === undefined
+      ? matchingListEntry?.reviewDecision
+      : detail.reviewDecision;
   const stateNeed = detail
     ? pullRequestNeed(
         {
@@ -1835,7 +1840,7 @@ export function PullRequestDetailPanel({
           isDraft: detail.isDraft,
           author: detail.author,
           mergeability: detail.mergeability,
-          ...(detail.reviewDecision ? { reviewDecision: detail.reviewDecision } : {}),
+          ...(stateReviewDecision ? { reviewDecision: stateReviewDecision } : {}),
           ...(checksState === null ? {} : { checksState }),
           viewerReviewRequested: matchingListEntry?.viewerReviewRequested === true,
         },
@@ -2157,7 +2162,7 @@ export function PullRequestDetailPanel({
                       }}
                       copyLabel={gt`Copy checkout command`}
                       copiedLabel={gt`Checkout command copied`}
-                      className="-mr-1 shrink-4 font-mono"
+                      className="-mr-1 shrink-99 font-mono"
                       tooltipSide="bottom"
                       onError={(error) => reportCheckoutCommandError(error, resolve)}
                     />
@@ -2217,7 +2222,7 @@ export function PullRequestDetailPanel({
                   <PullRequestDetailStateLine
                     checksFailing={detail.state === "open" && checksState === "failing"}
                     sentence={pullRequestStateSentence(
-                      { ...detail, checksState },
+                      { ...detail, reviewDecision: stateReviewDecision, checksState },
                       stateNeed,
                       resolve,
                     )}

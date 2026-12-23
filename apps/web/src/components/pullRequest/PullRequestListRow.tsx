@@ -132,7 +132,7 @@ export function PullRequestRowLines({
         )}
       >
         {page ? (
-          <span className="flex min-w-0 flex-1 basis-32 items-center gap-1.5 overflow-hidden">
+          <span className="flex min-w-0 flex-1 basis-40 items-center gap-1.5 overflow-hidden">
             {meta}
           </span>
         ) : (
@@ -143,10 +143,10 @@ export function PullRequestRowLines({
             className={cn(
               "ml-auto flex shrink-0 items-center whitespace-nowrap",
               page && "max-w-full min-w-0 gap-2",
-              // A narrow list always gives the status its own line, from the title's edge.
+              // A list beside a panel always gives the status its own line, from the title's edge.
               page &&
                 metaStatus &&
-                "@max-md/issue-list:basis-full @max-md/issue-list:justify-between @max-md/pr-list:basis-full @max-md/pr-list:justify-between",
+                "@max-2xl/issue-list:basis-full @max-2xl/issue-list:justify-between @max-2xl/pr-list:basis-full @max-2xl/pr-list:justify-between",
             )}
           >
             {metaStatus}

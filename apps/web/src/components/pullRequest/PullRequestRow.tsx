@@ -145,7 +145,7 @@ function PullRequestRowStatus({
   const words = status ? (
     <span
       className={cn(
-        "truncate @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal",
+        "truncate @max-2xl/pr-list:line-clamp-2 @max-2xl/pr-list:whitespace-normal",
         need !== null && "text-ink",
       )}
     >
