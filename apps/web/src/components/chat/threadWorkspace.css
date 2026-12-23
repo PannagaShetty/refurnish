@@ -78,6 +78,9 @@
   width: 7px;
   height: 28px;
 }
+[data-details-stack] [data-thread-details-block-id] > button[aria-roledescription] > svg {
+  flex: none;
+}
 [data-workspace-tray] [data-thread-details-block-id] > button[aria-roledescription] {
   inset-inline-start: -7px;
   top: 0;
