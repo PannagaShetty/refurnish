@@ -2282,11 +2282,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 activity={
                   pendingSync
                     ? null
-                    : disconnected
+                    : status === "reconnecting" || status === "offline"
                       ? "disconnected"
                       : status === "preparing" || status === "working"
                         ? "working"
-                        : status === "waiting"
+                        : // The first connection holds still: nothing is lost yet.
+                          status === "waiting" || status === "connecting"
                           ? "waiting"
                           : null
                 }
