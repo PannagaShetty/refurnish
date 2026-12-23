@@ -87,7 +87,7 @@ export const SidebarUsageLimitWarning = memo(function SidebarUsageLimitWarning()
       { limit: limitKey(driver, reading), until: resetAt > now ? resetAt : now + DAY_MS },
     ]);
   return (
-    <div className="relative mx-(--sidebar-content-inset) mb-1.5 shrink-0 group-data-[collapsible=icon]:hidden">
+    <div className="group/usage-warning relative mx-(--sidebar-content-inset) mb-1.5 shrink-0 group-data-[collapsible=icon]:hidden">
       <Link
         to="/usage"
         data-sidebar-usage-limit-warning
@@ -100,18 +100,19 @@ export const SidebarUsageLimitWarning = memo(function SidebarUsageLimitWarning()
           ...(duration ? [gt`Resets in ${{ duration }}`] : []),
           gt`Open usage`,
         ].join(". ")}
-        className="flex h-8 items-center gap-2.5 rounded-lg bg-warning/12 ps-2 pe-8 text-sm font-medium text-sidebar-foreground/85 outline-none hover:bg-warning/18 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex h-8 items-center gap-2.5 rounded-lg bg-warning/12 px-2 any-pointer-coarse:pe-8 text-sm font-medium text-sidebar-foreground/85 outline-none hover:bg-warning/18 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
         <span className="min-w-0 truncate">
           {provider} {windowLabel}
         </span>
-        <span className="ms-auto shrink-0 font-normal whitespace-nowrap text-muted-foreground tabular-nums">
+        <span className="ms-auto shrink-0 font-normal whitespace-nowrap text-muted-foreground tabular-nums not-any-pointer-coarse:group-any-hover/usage-warning:invisible not-any-pointer-coarse:group-has-[button:focus-visible]/usage-warning:invisible">
           {showUsed ? value : `${reading.displayed}%`}
           {duration ? ` · ${duration}` : null}
         </span>
       </Link>
-      <span className="absolute inset-y-0 end-1 flex items-center">
+      {/* Takes the figure's place on hover, so the name keeps its room. Touch shows both. */}
+      <span className="absolute inset-y-0 end-1 flex items-center opacity-0 group-any-hover/usage-warning:opacity-100 has-[:focus-visible]:opacity-100 any-pointer-coarse:opacity-100">
         <SharedTooltipTrigger
           render={
             <Button
