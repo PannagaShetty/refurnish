@@ -38,7 +38,7 @@ import {
   resolveSidebarLift,
   sortSidebarRowsByActivity,
   arrangeSidebarGroups,
-  arrangeSidebarNeeds,
+  sortSidebarNeeds,
   initialPinnedGroupIds,
   placePinnedGroupId,
   type SidebarLift,
@@ -630,7 +630,7 @@ describe("Working shelf (beta)", () => {
         group,
         ...(collapsed ? { collapsed: true } : {}),
       });
-      // P and Q are pinned. G is open with a thread in Needs you. H is collapsed.
+      // P and Q are pinned. G is open. H is collapsed.
       const pins: readonly SidebarListItem[] = [
         marker("pinned-header"),
         heading("pinned", "P"),
@@ -647,9 +647,10 @@ describe("Working shelf (beta)", () => {
         heading("active", "G"),
         member("g1", "active", "G"),
         member("g2", "active", "G"),
-        { kind: "needs", key: "needs:G", section: "active", group: "G" },
         heading("active", "H", true),
         member("h1", "active", "H", true),
+        marker("needs-header"),
+        row("asks", "active"),
         marker("idle-header"),
         marker("active-placeholder"),
         row("a", "active"),
@@ -660,14 +661,12 @@ describe("Working shelf (beta)", () => {
         row("s1", "settled"),
       ];
       const grouped = [...pins, ...below];
-      const needs = [marker("needs-header"), row("asks", "active")];
       const at = (name: SidebarListMarker) => sidebarMarkerId(name);
 
       it.each([
         // Any row of a group takes the thread, from either side and in either section.
         ["a", "heading:G", "active", "G"],
         ["a", "g2", "active", "G"],
-        ["a", "needs:G", "active", "G"],
         ["a", "heading:H", "active", "H"],
         ["g1", "heading:H", "active", "H"],
         ["pin", "heading:G", "active", "G"],
@@ -697,6 +696,10 @@ describe("Working shelf (beta)", () => {
         ["a", at("groups-header")],
         ["pin", at("groups-header")],
         ["pin", at("pinned-divider")],
+        // Needs you fills itself.
+        ["a", "asks"],
+        ["g1", "asks"],
+        ["pin", "asks"],
       ])("takes no drop of %s on %s", (drag, over) => {
         expect(resolveSidebarDropTarget(grouped, drag, over)).toBeNull();
       });
@@ -729,8 +732,8 @@ describe("Working shelf (beta)", () => {
       });
 
       it("moves a group between Groups and Pinned, whole and never into another group", () => {
-        const drop = (drag: string, over: string, items = grouped) => {
-          const target = resolveSidebarDropTarget(items, drag, over);
+        const drop = (drag: string, over: string) => {
+          const target = resolveSidebarDropTarget(grouped, drag, over);
           return target && { section: target.section, nextGroup: target.nextGroup };
         };
         // Up into Pinned: above the group it is over, and always above the single pins.
@@ -751,7 +754,6 @@ describe("Working shelf (beta)", () => {
           "heading:G",
           "g1",
           "g2",
-          "needs:G",
           "pin",
           "pin2",
         ]);
@@ -765,14 +767,7 @@ describe("Working shelf (beta)", () => {
         expect(drop("heading:G", "heading:H")).toBeNull();
         expect(drop("heading:G", "a")).toBeNull();
         expect(drop("heading:G", "s1")).toBeNull();
-        // With Needs you between the sections, only passing its heading reaches Pinned.
-        const asking = [...pins, ...needs, ...below];
-        expect(drop("heading:G", at("groups-header"), asking)).toBeNull();
-        expect(drop("heading:G", "asks", asking)).toBeNull();
-        expect(drop("heading:G", at("needs-header"), asking)).toEqual({
-          section: "pinned",
-          nextGroup: null,
-        });
+        expect(drop("heading:G", "asks")).toBeNull();
       });
 
       it("offers a new thread only where one can start, and names machines when they differ", () => {
@@ -1222,14 +1217,14 @@ describe("sidebar groups", () => {
       member("a3", "Alpha", pin("m")),
       member("a4", "Alpha", pin("c")),
     ];
-    const arrange = (pinnedGroupIds: readonly string[], lifted: readonly string[] = []) => {
+    const arrange = (pinnedGroupIds: readonly string[], asks: readonly string[] = []) => {
       const { pinned, unpinned } = arrangeSidebarGroups({
         threads,
         pinnedGroupIds,
-        isLifted: (thread) => lifted.includes(thread.id),
+        askedAt: (thread) => (asks.includes(thread.id) ? asks.indexOf(thread.id) : undefined),
       });
       const list = (entries: typeof pinned) =>
-        entries.map(({ group, rows }) => [group.name, ...rows.map((thread) => thread.id)]);
+        entries.map(({ group, members }) => [group.name, ...members.map((thread) => thread.id)]);
       return { pinned: list(pinned), unpinned: list(unpinned) };
     };
     expect(arrange([])).toEqual({
@@ -1241,37 +1236,30 @@ describe("sidebar groups", () => {
         ["Zeta", "z1"],
       ],
     });
-    // Ids of groups this list does not show stay harmless. A group with every thread in Needs you
-    // keeps its place.
-    expect(arrange(["Zeta", "gone", "Alpha"], ["z1", "a2", "t2"])).toEqual({
-      pinned: [["Zeta"], ["Alpha", "a4", "a3", "a1"]],
-      unpinned: [["Task 2"], ["Task 10", "t10"]],
+    // Ids of groups this list does not show stay harmless. A thread that asks stays in its group
+    // and lists first there, the newest ask above the others and above the pins.
+    expect(arrange(["Zeta", "gone", "Alpha"], ["a1", "a2", "t2"])).toEqual({
+      pinned: [
+        ["Zeta", "z1"],
+        ["Alpha", "a2", "a1", "a4", "a3"],
+      ],
+      unpinned: [
+        ["Task 2", "t2"],
+        ["Task 10", "t10"],
+      ],
     });
   });
 
-  it("gathers two or more unread results of a group and leaves every ask on its own", () => {
-    const lift = (id: string, group: string | null, lift: SidebarLift, at: number) => ({
-      thread: member(id, group),
-      lift,
-      at,
-    });
-    const units = arrangeSidebarNeeds([
-      lift("a-old", "A", "unread", 1),
-      lift("b-only", "B", "unread", 5),
-      lift("loose", null, "unread", 6),
-      lift("a-new", "A", "unread", 7),
-      lift("a-asks", "A", "needs", 2),
-      lift("a-asks-later", "A", "needs", 3),
-    ]);
+  it("lists every ask before the unread results, newest first", () => {
+    const lift = (id: string, lift: SidebarLift, at: number) => ({ thread: id, lift, at });
     expect(
-      units.map((unit) => [unit.bundle?.name ?? null, ...unit.threads.map((thread) => thread.id)]),
-    ).toEqual([
-      [null, "a-asks-later"],
-      [null, "a-asks"],
-      ["A", "a-new", "a-old"],
-      [null, "loose"],
-      [null, "b-only"],
-    ]);
+      sortSidebarNeeds([
+        lift("done-old", "unread", 1),
+        lift("done-new", "unread", 7),
+        lift("asks", "needs", 2),
+        lift("asks-later", "needs", 3),
+      ]),
+    ).toEqual(["asks-later", "asks", "done-new", "done-old"]);
   });
 
   it("starts with the groups an older version pinned thread by thread", () => {

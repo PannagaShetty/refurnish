@@ -111,12 +111,10 @@ export function createSidebarCollisionDetection(
   const { items, activationY } = options;
   const dividerId = sidebarMarkerId("pinned-divider");
   const divider = items?.findIndex((item) => sidebarListItemId(item) === dividerId) ?? -1;
-  const liveStart =
-    items?.findIndex((item) => item.kind === "marker" && item.marker === "needs-header") ?? -1;
   const shelf = items?.findIndex(isShelfHeader) ?? -1;
-  // A group takes any thread over its rows. When Pinned ends with one, the heading below Pinned is
-  // the slot for a single pin; the gap above that heading is only a few pixels tall.
-  const lastPinned = items?.[(liveStart < 0 ? divider : liveStart) - 1];
+  // A group takes any thread over its rows. When Pinned ends with one, the room or heading below
+  // Pinned is the slot for a single pin.
+  const lastPinned = items?.[divider - 1];
   const pinSlot =
     lastPinned && isRow(lastPinned) && lastPinned.group !== undefined
       ? items?.find(
@@ -153,12 +151,8 @@ export function createSidebarCollisionDetection(
       const delta = pointer.y - (previousY ?? pointer.y) - (top - (previousTop ?? top));
       previousY = pointer.y;
       previousTop = top;
-      // Needs you sits between the two reorderable sections. The last pinned
-      // slot is immediately above them, even when nothing is pinned yet.
-      const liveTop =
-        liveStart < 0 ? undefined : rects.get(sidebarListItemId(items[liveStart]!))?.top;
       const slotBottom = pinSlot && rects.get(sidebarListItemId(pinSlot))?.bottom;
-      if (delta < 0 && pointer.y <= (slotBottom ?? liveTop ?? boundary.bottom)) section = "pinned";
+      if (delta < 0 && pointer.y <= (slotBottom ?? boundary.bottom)) section = "pinned";
       else if (delta > 0 && pointer.y >= Math.max(boundary.top, slotBottom ?? 0))
         section = "active";
 
@@ -172,10 +166,8 @@ export function createSidebarCollisionDetection(
       const firstActive = divider + (source.section === "pinned" ? 0 : 1);
       const from = section === "pinned" ? 0 : firstActive;
       const fromShelf = source.section === "settled" || source.section === "snoozed";
-      const pinEnd =
-        liveStart < 0 ? firstActive : liveStart + (source.section === "pinned" ? 0 : 1);
       const to =
-        section === "pinned" ? pinEnd : shelf < 0 ? items.length : shelf + (fromShelf ? 1 : 0);
+        section === "pinned" ? firstActive : shelf < 0 ? items.length : shelf + (fromShelf ? 1 : 0);
       const beforeShelf = shelf < 0 || (shelfTop !== undefined && pointer.y < shelfTop);
       if (section === "pinned" || beforeShelf) {
         const y = collisionRect.top + collisionRect.height / 2;
@@ -215,15 +207,15 @@ export function createSidebarSortingStrategy(input: {
   const liveStart = items.findIndex(
     (item) => item.kind === "marker" && item.marker === "needs-header",
   );
+  const afterLive = items.findIndex((item, index) => index > liveStart && item.kind === "marker");
+  const needs =
+    liveStart < 0 ? [] : items.slice(liveStart, afterLive < 0 ? items.length : afterLive);
   const working = items.findIndex(
     (item) => item.kind === "marker" && item.marker === "working-header",
   );
-  const divider = items.findIndex(
-    (item) => item.kind === "marker" && item.marker === "pinned-divider",
-  );
   // The Idle heading lists only while that section has rows, and stays for the whole drag.
   const idleHeader = items.some((item) => item.kind === "marker" && item.marker === "idle-header");
-  // The Groups heading lists only while the section has groups. They list above the Idle heading.
+  // The slot above the first group exists only while there are groups. They list above Needs you.
   const groupsHeader = items.some(
     (item) => item.kind === "marker" && item.marker === "groups-header",
   );
@@ -265,7 +257,7 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
-      if (liveStart >= 0 && index > liveStart && index < divider) continue;
+      if (needs.includes(item)) continue;
       if (item.kind === "thread" && item.hidden) continue;
       // Rows under a group heading have their own height.
       if (item.kind === "thread" && item.group === undefined) {
@@ -276,7 +268,6 @@ export function createSidebarSortingStrategy(input: {
       // A heading whose last listed member is leaving has no row after the drop.
       const emptied =
         item.kind === "group" &&
-        !item.needs &&
         active.kind === "thread" &&
         active.group === item.group &&
         active.section === item.section &&
@@ -345,15 +336,9 @@ export function createSidebarSortingStrategy(input: {
     const grouped = groups.active.filter((item) => item.group !== undefined);
     marker("pinned-header");
     projected.push(...groups.pinned);
-    // The rows of a closed group in Needs you mount nothing, so they take no room.
-    if (liveStart >= 0) {
-      projected.push(
-        ...items.slice(liveStart, divider).filter((item) => item.kind !== "thread" || !item.hidden),
-      );
-    }
     marker("pinned-divider");
     if (groupsHeader && grouped.length > 0) marker("groups-header");
-    projected.push(...grouped);
+    projected.push(...grouped, ...needs);
     if (idleHeader) marker("idle-header");
     section(
       "active",
@@ -391,7 +376,9 @@ export function createSidebarSortingStrategy(input: {
         (item.group === undefined || item.section === "settled");
       if (
         item.kind === "marker" &&
-        (item.marker === "pinned-header" || item.marker === "pinned-divider")
+        (item.marker === "pinned-header" ||
+          item.marker === "pinned-divider" ||
+          item.marker === "groups-header")
       ) {
         // Each boundary cancels the list's 1px gap with a negative margin.
         return (rect?.height ?? 0) - 1;

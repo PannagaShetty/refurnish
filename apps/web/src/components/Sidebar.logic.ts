@@ -195,13 +195,14 @@ export function sortSidebarRowsByActivity<
     .map(({ thread }) => thread);
 }
 
-/** A thread group as the sidebar lists it, under Pinned or under Groups. */
+/** A thread group as the sidebar lists it, under Pinned or as a section of its own. */
 export interface SidebarGroupEntry<T> {
   readonly group: ThreadGroup;
-  /** Every thread of the group that is neither snoozed nor settled: pins first, then by activity. */
+  /**
+   * Every thread of the group that is neither snoozed nor settled: the ones that need the user
+   * first, then pins, then by activity.
+   */
   readonly members: readonly T[];
-  /** The members listed under the heading. The others have a row in Needs you. */
-  readonly rows: readonly T[];
 }
 
 type GroupedThread = Pick<
@@ -223,21 +224,27 @@ type GroupedThread = Pick<
 export function arrangeSidebarGroups<T extends GroupedThread>(input: {
   readonly threads: readonly T[];
   readonly pinnedGroupIds: readonly string[];
-  readonly isLifted: (thread: T) => boolean;
+  /** When a thread asked for the user, or undefined when it asks for nothing. */
+  readonly askedAt: (thread: T) => number | undefined;
 }): {
   readonly pinned: readonly SidebarGroupEntry<T>[];
   readonly unpinned: readonly SidebarGroupEntry<T>[];
 } {
   const entries = [...threadGroups(input.threads).values()].map((threads) => {
+    const asks = threads
+      .flatMap((thread) => {
+        const at = input.askedAt(thread);
+        return at === undefined ? [] : [{ thread, at }];
+      })
+      .toSorted((left, right) => right.at - left.at)
+      .map(({ thread }) => thread);
+    const rest = threads.filter((thread) => !asks.includes(thread));
     const members = [
-      ...sortPinnedThreadsByOrderKey(threads.filter((thread) => thread.pinnedAt != null)),
-      ...sortSidebarRowsByActivity(threads.filter((thread) => thread.pinnedAt == null)),
+      ...asks,
+      ...sortPinnedThreadsByOrderKey(rest.filter((thread) => thread.pinnedAt != null)),
+      ...sortSidebarRowsByActivity(rest.filter((thread) => thread.pinnedAt == null)),
     ];
-    return {
-      group: members[0]!.group!,
-      members,
-      rows: members.filter((thread) => !input.isLifted(thread)),
-    };
+    return { group: members[0]!.group!, members };
   });
   const rank = new Map(input.pinnedGroupIds.map((id, index) => [id, index]));
   return {
@@ -290,35 +297,16 @@ export function placePinnedGroupId(
   return at < 0 ? [...others, id] : others.toSpliced(at, 0, id);
 }
 
-/** One entry of Needs you: a thread's own row, or the unread results of one group under one row. */
-export interface SidebarNeedsUnit<T> {
-  readonly bundle: ThreadGroup | null;
-  readonly threads: readonly T[];
-}
-
-/**
- * Needs you, newest ask first, then unread results, newest first. An ask always has its own row.
- * Two or more unread results of one group share a row, at the place of the newest.
- */
-export function arrangeSidebarNeeds<T extends Pick<SidebarThreadSummary, "group">>(
+/** Needs you, newest ask first, then unread results, newest first. */
+export function sortSidebarNeeds<T>(
   lifted: ReadonlyArray<{ readonly thread: T; readonly lift: SidebarLift; readonly at: number }>,
-): SidebarNeedsUnit<T>[] {
-  const sorted = lifted.toSorted(
-    (left, right) =>
-      Number(left.lift === "unread") - Number(right.lift === "unread") || right.at - left.at,
-  );
-  const unread = threadGroups(
-    sorted.flatMap(({ thread, lift }) => (lift === "unread" ? [thread] : [])),
-  );
-  const bundled = new Set<string>();
-  return sorted.flatMap(({ thread, lift }): SidebarNeedsUnit<T>[] => {
-    const group = lift === "unread" ? thread.group : null;
-    const results = group ? unread.get(group.id)! : [];
-    if (!group || results.length < 2) return [{ bundle: null, threads: [thread] }];
-    if (bundled.has(group.id)) return [];
-    bundled.add(group.id);
-    return [{ bundle: group, threads: results }];
-  });
+): T[] {
+  return lifted
+    .toSorted(
+      (left, right) =>
+        Number(left.lift === "unread") - Number(right.lift === "unread") || right.at - left.at,
+    )
+    .map(({ thread }) => thread);
 }
 
 export const THREAD_JUMP_HINT_SHOW_DELAY_MS = 200;
@@ -469,6 +457,11 @@ function isLiveSectionMarker(marker: SidebarListMarker): boolean {
   return marker === "needs-header" || marker === "drafts" || marker === "working-header";
 }
 
+/** Idle continues the active section below Needs you, which lists between the groups and Idle. */
+function startsActiveSection(marker: SidebarListMarker): boolean {
+  return marker === "pinned-divider" || marker === "idle-header" || marker === "active-placeholder";
+}
+
 export function sidebarMarkerId(marker: SidebarListMarker): string {
   return `${SIDEBAR_MARKER_PREFIX}${marker}`;
 }
@@ -490,15 +483,6 @@ export type SidebarListItem =
       readonly section: SidebarSection;
       readonly group: string;
       readonly collapsed?: true;
-      /** Some of its members have a row in Needs you, so it stays listed with no rows of its own. */
-      readonly needs?: true;
-    }
-  | {
-      /** The last line of an open group with members in Needs you. It moves with the group. */
-      readonly kind: "needs";
-      readonly key: string;
-      readonly section: SidebarSection;
-      readonly group: string;
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
 
@@ -511,7 +495,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
   for (let i = 0; i < index && i < items.length; i += 1) {
     const item = items[i]!;
     if (item.kind !== "marker") continue;
-    if (item.marker === "pinned-divider") section = "active";
+    if (startsActiveSection(item.marker)) section = "active";
     else if (item.marker === "pinned-header") section = "pinned";
     else if (isLiveSectionMarker(item.marker)) section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
@@ -554,7 +538,7 @@ export function resolveSidebarDropTarget(
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
   const active = items[activeIndex];
   const over = items[overIndex];
-  if (!active || !over || active.kind === "marker" || active.kind === "needs") return null;
+  if (!active || !over || active.kind === "marker") return null;
   let end = activeIndex + 1;
   if (active.kind === "group") while (inGroup(items[end], active.group)) end += 1;
   const block = items.slice(activeIndex, end);
@@ -567,7 +551,7 @@ export function resolveSidebarDropTarget(
   let group = active.group ?? null;
   const markerAt = (marker: SidebarListMarker) =>
     rest.findIndex((item) => item.kind === "marker" && item.marker === marker);
-  // The slot below the last group of the Groups section, or below its heading when it lists none.
+  // The slot below the last group, or where the first one would list.
   const groupsStart = Math.max(markerAt("groups-header"), markerAt("pinned-divider")) + 1;
   let groupsEnd = groupsStart;
   while (groupOf(rest[groupsEnd]) !== undefined) groupsEnd += 1;
@@ -576,13 +560,8 @@ export function resolveSidebarDropTarget(
   if (stays) {
     // Below, a row held over its own place keeps its group.
   } else if (active.kind === "group") {
-    if (
-      over.kind === "marker" &&
-      over.marker === "groups-header" &&
-      !down &&
-      markerAt("needs-header") < 0
-    ) {
-      // With nothing between the two sections, a group lifted past the Groups heading is in Pinned.
+    if (over.kind === "marker" && over.marker === "groups-header" && !down) {
+      // Nothing lists between the two, so a group lifted past the first group is in Pinned.
       at = markerAt("pinned-divider");
       section = "pinned";
     }
@@ -602,7 +581,6 @@ export function resolveSidebarDropTarget(
       group = host;
       section = hostSection;
       if (over.kind === "group" && !down) at += 1;
-      if (over.kind === "needs" && down) at -= 1;
     } else if (section === "pinned") {
       group = null;
       at = Math.max(at, markerAt("pinned-header") + 1);
@@ -638,7 +616,7 @@ export function resolveSidebarDropTarget(
   let currentSection: SidebarSection = "pinned";
   for (const [index, item] of moved.entries()) {
     if (item.kind === "marker") {
-      if (item.marker === "pinned-divider") currentSection = "active";
+      if (startsActiveSection(item.marker)) currentSection = "active";
       else if (item.marker === "pinned-header") currentSection = "pinned";
       else if (isLiveSectionMarker(item.marker)) currentSection = "working";
       else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;

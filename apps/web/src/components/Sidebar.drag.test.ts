@@ -38,11 +38,11 @@ function layout(
   const rects = items.map((item) => {
     const boundary =
       item.kind === "marker" &&
-      (item.marker === "pinned-header" || item.marker === "pinned-divider");
+      (item.marker === "pinned-header" ||
+        item.marker === "pinned-divider" ||
+        item.marker === "groups-header");
     const height =
-      item.kind === "group" ||
-      item.kind === "needs" ||
-      (item.kind === "thread" && item.group !== undefined)
+      item.kind === "group" || (item.kind === "thread" && item.group !== undefined)
         ? 36 * scale
         : item.kind === "thread"
           ? (item.section === "pinned" || item.section === "active" ? cardHeight : 36) * scale
@@ -167,16 +167,16 @@ describe("sidebar collision detection", () => {
   });
 
   it.each([true, false])(
-    "pins a thread over the heading below a pinned group, with Needs you: %s",
+    "pins a thread over the room below a pinned group, with Needs you: %s",
     (needs) => {
       const items: SidebarListItem[] = [
         pinnedHeader,
         { kind: "group", key: "heading:P", section: "pinned", group: "P" },
         { kind: "thread", key: "p1", section: "pinned", group: "P", hidden: true },
-        ...(needs ? [marker("needs-header"), thread("asks", "active")] : []),
         divider,
         marker("groups-header"),
         { kind: "group", key: "heading:G", section: "active", group: "G" },
+        ...(needs ? [marker("needs-header"), thread("asks", "active")] : []),
         marker("idle-header"),
         thread("source", "active"),
         settledHeader,
@@ -225,23 +225,24 @@ describe("sidebar collision detection", () => {
         return rect.top + rect.height / 2;
       };
       expect(over(middle("heading:G"))).toMatchObject({ section: "active", group: "G" });
-      expect(over(middle(sidebarMarkerId(needs ? "needs-header" : "groups-header")))).toMatchObject(
-        { section: "pinned", group: null },
-      );
+      expect(over(middle(sidebarMarkerId("groups-header")))).toMatchObject({
+        section: "pinned",
+        group: null,
+      });
       expect(over(middle("heading:P"))).toMatchObject({ section: "pinned", group: "P" });
     },
   );
 
-  it("carries a group past Needs you into Pinned and back", () => {
+  it("carries a group into Pinned and back, past the single pins", () => {
     const items: SidebarListItem[] = [
       pinnedHeader,
       thread("pin", "pinned"),
-      marker("needs-header"),
-      thread("asks", "active"),
       divider,
       marker("groups-header"),
       { kind: "group", key: "heading", section: "active", group: "G" },
       { kind: "thread", key: "g1", section: "active", group: "G" },
+      marker("needs-header"),
+      thread("asks", "active"),
       settledHeader,
     ];
     const { rects, activeIndex } = layout(items, "heading", "heading");
@@ -266,9 +267,9 @@ describe("sidebar collision detection", () => {
       })[0]?.id;
       return resolveSidebarDropTarget(items, "heading", String(id));
     };
-    // Needs you takes no drop, so the group stays home until its top edge passes that heading.
-    expect(over(rects[3]!.top)).toMatchObject({ stays: true });
-    expect(over(rects[2]!.top)).toMatchObject({ section: "pinned", nextGroup: null });
+    // Needs you takes no drop, so a group carried down over it stays home.
+    expect(over(rects[7]!.top)).toMatchObject({ stays: true });
+    expect(over(rects[3]!.top)).toMatchObject({ section: "pinned", nextGroup: null });
     expect(over(rects[1]!.top)).toMatchObject({
       section: "pinned",
       rows: ["heading", "g1", "pin"],
@@ -659,7 +660,8 @@ describe("sidebar drag projection", () => {
       divider,
       marker("groups-header"),
       ...groupRows("G", "active", ["g1", "g2"]),
-      { kind: "needs", key: "needs:G", section: "active", group: "G" },
+      marker("needs-header"),
+      thread("asks", "active"),
       marker("idle-header"),
       marker("active-placeholder"),
       thread("a", "active"),
@@ -673,26 +675,28 @@ describe("sidebar drag projection", () => {
     // The card drops between the members: what follows it makes room, up to its old place.
     const joined = preview(input, "a", "g2");
     expect(
-      offsets(joined, ["heading:G", "g1", "g2", "needs:G", sidebarMarkerId("idle-header"), "b"]),
+      offsets(joined, ["heading:G", "g1", "g2", "asks", sidebarMarkerId("idle-header"), "b"]),
     ).toEqual([0, 0, 83, 83, 83, 0]);
-    // The group drops above the pinned group with all its rows: 4 rows of 37px, 37px more than P.
+    // The group drops above the pinned group with all its rows: 3 rows of 37px.
     const pinned = preview(input, "heading:G", "heading:P");
-    expect(offsets(pinned, ["heading:P", "p1", "pin"])).toEqual([148, 148, 148]);
-    expect(pinned.get("g1")!.y).toBe(pinned.get("needs:G")!.y);
-    // The only group left, so its section heading leaves with it and Idle closes the gap.
-    expect(pinned.get("b")!.y).toBeLessThan(0);
+    expect(offsets(pinned, ["heading:P", "p1", "pin"])).toEqual([111, 111, 111]);
+    expect(pinned.get("g1")!.y).toBe(pinned.get("g2")!.y);
+    // The only group left, so the room above it leaves too and what follows closes the gap.
+    expect(pinned.get("asks")!.y).toBeLessThan(0);
+    expect(pinned.get("b")!.y).toBe(pinned.get("asks")!.y);
   });
 
-  it("gives the hidden rows of a closed group in Needs you no room while dragging", () => {
+  it("gives the hidden rows of a closed group no room while dragging", () => {
     const items: SidebarListItem[] = [
       pinnedHeader,
-      marker("needs-header"),
-      { kind: "group", key: "bundle", section: "active", group: "G" },
-      { kind: "thread", key: "done-1", section: "active", group: "G", hidden: true },
-      { kind: "thread", key: "done-2", section: "active", group: "G", hidden: true },
       divider,
       marker("groups-header"),
+      { kind: "group", key: "heading:F", section: "active", group: "F", collapsed: true },
+      { kind: "thread", key: "done-1", section: "active", group: "F", hidden: true },
+      { kind: "thread", key: "done-2", section: "active", group: "F", hidden: true },
       ...groupRows("G", "active", ["g1"]),
+      marker("needs-header"),
+      thread("asks", "active"),
       marker("idle-header"),
       thread("a", "active"),
       thread("b", "active"),
@@ -717,8 +721,8 @@ describe("sidebar drag projection", () => {
         overIndex: indexOf("g1"),
         index: indexOf(id),
       })?.y;
-    expect(["bundle", sidebarMarkerId("groups-header"), "heading:G"].map(at)).toEqual([0, 0, 0]);
-    expect(["g1", sidebarMarkerId("idle-header"), "b"].map(at)).toEqual([83, 83, 0]);
+    expect([sidebarMarkerId("groups-header"), "heading:F", "heading:G"].map(at)).toEqual([0, 0, 0]);
+    expect(["g1", "asks", sidebarMarkerId("idle-header"), "b"].map(at)).toEqual([83, 83, 83, 0]);
   });
 
   // regression: #52953 a group drag counted an empty shelf's hint and lifted the bottom shelves

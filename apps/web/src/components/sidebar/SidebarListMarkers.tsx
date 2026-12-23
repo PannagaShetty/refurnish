@@ -76,7 +76,7 @@ export function SidebarSectionPlaceholder(props: {
 }
 
 export function SidebarDragBoundary(props: {
-  marker: "pinned-header" | "pinned-divider";
+  marker: "pinned-header" | "pinned-divider" | "groups-header";
   /** Leaves room between the sections and the rest. */
   gap?: boolean;
   /** Draws the line in that room; only while a row is carried, so no row moves. */
@@ -141,7 +141,6 @@ export function SidebarSectionHeader(props: {
     | "pinned-header"
     | "needs-header"
     | "working-header"
-    | "groups-header"
     | "idle-header"
     | "snoozed-header"
     | "settled-header";
