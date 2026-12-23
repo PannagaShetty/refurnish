@@ -46,7 +46,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { resolveHour12 } from "../../timestampFormat";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { useCloseAppModal } from "../sidebar/mainAppLocation";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import {
   Menu,
   MenuCheckboxItem,
@@ -617,7 +617,7 @@ function UsageEnvironmentFilter({
 
   return (
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
-      <MenuTrigger render={<InlineButton />}>
+      <MenuTrigger render={<Button size="sm" variant="ghost-muted" className="min-w-0 shrink" />}>
         <span className="min-w-0 truncate">{label}</span>
         {hasIssue ? (
           <CircleAlertIcon
