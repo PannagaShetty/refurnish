@@ -114,6 +114,17 @@ export function createSidebarCollisionDetection(
   const liveStart =
     items?.findIndex((item) => item.kind === "marker" && item.marker === "needs-header") ?? -1;
   const shelf = items?.findIndex(isShelfHeader) ?? -1;
+  // A group takes any thread over its rows. When Pinned ends with one, the heading below Pinned is
+  // the slot for a single pin; the gap above that heading is only a few pixels tall.
+  const lastPinned = items?.[(liveStart < 0 ? divider : liveStart) - 1];
+  const pinSlot =
+    lastPinned && isRow(lastPinned) && lastPinned.group !== undefined
+      ? items?.find(
+          (item) =>
+            item.kind === "marker" &&
+            (item.marker === "needs-header" || item.marker === "groups-header"),
+        )
+      : undefined;
   const shelfId = items && shelf >= 0 ? sidebarListItemId(items[shelf]!) : null;
   let previousY = activationY;
   let previousTop: number | undefined;
@@ -146,8 +157,10 @@ export function createSidebarCollisionDetection(
       // slot is immediately above them, even when nothing is pinned yet.
       const liveTop =
         liveStart < 0 ? undefined : rects.get(sidebarListItemId(items[liveStart]!))?.top;
-      if (delta < 0 && pointer.y <= (liveTop ?? boundary.bottom)) section = "pinned";
-      else if (delta > 0 && pointer.y >= boundary.top) section = "active";
+      const slotBottom = pinSlot && rects.get(sidebarListItemId(pinSlot))?.bottom;
+      if (delta < 0 && pointer.y <= (slotBottom ?? liveTop ?? boundary.bottom)) section = "pinned";
+      else if (delta > 0 && pointer.y >= Math.max(boundary.top, slotBottom ?? 0))
+        section = "active";
 
       const shelfTop =
         shelfId === null

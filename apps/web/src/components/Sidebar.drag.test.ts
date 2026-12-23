@@ -166,6 +166,72 @@ describe("sidebar collision detection", () => {
     expect(checked).not.toContain("g1");
   });
 
+  it.each([true, false])(
+    "pins a thread over the heading below a pinned group, with Needs you: %s",
+    (needs) => {
+      const items: SidebarListItem[] = [
+        pinnedHeader,
+        { kind: "group", key: "heading:P", section: "pinned", group: "P" },
+        { kind: "thread", key: "p1", section: "pinned", group: "P", hidden: true },
+        ...(needs ? [marker("needs-header"), thread("asks", "active")] : []),
+        divider,
+        marker("groups-header"),
+        { kind: "group", key: "heading:G", section: "active", group: "G" },
+        marker("idle-header"),
+        thread("source", "active"),
+        settledHeader,
+      ];
+      const { rects, activeIndex } = layout(items, "source", "source");
+      const home = rects[activeIndex]!;
+      const boundary = rects[items.indexOf(divider)]!;
+      const boundaryNode = {
+        querySelector: () => ({ getBoundingClientRect: () => boundary }),
+      } as unknown as HTMLElement;
+      const detect = createSidebarCollisionDetection(
+        (id) => resolveSidebarDropTarget(items, "source", id) !== null,
+        { items, activationY: home.top + home.height / 2 },
+      );
+      const over = (center: number) => {
+        const collisionRect = {
+          ...home,
+          top: center - home.height / 2,
+          bottom: center + home.height / 2,
+        };
+        const id = detect({
+          ...collisionArgs(),
+          active: {
+            id: "source",
+            data: { current: {} },
+            rect: { current: { initial: home, translated: collisionRect } },
+          },
+          collisionRect,
+          pointerCoordinates: { x: 130, y: center },
+          droppableRects: new Map(
+            items.map((item, index) => [sidebarListItemId(item), rects[index]!]),
+          ),
+          droppableContainers: items.map((item, index) => ({
+            id: sidebarListItemId(item),
+            key: sidebarListItemId(item),
+            disabled: false,
+            data: { current: {} },
+            node: { current: item === divider ? boundaryNode : null },
+            rect: { current: rects[index]! },
+          })),
+        })[0]?.id;
+        return resolveSidebarDropTarget(items, "source", String(id));
+      };
+      const middle = (id: string) => {
+        const rect = rects[items.findIndex((item) => sidebarListItemId(item) === id)]!;
+        return rect.top + rect.height / 2;
+      };
+      expect(over(middle("heading:G"))).toMatchObject({ section: "active", group: "G" });
+      expect(over(middle(sidebarMarkerId(needs ? "needs-header" : "groups-header")))).toMatchObject(
+        { section: "pinned", group: null },
+      );
+      expect(over(middle("heading:P"))).toMatchObject({ section: "pinned", group: "P" });
+    },
+  );
+
   it("carries a group past Needs you into Pinned and back", () => {
     const items: SidebarListItem[] = [
       pinnedHeader,
