@@ -24,6 +24,8 @@ function offsetBy(y: number) {
 }
 type Row = Exclude<SidebarListItem, { kind: "marker" }>;
 type Layout = Parameters<SortingStrategy>[0];
+/** The box an empty section shows while a row is carried (h-9 in SidebarSectionPlaceholder). */
+const EMPTY_SLOT_HEIGHT = 36;
 const isRow = (item: SidebarListItem): item is Row => item.kind !== "marker";
 const isShelfHeader = (item: SidebarListItem | undefined) =>
   item?.kind === "marker" && (item.marker === "snoozed-header" || item.marker === "settled-header");
@@ -173,10 +175,20 @@ export function createSidebarCollisionDetection(
         const y = collisionRect.top + collisionRect.height / 2;
         let distance = Infinity;
         for (let i = from; i < to; i++) {
-          const id = sidebarListItemId(items[i]!);
+          const item = items[i]!;
+          // Working fills itself, so its heading takes no drop away from the Idle box above it.
+          if (item.kind === "marker" && item.marker === "working-header") continue;
+          const id = sidebarListItemId(item);
           const rect = rects.get(id);
           if (!rect) continue;
-          const next = Math.abs(rect.top + rect.height / 2 - y);
+          // With no idle rows the slot is a line, and its box hangs below that line.
+          const box =
+            item.kind === "marker" &&
+            item.marker === "active-placeholder" &&
+            items[i + 1]?.kind === "marker"
+              ? EMPTY_SLOT_HEIGHT
+              : rect.height;
+          const next = Math.abs(rect.top + box / 2 - y);
           if (next > distance) break;
           nearest = id;
           distance = next;

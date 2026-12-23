@@ -233,6 +233,67 @@ describe("sidebar collision detection", () => {
     },
   );
 
+  // regression: only the top edge of the empty Idle box took a thread out of its group
+  it.each([4, 18, 32])("takes a thread out of its group %spx into the empty Idle box", (into) => {
+    const items: SidebarListItem[] = [
+      pinnedHeader,
+      divider,
+      marker("groups-header"),
+      { kind: "group", key: "heading", section: "active", group: "G" },
+      { kind: "thread", key: "source", section: "active", group: "G" },
+      { kind: "thread", key: "g2", section: "active", group: "G" },
+      marker("needs-header"),
+      thread("asks", "active"),
+      marker("active-placeholder"),
+      marker("working-header"),
+      thread("runs", "working"),
+      settledHeader,
+    ];
+    const { rects, activeIndex } = layout(items, "source", "source");
+    const home = rects[activeIndex]!;
+    const slot = rects[8]!;
+    const boundary = rects[1]!;
+    const center = slot.top + into;
+    const collisionRect = {
+      ...home,
+      top: center - home.height / 2,
+      bottom: center + home.height / 2,
+    };
+    const id = createSidebarCollisionDetection(
+      (id) => resolveSidebarDropTarget(items, "source", id) !== null,
+      { items, activationY: home.top + home.height / 2 },
+    )({
+      ...collisionArgs(),
+      active: {
+        id: "source",
+        data: { current: {} },
+        rect: { current: { initial: home, translated: collisionRect } },
+      },
+      collisionRect,
+      pointerCoordinates: { x: 130, y: center },
+      droppableRects: new Map(items.map((item, index) => [sidebarListItemId(item), rects[index]!])),
+      droppableContainers: items.map((item, index) => ({
+        id: sidebarListItemId(item),
+        key: sidebarListItemId(item),
+        disabled: false,
+        data: { current: {} },
+        node: {
+          current:
+            item === divider
+              ? ({
+                  querySelector: () => ({ getBoundingClientRect: () => boundary }),
+                } as unknown as HTMLElement)
+              : ({ getBoundingClientRect: () => rects[index]! } as unknown as HTMLElement),
+        },
+        rect: { current: rects[index]! },
+      })),
+    })[0]?.id;
+    expect(resolveSidebarDropTarget(items, "source", String(id))).toMatchObject({
+      section: "active",
+      group: null,
+    });
+  });
+
   it("carries a group into Pinned and back, past the single pins", () => {
     const items: SidebarListItem[] = [
       pinnedHeader,
