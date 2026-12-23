@@ -788,6 +788,10 @@ export function BranchToolbarBranchSelector({
       activeWorktreePath,
       effectiveEnvMode,
       resolvedActiveBranch,
+      branchPending:
+        currentGitBranch === undefined &&
+        ((branchStatusQuery.isPending && branchStatusQuery.data === null) ||
+          isInitialBranchesLoadPending),
       resolvedActiveBranchIsRemote,
       startFromOrigin,
     },
@@ -1042,7 +1046,9 @@ export function BranchToolbarBranchSelector({
               className="min-w-0 max-w-full active:scale-100"
               disabled={isInitialBranchesLoadPending || isBranchActionPending}
               // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
-              aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
+              aria-label={
+                triggerLabel === "" ? gt`Branch` : gt`Branch: ${{ branch: triggerLabel }}`
+              }
             >
               <GitBranchIcon
                 data-branch-glyph

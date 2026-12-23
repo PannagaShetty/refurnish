@@ -286,6 +286,8 @@ export function resolveBranchTriggerLabel(
     activeWorktreePath: string | null;
     effectiveEnvMode: EnvMode;
     resolvedActiveBranch: string | null;
+    /** Nothing has said yet which branch the checkout is on. */
+    branchPending: boolean;
     resolvedActiveBranchIsRemote: boolean | null;
     startFromOrigin: boolean;
   },
@@ -295,10 +297,13 @@ export function resolveBranchTriggerLabel(
     activeWorktreePath,
     effectiveEnvMode,
     resolvedActiveBranch,
+    branchPending,
     resolvedActiveBranchIsRemote,
     startFromOrigin,
   } = input;
   if (!resolvedActiveBranch) {
+    // Blank for a moment, rather than asking for a pick the status is about to answer.
+    if (branchPending) return "";
     return resolve(msg("Select ref"));
   }
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
