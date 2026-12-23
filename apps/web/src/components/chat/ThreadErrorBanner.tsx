@@ -139,9 +139,7 @@ export function threadErrorBannerItem(
     ...shared,
     variant: input.errorClass === "usage_limit" ? "warning" : "error",
     icon: <CircleAlertIcon />,
-    title: input.fromProvider
-      ? resolve(msg("Provider error"))
-      : resolve(msg("Something went wrong.")),
+    title: input.fromProvider ? resolve(msg("Provider error")) : resolve(msg("Error")),
     description: message,
     // The pill's panel shows the readable message; the raw payload stays one click behind it.
     children: message === error ? undefined : <ExpandableText text={error} collapsedText="" />,
