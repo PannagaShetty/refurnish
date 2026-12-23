@@ -388,6 +388,10 @@
   justify-content: flex-end;
   gap: 6px;
 }
+/* The label ends where the rows' controls below it end; the button's hover fill reaches past. */
+[data-settings-slot-row] > button:last-child {
+  margin-inline-end: 0.5rem;
+}
 [data-settings-slot-row] > [data-settings-list-search] {
   flex: 1;
   min-width: 0;
