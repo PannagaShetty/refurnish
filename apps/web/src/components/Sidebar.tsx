@@ -1870,10 +1870,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
       const trimmed = title.trim();
       setRenamingThreadRef(null);
-      if (trimmed.length === 0) {
-        toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
-        return;
-      }
+      if (trimmed.length === 0) return;
       if (trimmed === originalTitle) return;
       const result = await updateThreadMetadata({
         environmentId: threadRef.environmentId,
@@ -3347,7 +3344,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}`,
               gt`This permanently clears conversation history for these threads.`,
             ].join("\n"),
-            { variant: "destructive" },
+            {
+              variant: "destructive",
+              confirmLabel: gt({ context: "verb, delete the thread" })`Delete`,
+            },
           ),
         );
         if (confirmed._tag === "Failure" || !confirmed.value) return;
@@ -3664,7 +3664,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "archive": {
             if (confirmThreadArchive) {
               const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`),
+                api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`, {
+                  confirmLabel: gt({ context: "verb, archive the thread" })`Archive`,
+                }),
               );
               if (confirmed._tag === "Failure" || !confirmed.value) return;
             }
@@ -3697,7 +3699,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     gt`Delete thread "${{ title: thread.title }}"?`,
                     gt`This permanently clears conversation history for this thread.`,
                   ].join("\n"),
-                  { variant: "destructive" },
+                  {
+                    variant: "destructive",
+                    confirmLabel: gt({ context: "verb, delete the thread" })`Delete`,
+                  },
                 ),
               );
               if (confirmed._tag === "Failure" || !confirmed.value) return;
