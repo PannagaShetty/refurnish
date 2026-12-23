@@ -699,6 +699,12 @@ export function ComposerActivityPill({
   const visible = paired || !!scroll;
   const [faded, setFaded] = useState(true);
   if (visible && faded) setFaded(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer drops the held face once the 140ms fade is over; no event fires when motion is off
+  useEffect(() => {
+    if (visible || faded) return;
+    const timer = window.setTimeout(() => setFaded(true), 160);
+    return () => window.clearTimeout(timer);
+  }, [visible, faded]);
   const activityRows = (
     <>
       <ThreadNow attention={attentionLine} work={background ? null : work} goal={null} />
@@ -819,15 +825,7 @@ export function ComposerActivityPill({
       data-chat-composer-dictation-pill={showVoice ? "true" : undefined}
       style={parked ? { display: "none" } : undefined}
     >
-      <div
-        data-activity="frame"
-        data-expanded={open || stashOpen}
-        inert={!visible || parked}
-        onTransitionEnd={(event) => {
-          if (event.target !== event.currentTarget || event.propertyName !== "opacity") return;
-          if (!visible) setFaded(true);
-        }}
-      >
+      <div data-activity="frame" data-expanded={open || stashOpen} inert={!visible || parked}>
         <div
           ref={measurePill}
           data-activity="inner"
