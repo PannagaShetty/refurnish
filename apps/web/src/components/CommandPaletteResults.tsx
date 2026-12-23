@@ -247,7 +247,6 @@ function CommandPaletteResultContent({
       icon={item.icon}
       title={
         <>
-          {item.titleLeadingContent}
           <span
             className="truncate"
             dir={typeof title === "string" ? textDirection(title) : undefined}
@@ -255,7 +254,7 @@ function CommandPaletteResultContent({
             {title}
           </span>
           {inlineDescription ? (
-            <span className="min-w-0 max-w-[45%] shrink-0 truncate text-muted-foreground/70 text-xs">
+            <span className="min-w-0 shrink-[4] truncate text-muted-foreground/70 text-xs">
               {inlineDescription}
             </span>
           ) : null}

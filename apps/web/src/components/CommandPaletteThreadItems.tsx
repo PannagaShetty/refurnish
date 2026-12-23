@@ -42,7 +42,7 @@ import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic"
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import {
-  ThreadRowLeadingStatus,
+  ThreadRowStatus,
   ThreadRowTrailingStatus,
   ThreadSearchPullRequestNumber,
 } from "./ThreadStatusIndicators";
@@ -141,9 +141,9 @@ function useThreadActionItems(input: {
       ...(activeThread ? { activeThread } : {}),
       projectByKey,
       icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-      renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
       renderTrailingContent: (thread) => (
         <>
+          <ThreadRowStatus thread={thread} />
           <PaletteThreadPullRequestNumber thread={thread} />
           <ThreadRowTrailingStatus thread={thread} />
         </>

@@ -301,6 +301,7 @@ import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog"
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
+import { Spinner } from "./ui/spinner";
 import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
@@ -3630,20 +3631,7 @@ function OpenCommandPaletteDialog(props: {
       />
     ) : null;
 
-  const footerActionLabel =
-    newProjectFlow !== null
-      ? highlightedItemValue === null
-        ? gt`Create`
-        : highlightedItemValue === newProjectPublishToggleValue
-          ? gt`Toggle`
-          : gt`Select`
-      : addProjectCloneFlow?.step === "repository"
-        ? (remoteProjectButtonLabel ?? gt`Continue`)
-        : !canSubmitBrowsePath || hasHighlightedBrowseItem
-          ? gt`Select`
-          : undefined;
-
-  const footerTrailing = canOpenProjectFromFileManager ? (
+  const footer = canOpenProjectFromFileManager ? (
     <CommandFooterAction
       disabled={isPickingProjectFolder || workspaceFolderPending}
       onClick={() => {
@@ -3652,21 +3640,15 @@ function OpenCommandPaletteDialog(props: {
     >
       {gt`Open in ${{ app: fileManagerName }}`}
     </CommandFooterAction>
-  ) : isThreadSearchPending && !isLinkedThreadSearch && !isBrowsing ? (
-    // In the footer, so the list keeps its height while message results may
-    // still arrive below it.
-    <span className="text-muted-foreground text-xs">
-      <T>Searching messages…</T>
-    </span>
   ) : null;
+  const isSearchingMessages = isThreadSearchPending && !isLinkedThreadSearch && !isBrowsing;
 
   return (
     <CommandPaletteContent
       key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : (addProjectCloneFlow?.step ?? "none")}`}
       aria-label={gt`Command palette`}
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
-      footerActionLabel={footerActionLabel}
-      footerTrailing={footerTrailing}
+      footer={footer}
       inputAccessory={inputAccessory}
       inputProps={{
         className:
@@ -3697,7 +3679,13 @@ function OpenCommandPaletteDialog(props: {
             }
           : isBrowsing
             ? { startAddon: workspaceFolder === null ? <FolderPlusIcon /> : <FolderIcon /> }
-            : {}),
+            : isSearchingMessages
+              ? {
+                  startAddon: (
+                    <Spinner size="md" tone="muted" aria-label={gt`Searching messages…`} />
+                  ),
+                }
+              : {}),
         onKeyDown: handleKeyDown,
       }}
       mode="none"
@@ -3725,7 +3713,6 @@ function OpenCommandPaletteDialog(props: {
       }}
       onValueChange={(nextQuery, { event }) => handleQueryChange(nextQuery, event.target)}
       pendingSelectionRef={remountSelectionRef}
-      showBackHint={isSubmenu}
       value={query}
     >
       {newProjectPathPreview !== null ? (

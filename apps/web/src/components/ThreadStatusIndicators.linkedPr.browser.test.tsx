@@ -4,7 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../test/render";
 import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
 import { makeThreadFixture } from "../test-fixtures";
-import { ThreadRowLeadingStatus } from "./ThreadStatusIndicators";
+import { ThreadRowStatus } from "./ThreadStatusIndicators";
 
 const environmentId = EnvironmentId.make("environment-test");
 
@@ -38,7 +38,7 @@ it("updates palette PR status from linked snapshots without a legacy link or bra
   };
   const row = (pullRequest: ThreadPullRequestLink) => (
     <AppAtomRegistryProvider>
-      <ThreadRowLeadingStatus
+      <ThreadRowStatus
         thread={makeThreadFixture({
           environmentId,
           linkedPullRequest: null,

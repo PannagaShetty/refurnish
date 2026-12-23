@@ -1240,13 +1240,13 @@ function ThreadStatusLabel({
         <span
           role="img"
           aria-label={label}
-          className={`inline-flex items-center gap-1 text-3xs ${status.colorClass}`}
+          className={`inline-flex items-center text-xs ${status.colorClass}`}
         />
       }
       label={label}
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full ${status.dotClass} ${
+        className={`h-1.5 w-1.5 rounded-full md:hidden ${status.dotClass} ${
           status.pulse ? "motion-safe:animate-status-pulse" : ""
         }`}
       />
@@ -1255,7 +1255,7 @@ function ThreadStatusLabel({
   );
 }
 
-export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummary }) {
+export function ThreadRowStatus({ thread }: { thread: SidebarThreadSummary }) {
   const gt = useGT();
   const m = useMessages();
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(false);
@@ -1327,6 +1327,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
         prStatus || threadStatus ? "inline-flex shrink-0 items-center gap-1.5" : "contents"
       }
     >
+      {threadStatus ? <ThreadStatusLabel status={threadStatus} /> : null}
       {prStatus && pr ? (
         <SharedTooltipTrigger
           render={
@@ -1357,7 +1358,6 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
           )} #${{ number: pendingLink.number }}, status pending`}
         />
       ) : null}
-      {threadStatus ? <ThreadStatusLabel status={threadStatus} /> : null}
     </span>
   );
 }
