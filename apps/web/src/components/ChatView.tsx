@@ -49,6 +49,7 @@ import {
   isThreadEnvironmentLocked,
   resolveDraftHeroState,
   resolveThreadErrorBanner,
+  threadErrorHasTimelineRow,
 } from "./ChatView.logic";
 import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
@@ -88,7 +89,6 @@ import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
-import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
@@ -395,21 +395,27 @@ import {
   shouldShowComposerContextStrip,
 } from "./BranchToolbar.logic";
 import {
+  dismissProviderStatusBannerForSession,
   getProviderStatusDismissalKey,
   shouldShowProviderStatusBanner,
   useProviderStatusBannerDismissed,
+  useProviderStatusBannerItem,
 } from "./chat/ProviderStatusBanner";
 import {
+  dismissThreadErrorBannerForSession,
   getThreadErrorBannerKey,
+  getThreadErrorBannerMessage,
+  isChatGptLimitCode,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
+  threadErrorBannerItem,
 } from "./chat/ThreadErrorBanner";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
-import type { ComposerBannerStackItem } from "./chat/ComposerBannerStack";
+import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
@@ -2138,7 +2144,6 @@ export default function ChatView(props: ChatViewProps) {
   )
     ? activeProviderStatus
     : null;
-  const hasTimelineTopBanner = Boolean(timelineThreadError) || visibleProviderStatus !== null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
@@ -3549,6 +3554,54 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
+  const threadErrorCode = threadErrorIsServerRuntimeError
+    ? (serverRuntime?.lastErrorCode ?? null)
+    : null;
+  // The missing workspace warning at the end of the timeline already stands for its error.
+  const pendingThreadError =
+    workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError;
+  // A failed turn's own row says it in full, so nothing repeats it.
+  const threadErrorInTimeline =
+    pendingThreadError !== null &&
+    threadErrorHasTimelineRow({
+      error: pendingThreadError,
+      source: serverRuntime?.lastErrorSource ?? null,
+      rows: serverVisibleTurnItems,
+    })
+      ? pendingThreadError
+      : null;
+  const providerStatusItem = useProviderStatusBannerItem({
+    environmentId,
+    status: visibleProviderStatus,
+    onDismiss: () => dismissProviderStatusBannerForSession(providerStatusDismissalKey),
+    onOpenProviderSetup: openProviderSetupStable,
+  });
+  const threadProblemItems: ComposerBannerStackItem[] = [
+    ...(pendingThreadError !== null &&
+    (threadErrorInTimeline === null || isChatGptLimitCode(threadErrorCode))
+      ? [
+          threadErrorBannerItem(
+            {
+              id: `thread-error:${threadErrorBannerKey ?? routeThreadKey}`,
+              error: pendingThreadError,
+              fromProvider: threadErrorIsServerRuntimeError,
+              errorClass: threadErrorIsServerRuntimeError
+                ? (serverRuntime?.lastErrorClass ?? null)
+                : null,
+              errorCode: threadErrorCode,
+              onDismiss: () => {
+                setThreadError(threadId, null);
+                dismissThreadErrorBannerForSession(threadErrorBannerKey);
+                setThreadErrorBannerDismissTick((tick) => tick + 1);
+              },
+            },
+            messages,
+          ),
+        ]
+      : []),
+    ...(providerStatusItem === null ? [] : [providerStatusItem]),
+  ];
+  const pillNotices = [...threadProblemItems, ...composerBannerItems];
   const { onResume, isResuming } = useComposerResume({
     environmentId,
     routeThreadKey,
@@ -3877,6 +3930,7 @@ export default function ChatView(props: ChatViewProps) {
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
+      threadErrorInTimeline === null ? null : gt`Provider error`,
       queuedRunCount === 0
         ? null
         : gt`${plural(
@@ -4190,25 +4244,12 @@ export default function ChatView(props: ChatViewProps) {
           >
             <ThreadFind onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
-            <ChatBannerLane
-              environmentId={activeThread.environmentId}
-              providerStatus={visibleProviderStatus}
-              providerStatusDismissalKey={providerStatusDismissalKey}
-              onOpenProviderSetup={openProviderSetupStable}
-              threadId={activeThread.id}
-              threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
-              }
-              threadErrorClass={
-                threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
-              }
-              threadErrorCode={
-                threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
-              }
-              threadErrorBannerKey={threadErrorBannerKey}
-              setThreadError={setThreadError}
-              setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
-            />
+            {threadErrorInTimeline ? (
+              // The timeline's own row shows it; this speaks it when it lands.
+              <div key={threadErrorBannerKey} role="alert" className="sr-only">
+                {getThreadErrorBannerMessage(threadErrorInTimeline)}
+              </div>
+            ) : null}
             <div
               {...conversationArea}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
@@ -4334,7 +4375,7 @@ export default function ChatView(props: ChatViewProps) {
                   onFooterGrow={onTimelineFooterGrowStable}
                   hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
                   emptyPlaceholderInset={composerReservedHeight}
-                  topFadeEnabled={!hasTimelineTopBanner}
+                  topFadeEnabled
                   {...(threadHistoryControls === undefined
                     ? {}
                     : { historyControls: threadHistoryControls })}
@@ -4402,6 +4443,12 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {composerMounted || threadProblemItems.length === 0 ? null : (
+                      // No composer, so no pill to hold them.
+                      <div className="flex flex-col gap-1 pb-1">
+                        <ComposerBannerStack items={threadProblemItems} detached />
+                      </div>
+                    )}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
@@ -4545,9 +4592,9 @@ export default function ChatView(props: ChatViewProps) {
                                 }}
                                 limitNotice={limitRecoveryNotice}
                                 bannerItems={
-                                  composerBannerItems.length === 0
+                                  pillNotices.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS
-                                    : composerBannerItems
+                                    : pillNotices
                                 }
                                 resumeCompactionTokens={resumeCompactionTokens}
                                 keepFullHistory={keepFullHistory}

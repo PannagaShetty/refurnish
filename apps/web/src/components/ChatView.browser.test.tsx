@@ -981,7 +981,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
       dispatchFilePaste([archive]);
     });
   }
-  await expect.element(page.getByText(/exceeds the .* attachment limit\./)).toBeVisible();
+  await expect.element(page.getByText(/exceeds the .* attachment limit\./).first()).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Preview /tmp/Fight Night Round 3 (USA).7z" }))
     .not.toBeInTheDocument();
