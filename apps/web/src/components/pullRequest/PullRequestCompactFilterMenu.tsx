@@ -15,7 +15,6 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   label,
   triggerIcon,
   triggerLabel,
-  outlined = false,
   toolbar = false,
   small = false,
   iconOnly = false,
@@ -27,11 +26,12 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   label: string;
   triggerIcon?: ReactNode;
   triggerLabel?: string;
-  outlined?: boolean;
   /** A borderless text button in a list page's toolbar. */
   toolbar?: boolean;
+  /** The toolbar button at the size of a panel's footer. */
   small?: boolean;
-  iconOnly?: boolean;
+  /** Shows the picked option's icon alone, or the trigger's own where the options' say too little. */
+  iconOnly?: boolean | "trigger";
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -49,16 +49,19 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         title={iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : undefined}
         render={
           toolbar ? (
-            <Button variant="ghost-muted" size={iconOnly ? "icon-sm" : "sm"} />
-          ) : outlined ? (
-            <Button variant="outline" size={iconOnly ? "icon" : small ? "xs" : "default"} />
+            <Button
+              variant="ghost-muted"
+              size={small ? (iconOnly ? "icon-xs" : "xs") : iconOnly ? "icon-sm" : "sm"}
+            />
           ) : (
             <Button variant="ghost-muted" size="sm" />
           )
         }
         className={cn("min-w-0", className)}
       >
-        {iconOnly ? (
+        {iconOnly === "trigger" ? (
+          triggerIcon
+        ) : iconOnly ? (
           <current.Icon aria-hidden className="size-4" />
         ) : triggerLabel ? (
           <>

@@ -679,9 +679,9 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
       <PullRequestCompactFilterMenu
         label={gt`Sort pull requests`}
         triggerIcon={<ArrowDownUpIcon aria-hidden className="size-3.5" />}
-        triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
-        outlined
+        toolbar
         small
+        iconOnly="trigger"
         value={sort}
         options={resolveFilterOptions(LINKED_SORT_OPTIONS, resolve)}
         onChange={setSort}
@@ -734,36 +734,18 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
                   />
                 </section>
                 {linkCount > 0 ? (
-                  <div
-                    className={cn(
-                      "mt-2 flex min-w-0 items-center gap-2 border-t border-border/60 pr-1 pb-1 pl-3",
-                      sortMenu === null ? "pt-2" : "pt-1",
-                    )}
-                  >
-                    <h2 className="flex min-w-0 flex-1 items-baseline justify-between gap-3 text-xs font-medium text-muted-foreground">
-                      <span className="shrink-0">
-                        <T>Pull requests</T>
-                      </span>
-                      {sharedRepositoryLabel}
-                    </h2>
-                    {sortMenu}
-                  </div>
-                ) : null}
-              </>
-            ) : sharedRepositoryLabel !== null || sortMenu !== null ? (
-              <div
-                className={cn(
-                  "flex min-w-0 items-center justify-end gap-2 pr-1 pl-2",
-                  sortMenu === null ? "pt-0.5 pb-1" : "pb-0.5",
-                )}
-              >
-                {sharedRepositoryLabel !== null ? (
-                  <h2 className="flex min-w-0 flex-1 text-xs text-muted-foreground">
+                  <h2 className="mt-2 flex min-w-0 items-baseline justify-between gap-3 border-t border-border/60 pt-2 pr-1 pb-1 pl-2 text-xs font-medium text-muted-foreground">
+                    <span className="shrink-0">
+                      <T>Pull requests</T>
+                    </span>
                     {sharedRepositoryLabel}
                   </h2>
                 ) : null}
-                {sortMenu}
-              </div>
+              </>
+            ) : sharedRepositoryLabel !== null ? (
+              <h2 className="flex min-w-0 pt-0.5 pr-1 pb-1 pl-2 text-xs text-muted-foreground">
+                {sharedRepositoryLabel}
+              </h2>
             ) : null
           }
           renderItem={({ item: line }) => (
@@ -784,7 +766,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
           drawDistance={440}
           className="min-h-0 flex-1 overscroll-contain p-1.5"
         />
-        <footer className="flex items-center justify-between border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground">
+        <footer className="flex items-center justify-between gap-2 border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground">
           <span className="flex min-w-0 flex-wrap gap-x-2">
             {linkCount > 0 ? (
               <>
@@ -819,10 +801,13 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
               </span>
             ) : null}
           </span>
-          <Button size="xs" variant="ghost" onClick={openLinkDialog}>
-            <PlusIcon className="size-3.5" />
-            <T context="verb, button">Link pull request</T>
-          </Button>
+          <span className="flex shrink-0 items-center gap-0.5">
+            {sortMenu}
+            <Button size="xs" variant="ghost" onClick={openLinkDialog}>
+              <PlusIcon className="size-3.5" />
+              <T context="verb, button">Link pull request</T>
+            </Button>
+          </span>
         </footer>
       </div>
     </PullRequestSpeedModeContext>
