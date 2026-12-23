@@ -350,7 +350,10 @@ export default function SideThreadPane(props: {
       className="flex h-full min-h-0 flex-col"
     >
       {isSideChat ? (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+        <div
+          className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 ps-3 pe-3 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent"
+          data-surface-subheader
+        >
           <h2 className="min-w-0 flex-1 truncate text-xs font-medium" dir={textDirection(title)}>
             {title}
           </h2>
@@ -358,7 +361,7 @@ export default function SideThreadPane(props: {
             render={
               <Button
                 variant="ghost"
-                size="xs"
+                size="sm"
                 aria-disabled={!canAddToChat || undefined}
                 onClick={addToChat}
               >
@@ -374,7 +377,7 @@ export default function SideThreadPane(props: {
           />
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={gt`Delete side chat`}
             disabled={!canOperate || shell === null || deleting}
             onClick={() => void deleteSideChat()}
@@ -383,7 +386,7 @@ export default function SideThreadPane(props: {
           </Button>
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={gt`Close side chat`}
             onClick={props.onClose}
           >
