@@ -59,6 +59,7 @@ import {
   Undo2Icon,
   UnplugIcon,
   XIcon,
+  WifiOffIcon,
 } from "~/classicIcons";
 import {
   memo,
@@ -982,7 +983,22 @@ function latestReplyLine(thread: SidebarThreadSummary): string | null {
 type InboxRowKind = "needs" | "failed" | "unread" | "quiet";
 
 /** A row's dot: amber when it needs the user, red when it failed, foreground when unread. */
-function InboxRowMark(props: { kind: InboxRowKind; activity: "working" | "waiting" | null }) {
+function InboxRowMark(props: {
+  kind: InboxRowKind;
+  activity: "working" | "waiting" | "disconnected" | null;
+  /** Names the lost connection. */
+  label: string | undefined;
+}) {
+  if (props.kind === "quiet" && props.activity === "disconnected") {
+    return (
+      <WifiOffIcon
+        role="img"
+        aria-label={props.label}
+        data-inbox-row-activity="disconnected"
+        className="size-3 shrink-0 text-muted-foreground"
+      />
+    );
+  }
   // A quiet row that is running turns; one that waits on something holds still.
   if (props.kind === "quiet" && props.activity !== null) {
     return (
@@ -2138,25 +2154,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     );
     // A working or waiting row lists under the Working heading, so it shows only how long, live,
-    // so a thread stuck for an hour shows. A connection state has no heading and keeps its word.
-    // An idle row shows its age.
+    // so a thread stuck for an hour shows. A lost connection changes only its mark: the title and
+    // the time stay where they were. An idle row shows its age.
+    const disconnected =
+      status === "connecting" || status === "reconnecting" || status === "offline";
+    const workStatus = disconnected
+      ? resolveThreadListRowStatus({ ...thread, lastVisitedAt, connectionPhase: "connected" })
+      : status;
     const stillSince =
-      status === "preparing" || status === "working"
+      workStatus === "preparing" || workStatus === "working"
         ? resolveWorkingStartedAt(thread)
-        : status === "waiting"
+        : workStatus === "waiting"
           ? (thread.latestRun?.completedAt ?? null)
           : null;
-    const connectionWord =
-      status === "connecting" || status === "reconnecting" || status === "offline"
-        ? (topStatus?.label.toLocaleLowerCase() ?? null)
-        : null;
     const inboxTime = pendingSync ? (
       <PendingSyncLabel />
     ) : kind === "quiet" &&
-      (status === "preparing" || status === "working" || status === "waiting") ? (
+      (workStatus === "preparing" || workStatus === "working" || workStatus === "waiting") ? (
       <WorkingDuration environmentId={thread.environmentId} startedAt={stillSince} />
-    ) : kind === "quiet" && connectionWord !== null ? (
-      <span>{connectionWord}</span>
     ) : (
       <InboxTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
     );
@@ -2179,7 +2194,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       kind !== "quiet"
         ? null
         : (latestReplyLine(thread) ??
-          (status === "waiting"
+          (workStatus === "waiting"
             ? (thread.pendingBackgroundTasks.find((task) => task.awaited === true)?.description ??
               null)
             : null) ??
@@ -2267,12 +2282,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 activity={
                   pendingSync
                     ? null
-                    : status === "preparing" || status === "working"
-                      ? "working"
-                      : status === "waiting"
-                        ? "waiting"
-                        : null
+                    : disconnected
+                      ? "disconnected"
+                      : status === "preparing" || status === "working"
+                        ? "working"
+                        : status === "waiting"
+                          ? "waiting"
+                          : null
                 }
+                label={topStatus?.label}
               />
             }
             title={
