@@ -92,13 +92,11 @@
       [data-toolbar-control],
       [role="group"] > button,
       button:has(> [data-slot="select-label"])
-    ) {
+    ),
+  [data-workspace-meters] [data-meter-row] {
     min-height: 28px;
     height: auto;
     padding-block: 0;
-  }
-  [data-workspace-meters] [data-context-meter] {
-    height: 28px;
   }
   [data-workspace-rows] [data-branch-actions] > button:not([aria-haspopup]) {
     height: 28px;

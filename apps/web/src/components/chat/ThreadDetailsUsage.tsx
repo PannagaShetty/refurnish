@@ -224,7 +224,10 @@ export function ThreadDetailsUsage({
               }
               className="col-span-3 min-w-0"
             >
-              <CollapsibleTrigger render={<ThreadDetailsControl />} className="group/limits">
+              <CollapsibleTrigger
+                render={<ThreadDetailsControl data-meter-row="" />}
+                className="group/limits"
+              >
                 <LimitKindIcon weekly={Boolean(weekly)} />
                 <span className="flex min-w-0 items-baseline gap-1.5">
                   <span className="truncate">
@@ -314,7 +317,10 @@ function UsageAccessRow({
   if (provider === undefined) return null;
   return (
     <>
-      <div className={cn(THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS, "col-span-3 flex items-center")}>
+      <div
+        data-meter-row=""
+        className={cn(THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS, "col-span-3 flex items-center")}
+      >
         <LimitKindIcon weekly={false} />
         <span className="min-w-0 truncate">
           {gt({ context: "usage limits row label" })`Limits`}
@@ -378,7 +384,7 @@ export function ThreadDetailsContext({
             render={
               <ThreadDetailsControl
                 part="row"
-                data-context-meter=""
+                data-meter-row=""
                 className="cursor-default"
                 render={<span tabIndex={0} />}
               />
@@ -440,11 +446,7 @@ export function ThreadDetailsContext({
               render={
                 <TooltipTrigger
                   render={
-                    <ThreadDetailsControl
-                      part="row"
-                      data-context-meter=""
-                      className="min-w-0 flex-1"
-                    />
+                    <ThreadDetailsControl part="row" data-meter-row="" className="min-w-0 flex-1" />
                   }
                 />
               }
@@ -691,6 +693,7 @@ function LimitRow({
         render={
           <Link
             to="/usage"
+            data-meter-row=""
             onClick={openUsageLimits}
             // A description is only read on focus, so NVDA browse mode would skip these details.
             aria-label={[
@@ -706,7 +709,7 @@ function LimitRow({
         }
       >
         <LimitKindIcon weekly={window.kind === "weekly"} />
-        <span className="flex min-w-0 items-center gap-1.5 text-foreground/80 group-hover/limit:text-foreground">
+        <span className="-me-1 flex min-w-0 items-center gap-1.5 text-foreground/80 group-hover/limit:text-foreground">
           <span className="truncate font-medium">{window.label}</span>
           {chip ? (
             <AccountChip email={chip} />
@@ -785,6 +788,7 @@ export function UsageRow({
   const gt = useGT();
   // A description is only read on focus, so NVDA browse mode would skip these details.
   const rowProps = {
+    "data-meter-row": "",
     "aria-label": [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". "),
     className: cn(
       THREAD_DETAILS_PANEL_ROW_CLASS,
