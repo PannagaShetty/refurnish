@@ -594,22 +594,23 @@ export type UpdateRunLocalState =
   | { readonly status: "waiting" }
   | null;
 
-export interface UpdateCapsuleView {
-  readonly tone: "default" | "slow" | "failed";
+export interface UpdateRunView {
+  readonly tone: "default" | "warning" | "error";
   readonly label: string;
-  readonly slow?: { readonly status: string; readonly elapsed: string };
+  /** How far along the update is, or how long it has taken once it is slow. */
+  readonly detail?: string;
   readonly action: "later" | "retry" | "dismiss" | null;
 }
 
 const isActive = (status: UpdateRunMachineStatus) => status !== "done" && status !== "failed";
 
-export function describeUpdateCapsule(
+export function describeUpdateRun(
   run: UpdateEverythingRun,
   machines: ReadonlyArray<UpdateRunMachineView>,
   local: UpdateRunLocalState,
   now: number,
   resolve: MessageResolver = mSource,
-): UpdateCapsuleView {
+): UpdateRunView {
   if (run.phase === "countdown" && run.restartAt !== null) {
     const seconds = Math.max(0, Math.ceil((run.restartAt - now) / 1000));
     return {
@@ -625,23 +626,25 @@ export function describeUpdateCapsule(
   const slowest = active.toSorted((a, b) => a.machine.startedAt - b.machine.startedAt)[0];
   if (slowest && now - slowest.machine.startedAt >= UPDATE_SLOW_AFTER_MS) {
     return {
-      tone: "slow",
-      label: slowest.machine.label,
-      slow: {
-        status: resolve(RUN_STATUS_LABELS[slowest.status]),
-        elapsed: formatUpdateElapsed(now - slowest.machine.startedAt, resolve),
-      },
+      tone: "warning",
+      label: `${slowest.machine.label} ${resolve(RUN_STATUS_LABELS[slowest.status])}`,
+      detail: formatUpdateElapsed(now - slowest.machine.startedAt, resolve),
       action: null,
     };
   }
-  const done = machines.filter(({ status }) => status === "done").length;
-  if (machines.some(({ status }) => isActive(status))) {
-    return {
-      tone: "default",
-      label: resolve(msg`${{ done }} of ${{ total: machines.length }} updated`),
-      action: null,
-    };
-  }
+  const progress: UpdateRunView = {
+    tone: "default",
+    ...(machines.length === 1
+      ? { label: resolve(msg`Updating ${{ name: machines[0]!.machine.label }}`) }
+      : {
+          label: resolve(msg("Updating")),
+          detail: resolve(
+            msg`${{ selected: machines.filter(({ status }) => status === "done").length }} of ${{ total: machines.length }}`,
+          ),
+        }),
+    action: null,
+  };
+  if (machines.some(({ status }) => isActive(status))) return progress;
   if (local?.status === "downloading") {
     return {
       tone: "default",
@@ -655,7 +658,7 @@ export function describeUpdateCapsule(
   const failed = machines.filter(({ status }) => status === "failed");
   if (failed.length > 0) {
     return {
-      tone: "failed",
+      tone: "error",
       label:
         failed.length === 1
           ? resolve(msg`${{ machine: failed[0]!.machine.label }} failed`)
@@ -677,11 +680,7 @@ export function describeUpdateCapsule(
           : "dismiss",
     };
   }
-  return {
-    tone: "default",
-    label: resolve(msg`${{ done }} of ${{ total: machines.length }} updated`),
-    action: null,
-  };
+  return progress;
 }
 
 /** `msg()` strings: resolve them with `m` or `useMessages()` where they show. */

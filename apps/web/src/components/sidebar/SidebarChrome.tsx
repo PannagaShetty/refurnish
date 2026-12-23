@@ -34,9 +34,8 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { publishSidebarHistoryShelves, type SidebarHistoryShelf } from "./sidebarHistoryShelves";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
-import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
-import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
-import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
+import { SidebarNotices } from "./SidebarNotices";
+import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -203,8 +202,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
+    <SidebarMenu className="flex-row items-center">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -256,7 +254,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       )}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
-      <SidebarHostPressureWarning />
     </SidebarMenu>
   );
 });
@@ -289,12 +286,8 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
 }: SidebarHistoryShelfProps & { isElectron: boolean }) {
   usePublishHistoryShelves(shelves);
   return (
-    <SidebarFooter className="@container">
-      {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
-      <div className="-mb-1 flex flex-col gap-2 empty:hidden">
-        <SidebarProviderUpdatePill />
-        <SidebarUpdateArchitectureWarning />
-      </div>
+    <SidebarFooter className="relative">
+      <SidebarNotices />
       <div className={cn(isElectron && "drag-region")}>
         <SidebarUtilityMenu />
       </div>

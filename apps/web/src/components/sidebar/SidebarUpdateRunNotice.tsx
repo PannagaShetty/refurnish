@@ -1,16 +1,25 @@
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { CircleArrowUpIcon, TriangleAlertIcon } from "~/classicIcons";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { useDesktopUpdateState } from "~/state/desktopUpdate";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom } from "~/state/server";
 import { useServerUpdate } from "../ServerUpdateAction";
-import { Button } from "../ui/button";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
-  describeUpdateCapsule,
+  getDesktopUpdateDownloadedVersion,
+  resolveDesktopUpdateButtonAction,
+} from "../desktopUpdate.logic";
+import { Button, InlineButton } from "../ui/button";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Spinner } from "../ui/spinner";
+import { SidebarNoticeRow } from "./SidebarNoticeRow";
+import { installLocalUpdate } from "./SidebarUpdatePill";
+import {
+  describeUpdateRun,
   formatUpdateElapsed,
   RUN_STATUS_LABELS,
   resolveRestoredRetry,
@@ -21,10 +30,13 @@ import {
   type UpdateRunMachineView,
 } from "./updateEverything.logic";
 import {
+  clearSavedUpdateEverythingResult,
   dismissSettledUpdateRunMachines,
   postponeUpdateRestart,
   retryFailedUpdateRunServers,
+  saveUpdateEverythingResult,
 } from "./updateEverythingRun";
+import { useUpdateEverything } from "./useUpdateEverything";
 
 function useNow(intervalMs: number | null): number {
   const step = intervalMs ?? 60_000;
@@ -76,36 +88,33 @@ function localStatusLabel(
   return resolve(msg("restarts after the servers"));
 }
 
-export function SidebarUpdateCapsule({
-  run,
-  current,
-  local,
-  icon,
-  onRestart,
-}: {
-  readonly run: UpdateEverythingRun;
-  /** Every server as it is now, to rebuild the retry of a row restored after a relaunch. */
-  readonly current: ReadonlyArray<UpdateEverythingMachine>;
-  readonly local: UpdateRunLocalState;
-  readonly icon: ReactNode;
-  readonly onRestart?: () => Promise<void>;
-}) {
+/** The "update everything" run: its progress, countdown, slow machines and failures. */
+export function SidebarUpdateRunNotice({ run }: { readonly run: UpdateEverythingRun }) {
+  const state = useDesktopUpdateState();
+  const localUpdateVersion =
+    state && resolveDesktopUpdateButtonAction(state) === "install"
+      ? getDesktopUpdateDownloadedVersion(state)
+      : null;
+  // Every server as it is now, to rebuild the retry of a row restored after a relaunch.
+  const { machines: current } = useUpdateEverything(localUpdateVersion);
   const machines = useUpdateRunMachineViews(run, current);
+  const local: UpdateRunLocalState =
+    run.localVersion === null
+      ? null
+      : state?.status === "downloading"
+        ? { status: "downloading", percent: state.downloadPercent }
+        : { status: "waiting" };
   const hasActiveMachine = machines.some(
     ({ status }) => status !== "done" && status !== "failed" && status !== "waiting",
   );
   const now = useNow(run.phase === "countdown" ? 1_000 : hasActiveMachine ? 30_000 : null);
   const gt = useGT();
   const m = useMessages();
-  const view = describeUpdateCapsule(run, machines, local, now, m);
+  const view = describeUpdateRun(run, machines, local, now, m);
   const updateServer = useServerUpdate();
   const failed = machines.some(({ status }) => status === "failed");
   const settled = !hasActiveMachine && run.localVersion === null;
-  const restartSeconds = restartSecondsLeft(run, now);
-  const expandedControlClassName =
-    restartSeconds === null
-      ? "@min-[5rem]/sidebar-update:block"
-      : "@min-[12rem]/sidebar-update:block";
+  const bridge = window.desktopBridge;
 
   const actionLabel =
     view.action === "later" ? gt`Later` : view.action === "retry" ? gt`Retry` : gt`Dismiss`;
@@ -123,69 +132,42 @@ export function SidebarUpdateCapsule({
       );
     } else dismissSettledUpdateRunMachines();
   };
+  const restart = async () => {
+    if (!bridge || localUpdateVersion === null) return;
+    saveUpdateEverythingResult({
+      localVersion: localUpdateVersion,
+      updatedServers: 0,
+      updatedProviders: 0,
+      failures: [],
+      restarting: [],
+    });
+    if (!(await installLocalUpdate(bridge, localUpdateVersion))) clearSavedUpdateEverythingResult();
+  };
 
   return (
     <Popover>
-      <div
-        className={cn(
-          "relative ml-auto flex h-8 w-8 shrink-0 items-center justify-end rounded-full bg-sidebar-control-surface text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none",
-          restartSeconds === null
-            ? "@min-[5rem]/sidebar-update:w-full"
-            : "@min-[12rem]/sidebar-update:w-full",
-          view.tone === "slow" && "ring-1 ring-warning/40 ring-inset",
-          view.tone === "failed" && "ring-1 ring-destructive/40 ring-inset",
-        )}
-      >
-        <PopoverTrigger
-          render={
-            <button
-              type="button"
-              aria-label={
-                view.slow ? `${view.label} ${view.slow.status} ${view.slow.elapsed}` : view.label
-              }
-              className="absolute inset-0 cursor-pointer rounded-full outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset"
-            />
-          }
-        />
-        <span
-          className={cn(
-            "pointer-events-none relative hidden min-w-0 flex-1 truncate pl-3 text-xs transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
-            expandedControlClassName,
-          )}
-        >
-          <span className={cn(view.tone === "failed" && "text-destructive")}>{view.label}</span>
-          {view.slow ? (
-            <span className="text-warning tabular-nums"> {view.slow.elapsed}</span>
-          ) : null}
-        </span>
-        {view.action !== null ? (
-          <button
-            type="button"
-            className={cn(
-              "relative hidden shrink-0 cursor-pointer pr-3 pl-1.5 text-xs underline decoration-muted-foreground/60 underline-offset-3 hover:decoration-current transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
-              expandedControlClassName,
-            )}
-            onClick={runAction}
-          >
-            {actionLabel}
-          </button>
-        ) : null}
-        <span
-          className={cn(
-            "pointer-events-none relative grid size-8 shrink-0 place-items-center",
-            view.action !== null &&
-              (restartSeconds === null
-                ? "@min-[5rem]/sidebar-update:hidden"
-                : "@min-[12rem]/sidebar-update:hidden"),
-            restartSeconds !== null &&
-              "rounded-full text-xs font-medium tabular-nums ring-1 ring-current/22 ring-inset",
-          )}
-        >
-          {restartSeconds !== null ? m(msg`${{ seconds: restartSeconds }}s`) : icon}
-        </span>
-      </div>
-      <PopoverPopup side="top" align="end" padding="compact" width="sm">
-        <div className="flex flex-col gap-1 text-xs">
+      <SidebarNoticeRow
+        tone={view.tone}
+        icon={
+          view.tone === "error" ? (
+            <TriangleAlertIcon />
+          ) : run.phase === "countdown" ? (
+            <CircleArrowUpIcon />
+          ) : (
+            <Spinner />
+          )
+        }
+        label={view.label}
+        detail={view.detail}
+        main={<PopoverTrigger />}
+        action={
+          view.action !== null ? (
+            <InlineButton onClick={runAction}>{actionLabel}</InlineButton>
+          ) : null
+        }
+      />
+      <PopoverPopup side="top" align="start" padding="none" width="sm">
+        <div className="flex flex-col gap-1.5 p-3 text-xs">
           {run.localVersion !== null ? (
             <div className="flex items-center justify-between gap-3">
               <span>
@@ -195,12 +177,12 @@ export function SidebarUpdateCapsule({
                 {localStatusLabel(run, local, now, m)}
               </span>
             </div>
-          ) : onRestart ? (
+          ) : bridge && localUpdateVersion !== null ? (
             <div className="flex items-center justify-between gap-3">
               <span>
                 <T>This app</T>
               </span>
-              <Button size="xs" variant="outline" onClick={() => void onRestart()}>
+              <Button size="xs" variant="outline" onClick={() => void restart()}>
                 <T>Restart to update</T>
               </Button>
             </div>

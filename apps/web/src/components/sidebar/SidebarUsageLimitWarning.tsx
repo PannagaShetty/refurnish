@@ -2,9 +2,8 @@ import type { ServerProvider } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { memo } from "react";
 import * as Schema from "effect/Schema";
-import { TriangleAlertIcon, XIcon } from "~/classicIcons";
+import { TriangleAlertIcon } from "~/classicIcons";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -18,10 +17,9 @@ import {
   tightestLimit,
 } from "../chat/ThreadDetailsUsage.logic";
 import { providerClients } from "../settings/providerDriverMeta";
-import { Button } from "../ui/button";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebarMobile } from "../ui/sidebar";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
+import { type SidebarNotice, SidebarNoticeRow } from "./SidebarNoticeRow";
 
 const DISMISSALS_KEY = "t3code:usage-limit-dismissals";
 const Dismissals = Schema.Array(Schema.Struct({ limit: Schema.String, until: Schema.Number }));
@@ -32,11 +30,11 @@ const limitKey = (driver: string, reading: LimitReading) =>
   `${driver}:${reading.window.kind}:${reading.window.label}`;
 
 /**
- * One row under the thread list while any account's tightest limit is low, using the figure and
+ * Shows while any account's tightest limit is low, using the figure and
  * threshold the thread details panel colors. It reads pushed snapshots and sends no requests.
  * Dismissing it hides that limit until it resets; another low limit still shows.
  */
-export const SidebarUsageLimitWarning = memo(function SidebarUsageLimitWarning() {
+export function useUsageLimitNotice(): SidebarNotice | null {
   const gt = useGT();
   const m = useMessages();
   const configs = useServerConfigs();
@@ -86,47 +84,31 @@ export const SidebarUsageLimitWarning = memo(function SidebarUsageLimitWarning()
       ...current.filter((entry) => entry.until > now && entry.limit !== limitKey(driver, reading)),
       { limit: limitKey(driver, reading), until: resetAt > now ? resetAt : now + DAY_MS },
     ]);
-  return (
-    <div className="group/usage-warning relative mx-(--sidebar-content-inset) mb-1.5 shrink-0 group-data-[collapsible=icon]:hidden">
-      <Link
-        to="/usage"
-        data-sidebar-usage-limit-warning
-        onClick={() => {
-          saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" });
-          if (isMobile) setOpenMobile(false);
-        }}
-        aria-label={[
-          gt`${{ provider }} ${{ window: windowLabel }}: ${{ value }}`,
-          ...(duration ? [gt`Resets in ${{ duration }}`] : []),
-          gt`Open usage`,
-        ].join(". ")}
-        className="flex h-8 items-center gap-2.5 rounded-lg bg-warning/12 px-2 any-pointer-coarse:pe-8 text-sm font-medium text-sidebar-foreground/85 outline-none hover:bg-warning/18 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
-        <span className="min-w-0 truncate">
-          {provider} {windowLabel}
-        </span>
-        <span className="ms-auto shrink-0 font-normal whitespace-nowrap text-muted-foreground tabular-nums not-any-pointer-coarse:group-any-hover/usage-warning:invisible not-any-pointer-coarse:group-has-[button:focus-visible]/usage-warning:invisible">
-          {showUsed ? value : `${reading.displayed}%`}
-          {duration ? ` · ${duration}` : null}
-        </span>
-      </Link>
-      {/* Takes the figure's place on hover, so the name keeps its room. Touch shows both. */}
-      <span className="absolute inset-y-0 end-1 flex items-center opacity-0 group-any-hover/usage-warning:opacity-100 has-[:focus-visible]:opacity-100 any-pointer-coarse:opacity-100">
-        <SharedTooltipTrigger
-          render={
-            <Button
-              size="icon-micro"
-              variant="ghost-muted"
-              aria-label={gt`Hide until it resets`}
-              onClick={dismiss}
-            />
-          }
-          label={gt`Hide until it resets`}
-        >
-          <XIcon className="size-3" />
-        </SharedTooltipTrigger>
-      </span>
-    </div>
-  );
-});
+  return {
+    key: "usage-limit",
+    tone: "warning",
+    row: (
+      <SidebarNoticeRow
+        tone="warning"
+        icon={<TriangleAlertIcon />}
+        label={`${provider} ${windowLabel}`}
+        detail={`${showUsed ? value : `${reading.displayed}%`}${duration ? ` · ${duration}` : ""}`}
+        main={
+          <Link
+            to="/usage"
+            onClick={() => {
+              saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" });
+              if (isMobile) setOpenMobile(false);
+            }}
+            aria-label={[
+              gt`${{ provider }} ${{ window: windowLabel }}: ${{ value }}`,
+              ...(duration ? [gt`Resets in ${{ duration }}`] : []),
+              gt`Open usage`,
+            ].join(". ")}
+          />
+        }
+        dismiss={{ label: gt`Hide until it resets`, onClick: dismiss }}
+      />
+    ),
+  };
+}

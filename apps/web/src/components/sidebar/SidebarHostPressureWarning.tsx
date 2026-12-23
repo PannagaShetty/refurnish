@@ -17,9 +17,9 @@ import {
   hostPressureRanking,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "~/classicIcons";
-import { memo, useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -29,9 +29,8 @@ import { environmentHostPressureAtom, environmentPresentations } from "../../sta
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { Button, InlineButton } from "../ui/button";
-import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
+import { type SidebarNotice, SidebarNoticeRow } from "./SidebarNoticeRow";
 
 type GT = ReturnType<typeof useGT>;
 type Strained = {
@@ -44,9 +43,7 @@ type Strained = {
 
 const DISMISSALS_KEY = "t3code:host-pressure-dismissals";
 
-export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
-  const gt = useGT();
-  const dismissLabelId = useId();
+export function useHostPressureNotice(): SidebarNotice | null {
   const configs = useServerConfigs();
   const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
@@ -63,38 +60,49 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
       ? [{ environmentId, label: config.environment.label, pressure, kinds }]
       : [];
   });
-  const only = strained.length === 1 ? strained[0]! : null;
   if (strained.length === 0) return null;
-  // One icon in the footer utility row, so warnings never shift the thread list above.
-  const fullTitle =
-    only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label);
   // The click time, not the minute tick, so an hour is a full hour.
   const hide = (choice: HostPressureHide) =>
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
-  const canHideUntilClear = canHideHostPressureUntilClear(strained);
+  return {
+    key: "host-pressure",
+    tone: "warning",
+    row: <HostPressureNotice strained={strained} onHide={hide} />,
+  };
+}
+
+const HIDE_CHOICES = {
+  untilClear: { icon: <CircleCheckIcon />, label: msg("Until it clears") },
+  hour: { icon: <ClockIcon />, label: msg("For 1 hour") },
+  tomorrow: { icon: <CalendarClockIcon />, label: msg("Until tomorrow") },
+} as const satisfies Record<HostPressureHide, { icon: ReactNode; label: unknown }>;
+
+function HostPressureNotice({
+  strained,
+  onHide,
+}: {
+  readonly strained: ReadonlyArray<Strained>;
+  readonly onHide: (choice: HostPressureHide) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const dismissLabelId = useId();
+  const only = strained.length === 1 ? strained[0]! : null;
+  const choices: ReadonlyArray<HostPressureHide> = canHideHostPressureUntilClear(strained)
+    ? ["untilClear", "hour", "tomorrow"]
+    : ["hour", "tomorrow"];
   return (
-    <SidebarMenuItem className="ms-auto shrink-0 [[data-sidebar-update]+&]:ms-0 @max-[14.5rem]:[[data-sidebar-update]+&]:-ms-0.5">
-      <Popover>
-        <SharedTooltipTrigger
-          render={
-            <PopoverTrigger
-              render={
-                <SidebarMenuButton
-                  size="icon"
-                  type="button"
-                  aria-label={fullTitle}
-                  data-host-pressure={strained.map((entry) => entry.environmentId).join(" ")}
-                />
-              }
-            />
-          }
-          label={fullTitle}
-        >
-          <span className="inline-flex text-warning-foreground">
-            <TriangleAlertIcon className="size-4" />
-          </span>
-        </SharedTooltipTrigger>
-        <PopoverPopup side="top" align="end" padding="compact" width="md">
+    <Popover>
+      <SidebarNoticeRow
+        tone="warning"
+        icon={<TriangleAlertIcon />}
+        label={
+          only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label)
+        }
+        main={<PopoverTrigger />}
+      />
+      <PopoverPopup side="top" align="start" padding="none" width="md">
+        <div className="px-3 pt-3 pb-1">
           {only === null ? (
             <MachinesDetails strained={strained} />
           ) : (
@@ -110,39 +118,30 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
           <div
             role="group"
             aria-labelledby={dismissLabelId}
-            className="mt-3 border-t border-border/60 pt-2"
+            className="mt-3 border-t border-border/60 pt-3"
           >
             <p id={dismissLabelId} className="text-xs text-muted-foreground">
               <T>Dismiss notice</T>
             </p>
-            <div className="-mx-2 mt-1 flex flex-col">
-              {canHideUntilClear ? (
-                <Button variant="ghost" size="compact" onClick={() => hide("untilClear")}>
-                  <CircleCheckIcon />
-                  <span className="me-auto">
-                    <T>Until it clears</T>
-                  </span>
-                </Button>
-              ) : null}
-              <Button variant="ghost" size="compact" onClick={() => hide("hour")}>
-                <ClockIcon />
-                <span className="me-auto">
-                  <T>For 1 hour</T>
-                </span>
-              </Button>
-              <Button variant="ghost" size="compact" onClick={() => hide("tomorrow")}>
-                <CalendarClockIcon />
-                <span className="me-auto">
-                  <T>Until tomorrow</T>
-                </span>
-              </Button>
+            {/* The button's padding less its icon's own negative margin, so the icons start at the text's edge. */}
+            <div className="-mx-1.5 mt-1 flex flex-col">
+              {choices.map((choice) => (
+                <PopoverClose
+                  key={choice}
+                  render={<Button variant="ghost" size="compact" />}
+                  onClick={() => onHide(choice)}
+                >
+                  {HIDE_CHOICES[choice].icon}
+                  <span className="ms-0.5 me-auto">{m(HIDE_CHOICES[choice].label)}</span>
+                </PopoverClose>
+              ))}
             </div>
           </div>
-        </PopoverPopup>
-      </Popover>
-    </SidebarMenuItem>
+        </div>
+      </PopoverPopup>
+    </Popover>
   );
-});
+}
 
 /** Overload covers both CPU and storage stalls, which share one title. */
 const titleGroup = (kind: HostPressureKind) => (kind === "io" ? "cpu" : kind);
@@ -207,7 +206,7 @@ function KindExplanations(props: {
           <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
         </PopoverTitle>
       ) : null}
-      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
+      <p className="mt-1.5 text-2xs text-muted-foreground">
         {kind === "memory" && props.pressure?.macOSMemory
           ? m(macOSMemoryMessage(props.pressure.macOSMemory, formatBytes))
           : kindExplanation(gt, kind, props.pressure)}

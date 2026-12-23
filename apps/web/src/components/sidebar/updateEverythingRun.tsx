@@ -225,7 +225,7 @@ const SavedResult = Schema.Struct({
   updatedProviders: Schema.Number,
   failures: Schema.Array(Schema.String),
   handedOff: Schema.optional(Schema.Array(HandedOffServer)),
-  // Restored track switches retry through their planner, not the capsule.
+  // Restored track switches retry through their planner, not the notice.
   trackSwitch: Schema.optionalKey(Schema.Boolean),
 });
 const decodeSavedResult = Schema.decodeUnknownOption(Schema.fromJsonString(SavedResult));

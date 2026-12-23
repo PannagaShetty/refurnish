@@ -314,7 +314,6 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
-import { SidebarUsageLimitWarning } from "./sidebar/SidebarUsageLimitWarning";
 import { trackUnreadExpiryActivity, useUnreadExpiredBefore } from "./sidebar/unreadExpiry";
 
 declare module "@tanstack/react-router" {
@@ -3897,7 +3896,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </div>
         }
       >
-        <SidebarGroup className="flex-1" role="presentation">
+        {/* Always keeps the notice row's height free, so SidebarNotices never moves or hides a row. */}
+        <SidebarGroup className="mb-9 flex-1" role="presentation">
           {isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <DndContext
@@ -4593,7 +4593,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
-      <SidebarUsageLimitWarning />
       <SidebarChromeFooter
         onRevealShelf={revealShelf}
         settledCount={settledCount}

@@ -4,8 +4,8 @@ import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
-import { SidebarMenu, SidebarProvider } from "../ui/sidebar";
-import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
+import { SidebarProvider } from "../ui/sidebar";
+import { useHostPressureNotice } from "./SidebarHostPressureWarning";
 
 type Machine = { readonly environment: { readonly label: string }; hostPressure: HostPressure };
 const state = vi.hoisted(() => ({
@@ -74,18 +74,18 @@ function setup(machines: Record<string, Partial<HostPressure>>, disconnected: st
   );
 }
 
+const HostPressureNotice = () => useHostPressureNotice()?.row ?? null;
 const warning = (
-  <SidebarMenu>
-    <SidebarHostPressureWarning />
-  </SidebarMenu>
+  <div className="self-end">
+    <HostPressureNotice />
+  </div>
 );
 
-describe("SidebarHostPressureWarning", () => {
-  it("names the strained machine on the icon and in the details", async () => {
+describe("useHostPressureNotice", () => {
+  it("names the strained machine on the row and in the details", async () => {
     setup({ cups: { memory: "severe" }, nucbox: {} });
     await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
     const trigger = screen.getByRole("button", { name: "cups is low on memory" });
-    expect(trigger.element().textContent).toBe("");
     await trigger.click();
     await expect
       .element(page.getByRole("heading", { name: "cups is low on memory" }))
