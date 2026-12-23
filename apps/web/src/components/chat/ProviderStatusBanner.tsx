@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { mSource, msg, T, useGT, useMessages } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { InfoIcon } from "~/classicIcons";
 import { Button } from "../ui/button";
@@ -248,7 +248,8 @@ export function useProviderStatusBannerItem({
       ? incompatible.status === "broken"
         ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
         : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
-      : gt`${{ provider: providerName }} provider status`;
+      : // The message says what is wrong; the title only has to name the provider.
+        providerName;
   const message = incompatible?.message ?? getProviderStatusMessage(status, messages);
   const isWarning =
     incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
@@ -264,7 +265,7 @@ export function useProviderStatusBannerItem({
       <>
         {hasProviderSetup(status) ? (
           <Button size="xs" variant="ghost" onClick={() => onOpenProviderSetup(status.instanceId)}>
-            <T>Open provider setup</T>
+            {gt`Set up ${{ provider: providerName }}`}
           </Button>
         ) : null}
         <SharedTooltipTrigger
