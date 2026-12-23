@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problem with T3 Code itself
+    url: https://github.com/pingdotgg/t3code/issues/new/choose
+    about: It still happens after View > Restore Bundled Frontend.

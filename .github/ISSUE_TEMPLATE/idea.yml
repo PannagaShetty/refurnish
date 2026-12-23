@@ -1,0 +1,19 @@
+name: Idea or feedback
+description: Something you would change, miss or like
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you change?
+      description: Say what you were trying to do. Feedback without a solution is welcome too.
+    validations:
+      required: true
+  - type: upload
+    id: picture
+    attributes:
+      label: Picture
+      description: Issues are public. Hide names, code and messages you don't want to share.
+    validations:
+      required: false
+      accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm"

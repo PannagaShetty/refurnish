@@ -1,0 +1,49 @@
+name: Bug
+description: Something is broken or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Choose **View > Restore Bundled Frontend** in T3 Code and try again. If the bug is still there, please [report it to T3 Code](https://github.com/pingdotgg/t3code/issues/new/choose) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw and what you expected.
+    validations:
+      required: true
+  - type: upload
+    id: screenshot
+    attributes:
+      label: Screenshot or recording
+      description: Issues are public. Hide names, code and messages you don't want to share.
+    validations:
+      required: false
+      accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm"
+  - type: input
+    id: frontend
+    attributes:
+      label: "refurnish version"
+      description: "Run `head -1 ~/.local/share/classic-frontend/README.txt` in a terminal and paste the code after \"build\"."
+      placeholder: aed47a91a13
+    validations:
+      required: true
+  - type: input
+    id: t3code
+    attributes:
+      label: T3 Code version
+      description: "On a Mac: the T3 Code menu > About. On Linux and Windows: the version of the file or package you installed. Settings > About shows a different number."
+      placeholder: 0.1.18-nightly.20261223.6670
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Linux
+        - Windows
+    validations:
+      required: true
