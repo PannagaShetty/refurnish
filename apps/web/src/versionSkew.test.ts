@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const branding = vi.hoisted(() => ({ APP_VERSION: "0.0.34" }));
 vi.mock("./branding", () => branding);
+import { resolveAppVersion } from "./branding.logic";
 import { manualServerUpdateCommand, resolveVersionMismatch } from "./versionSkew";
 
 const MISMATCH_HINT =
@@ -32,6 +33,18 @@ describe("versionSkew", () => {
   });
   beforeEach(() => {
     branding.APP_VERSION = "0.0.34";
+  });
+
+  it.each([
+    ["T3CodeNightly/0.1.18-nightly.20261223.6683", "0.1.18-nightly.20261223.6683"],
+    ["T3Code(Nightly)/0.0.46-nightly.20261004.2657", "0.0.46-nightly.20261004.2657"],
+    ["T3CodeBeta/0.1.17", "0.1.17"],
+    // An unpackaged desktop reports Electron's version, and a browser reports none.
+    ["T3CodeDev/44.10.0", "0.1.16"],
+    ["", "0.1.16"],
+  ])("runs as the desktop's own version for user agent %s", (app, version) => {
+    const userAgent = `Mozilla/5.0 (X11) AppleWebKit/537.36 (KHTML, like Gecko) ${app} Chrome/152.0.7977.169 Electron/44.10.0 Safari/537.36`;
+    expect(resolveAppVersion(userAgent, "0.1.16")).toBe(version);
   });
 
   it("returns a mismatch when the server is behind the client", () => {

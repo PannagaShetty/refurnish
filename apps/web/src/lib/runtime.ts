@@ -5,6 +5,7 @@ import * as Socket from "effect/socket/Socket";
 
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import * as RelayTracing from "@t3tools/shared/relayTracing";
+import { resolveAppVersion } from "../branding.logic";
 import * as PrimaryEnvironmentHttpClient from "../environments/primary/httpClient";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 
@@ -26,7 +27,10 @@ const layerRelayTracing = RelayTracing.layer(
   resolveRelayTracingConfig(),
   {
     serviceName: "t3code-web",
-    serviceVersion: import.meta.env.APP_VERSION,
+    serviceVersion: resolveAppVersion(
+      globalThis.navigator?.userAgent ?? "",
+      import.meta.env.APP_VERSION,
+    ),
     runtime: "browser",
     serviceInstanceId: ClientTracer.serviceInstanceId,
     client: typeof window !== "undefined" && window.desktopBridge ? "desktop" : "web",

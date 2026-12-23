@@ -1,5 +1,16 @@
 const NIGHTLY_SERVER_VERSION_PATTERN = /^[^-+]+-(?:nightly|preview)\.\d{8}\.\d+$/;
 
+/**
+ * The version this client runs as. The desktop can load a frontend built from another version, and it names
+ * its own in the user agent: `T3CodeNightly/<version>`, or `T3Code(Nightly)/<version>` in older releases.
+ */
+export function resolveAppVersion(userAgent: string, buildVersion: string): string {
+  const desktopVersion = /\bT3Code[^\s/]*\/(\d\S*)/.exec(userAgent)?.[1];
+  // An unpackaged desktop has no version of its own and reports Electron's.
+  if (!desktopVersion || userAgent.includes(` Electron/${desktopVersion} `)) return buildVersion;
+  return desktopVersion;
+}
+
 export function formatAppDisplayName(input: {
   readonly baseName: string;
   readonly stageLabel: string;
