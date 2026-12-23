@@ -553,7 +553,7 @@ export function ThreadDetailsPrRow({
     ) : null;
 
   const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
-  const openRow = (text: string, part: "row" | "primary" | "heading") => (
+  const openRow = (text: string, part: "row" | "primary" | "heading" | "headingInRow") => (
     <SharedTooltipTrigger
       {...rowTooltip}
       render={
@@ -562,7 +562,7 @@ export function ThreadDetailsPrRow({
           variant="ghost"
           size="sm"
           part={part}
-          className={part === "heading" && !showChecks ? "min-h-8" : undefined}
+          data-pr-heading={part === "headingInRow" ? "" : undefined}
           aria-label={openAriaLabel}
           onPointerEnter={preloadPullRequestDetailPanel}
           onFocus={preloadPullRequestDetailPanel}
@@ -572,7 +572,7 @@ export function ThreadDetailsPrRow({
       }
     >
       {icon}
-      {part === "heading" ? (
+      {part === "heading" || part === "headingInRow" ? (
         <span className="flex min-w-0 items-center gap-1">
           <span className="shrink-0 tabular-nums">#{number}</span>
           <span className="truncate" dir={textDirection(text)}>
@@ -590,9 +590,17 @@ export function ThreadDetailsPrRow({
   return (
     <>
       {detail !== null && (showChecks || trailingAction !== null || watching) ? (
-        <div className="flex min-h-9 min-w-0 flex-wrap items-center justify-end gap-x-2 pe-1">
+        <div
+          className={cn(
+            "flex min-w-0 flex-wrap items-center justify-end gap-x-2 pe-1",
+            // On one line the highlight covers the whole row, with the action inside it.
+            showChecks
+              ? "min-h-9"
+              : "min-h-8 rounded-lg has-[[data-pr-heading]:hover]:bg-black/[0.035] dark:has-[[data-pr-heading]:hover]:bg-white/[0.08]",
+          )}
+        >
           <div className={cn("flex min-w-0 flex-col", showChecks ? "flex-1" : "grow basis-36")}>
-            {openRow(detail.title, "heading")}
+            {openRow(detail.title, showChecks ? "heading" : "headingInRow")}
             {showChecks && checksRollup !== null ? (
               <PullRequestChecksPopover
                 checksState={checksRollup}
@@ -618,6 +626,7 @@ export function ThreadDetailsPrRow({
                     size="sm"
                     part="meta"
                     tone={trailingAction.destructive ? "destructive" : "primary"}
+                    className={showChecks ? undefined : "h-6"}
                     disabled={actionPending || handoff !== null}
                     onClick={trailingAction.onClick}
                   />

@@ -36,6 +36,8 @@ const parts = {
     "h-auto min-h-8 items-start pt-1.5 pb-0 disabled:opacity-100 sm:h-auto [&>svg]:mt-px",
   ),
   heading: cn(THREAD_DETAILS_PANEL_ROW_CLASS, "border-0 pe-1.5"),
+  // The row around it carries the highlight, so its action sits inside.
+  headingInRow: cn(THREAD_DETAILS_PANEL_INLINE_CLASS, "w-full justify-start ps-2.5 pe-1.5"),
   checks: cn(THREAD_DETAILS_PANEL_META_ACTION_CLASS, "ms-7 min-w-0 border-0 ps-2 font-normal"),
   select: THREAD_DETAILS_PANEL_SELECT_ROW_CLASS,
   primary: THREAD_DETAILS_PANEL_SPLIT_PRIMARY_CLASS,
