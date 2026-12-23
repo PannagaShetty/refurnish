@@ -161,18 +161,18 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             <T>Workspace</T>
           </SelectGroupLabel>
           <SelectItem value="local">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-2">
               {activeWorktreePath ? (
-                <FolderGitIcon className="size-3" />
+                <FolderGitIcon className="size-4" />
               ) : (
-                <FolderIcon className="size-3" />
+                <FolderIcon className="size-4" />
               )}
               {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
             </span>
           </SelectItem>
           <SelectItem value="worktree">
-            <span className="inline-flex items-center gap-1.5">
-              <FolderGit2Icon className="size-3" />
+            <span className="inline-flex items-center gap-2">
+              <FolderGit2Icon className="size-4" />
               {resolveEnvModeLabel("worktree", m)}
             </span>
           </SelectItem>

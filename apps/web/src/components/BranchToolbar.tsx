@@ -476,8 +476,8 @@ const RunContextSelector = memo(function RunContextSelector({
                       if (autoEnvironmentLabel) onAutoEnvironment?.();
                     }}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <ScaleIcon className="size-3" aria-hidden="true" />
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ScaleIcon className="size-4" aria-hidden="true" />
                       <span className="min-w-0 truncate">
                         {autoEnvironmentLabel ?? gt`Auto balance`}
                       </span>
@@ -501,8 +501,8 @@ const RunContextSelector = memo(function RunContextSelector({
                         value={env.environmentId}
                         closeOnClick
                       >
-                        <span className="flex w-full min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
+                        <span className="flex w-full min-w-0 items-center gap-2">
+                          <EnvironmentMachineIcon kind={env.machine} className="size-4 shrink-0" />
                           <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
                             {env.label}
                           </span>
@@ -522,7 +522,7 @@ const RunContextSelector = memo(function RunContextSelector({
                 <MenuSub>
                   <MenuSubTrigger>
                     <span className={ADD_TO_MACHINE_LABEL_CLASS}>
-                      <PlusIcon className="size-3" />
+                      <PlusIcon className="size-4" />
                       <span className="min-w-0 truncate">
                         <T>Add to another machine</T>
                       </span>
@@ -534,8 +534,8 @@ const RunContextSelector = memo(function RunContextSelector({
                         key={target.environmentId}
                         onClick={() => onAddToMachine(target.environmentId)}
                       >
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon kind={target.machine} className="size-3" />
+                        <span className="flex min-w-0 items-center gap-2">
+                          <EnvironmentMachineIcon kind={target.machine} className="size-4" />
                           <span className="min-w-0 truncate" dir={textDirection(target.label)}>
                             {target.label}
                           </span>
@@ -569,18 +569,18 @@ const RunContextSelector = memo(function RunContextSelector({
                 value="local"
                 closeOnClick
               >
-                <span className="flex min-w-0 items-center gap-1.5">
+                <span className="flex min-w-0 items-center gap-2">
                   {activeWorktreePath ? (
-                    <FolderGitIcon className="size-3" />
+                    <FolderGitIcon className="size-4" />
                   ) : (
-                    <FolderIcon className="size-3" />
+                    <FolderIcon className="size-4" />
                   )}
                   <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
                 </span>
               </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <FolderGit2Icon className="size-3" />
+                <span className="flex min-w-0 items-center gap-2">
+                  <FolderGit2Icon className="size-4" />
                   <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
                 </span>
               </MenuRadioItem>
