@@ -243,18 +243,6 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
   .concat('[data-context-menu="true"]')
   .join(",");
 
-const SURFACE_UNAVAILABLE_HINTS = {
-  browser: msg("Only available in the desktop app."),
-  terminal: msg("Available when a project is open."),
-  files: msg("Available when a project is open."),
-  diff: msg("Available for Git repositories."),
-  pullRequest: msg("No pull request on this branch yet."),
-  pullRequests: msg("No linked items available."),
-  device: msg("Available from a thread."),
-  subagents: msg("No subagents in this thread yet."),
-  sideChat: msg("Available after the first message."),
-} as const;
-
 type TabContextMenuAction =
   | "open-in-main-view"
   | "keep-open"
@@ -401,7 +389,6 @@ function RightPanelEmptyState(props: {
       icon: Globe2,
       shortcut: "B",
       available: props.browserAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.browser),
       onClick: props.onAddBrowser,
     },
     {
@@ -409,7 +396,6 @@ function RightPanelEmptyState(props: {
       icon: TerminalSquare,
       shortcut: "T",
       available: props.terminalAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.terminal),
       onClick: props.onAddTerminal,
     },
     {
@@ -417,7 +403,6 @@ function RightPanelEmptyState(props: {
       icon: Files,
       shortcut: "F",
       available: props.filesAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
       onClick: props.onAddFiles,
     },
     {
@@ -425,7 +410,6 @@ function RightPanelEmptyState(props: {
       icon: FileDiff,
       shortcut: "D",
       available: props.diffAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.diff),
       onClick: props.onAddDiff,
     },
     {
@@ -433,7 +417,6 @@ function RightPanelEmptyState(props: {
       icon: PullRequestGlyph.pullRequest,
       shortcut: "P",
       available: props.pullRequestAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequest),
       onPreload: preloadPullRequestDetailPanel,
       onClick: props.onAddPullRequest,
     },
@@ -442,7 +425,6 @@ function RightPanelEmptyState(props: {
       icon: PullRequestGlyph.link,
       shortcut: "L",
       available: props.pullRequestsAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequests),
       onPreload: preloadThreadPullRequestsPanel,
       onClick: props.onAddPullRequests,
     },
@@ -452,7 +434,6 @@ function RightPanelEmptyState(props: {
       icon: Smartphone,
       shortcut: "M",
       available: props.deviceAvailable,
-      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
     ...(props.onAddSubagents
@@ -463,7 +444,6 @@ function RightPanelEmptyState(props: {
             icon: Bot,
             shortcut: "A",
             available: props.subagentsAvailable,
-            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.subagents),
             onClick: props.onAddSubagents,
           },
         ]
@@ -476,8 +456,6 @@ function RightPanelEmptyState(props: {
             icon: MessagesSquare,
             shortcut: "S",
             available: props.sideChatAvailable && !props.sideChatDisabledReason,
-            disabledReason:
-              props.sideChatDisabledReason ?? messages(SURFACE_UNAVAILABLE_HINTS.sideChat),
             onClick: props.onAddSideChat,
           },
         ]
@@ -563,91 +541,70 @@ function RightPanelEmptyState(props: {
       )}
     >
       <div className="w-full max-w-xs py-6">
-        <h3 className="mb-3 text-center font-medium text-foreground text-sm">
-          <T>Open a surface</T>
-        </h3>
         <div className="flex flex-col gap-0.5">
-          {actions.map((action) =>
-            action.available ? (
-              <div
-                key={action.label}
-                className="group relative"
-                onMouseEnter={() => setHighlight(availableActions.indexOf(action))}
-                onMouseLeave={() =>
-                  setHighlight((current) =>
-                    current === availableActions.indexOf(action) ? -1 : current,
-                  )
-                }
+          {availableActions.map((action) => (
+            <div
+              key={action.label}
+              className="group relative"
+              onMouseEnter={() => setHighlight(availableActions.indexOf(action))}
+              onMouseLeave={() =>
+                setHighlight((current) =>
+                  current === availableActions.indexOf(action) ? -1 : current,
+                )
+              }
+            >
+              <button
+                type="button"
+                onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
+                onFocus={"onPreload" in action ? action.onPreload : undefined}
+                onClick={action.onClick}
+                className={cn(
+                  "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
+                  isHighlighted(action) &&
+                    "bg-accent/60 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
+                )}
               >
-                <button
-                  type="button"
-                  onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
-                  onFocus={"onPreload" in action ? action.onPreload : undefined}
-                  onClick={action.onClick}
+                {actionIcon(action, "size-4")}
+                <span
                   className={cn(
-                    "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
-                    isHighlighted(action) &&
-                      "bg-accent/60 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
+                    "min-w-0 flex-1 truncate",
+                    action.label === "Browser" && props.browserProfiles.length > 1 && "pr-7",
                   )}
                 >
-                  {actionIcon(action, "size-4")}
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 truncate",
-                      action.label === "Browser" && props.browserProfiles.length > 1 && "pr-7",
-                    )}
+                  {messages(action.label)}
+                </span>
+                <Kbd>{action.shortcut}</Kbd>
+              </button>
+              {action.label === "Browser" && props.browserProfiles.length > 1 ? (
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <Button
+                        aria-label={gt`Open browser in a profile`}
+                        className="absolute top-1/2 right-8 -translate-y-1/2"
+                        size="icon-xs"
+                        variant="ghost-muted"
+                      />
+                    }
                   >
-                    {messages(action.label)}
-                  </span>
-                  <Kbd>{action.shortcut}</Kbd>
-                </button>
-                {action.label === "Browser" && props.browserProfiles.length > 1 ? (
-                  <Menu>
-                    <MenuTrigger
-                      render={
-                        <Button
-                          aria-label={gt`Open browser in a profile`}
-                          className="absolute top-1/2 right-8 -translate-y-1/2"
-                          size="icon-xs"
-                          variant="ghost-muted"
-                        />
-                      }
-                    >
-                      <ChevronDown className="size-3.5" />
-                    </MenuTrigger>
-                    <MenuPopup align="end" side="bottom" sideOffset={6} className="max-w-56">
-                      {props.browserProfiles.map((profile) => (
-                        <MenuItem
-                          key={profile.id}
-                          onClick={() => props.onAddBrowserInProfile(profile.id)}
-                        >
-                          <span className="min-w-0 truncate" dir={textDirection(profile.name)}>
-                            {profile.name}
-                          </span>
-                        </MenuItem>
-                      ))}
-                    </MenuPopup>
-                  </Menu>
-                ) : null}
-              </div>
-            ) : (
-              <DisabledReasonTooltip
-                key={action.label}
-                reason={action.disabledReason}
-                trigger={
-                  <div
-                    tabIndex={0}
-                    aria-disabled="true"
-                    className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50"
-                  >
-                    {actionIcon(action, "size-4")}
-                    <span className="min-w-0 flex-1 truncate">{messages(action.label)}</span>
-                    <Kbd>{action.shortcut}</Kbd>
-                  </div>
-                }
-              />
-            ),
-          )}
+                    <ChevronDown className="size-3.5" />
+                  </MenuTrigger>
+                  <MenuPopup align="end" side="bottom" sideOffset={6} className="max-w-56">
+                    {props.browserProfiles.map((profile) => (
+                      <MenuItem
+                        key={profile.id}
+                        onClick={() => props.onAddBrowserInProfile(profile.id)}
+                      >
+                        <span className="min-w-0 truncate" dir={textDirection(profile.name)}>
+                          {profile.name}
+                        </span>
+                      </MenuItem>
+                    ))}
+                  </MenuPopup>
+                </Menu>
+              ) : null}
+            </div>
+          ))}
         </div>
       </div>
     </div>
