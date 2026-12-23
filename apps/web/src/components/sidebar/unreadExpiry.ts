@@ -106,6 +106,17 @@ export function useUnreadExpiredBefore(): number {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
+/**
+ * Whether someone marked the thread unread by hand, which rewinds its visit to exactly 1ms before
+ * the latest run finished. Such a mark never expires; only opening the thread clears it.
+ */
+export function isMarkedUnread(
+  lastVisitedAt: string | null | undefined,
+  completedAt: string | null | undefined,
+): boolean {
+  return Date.parse(lastVisitedAt ?? "") === Date.parse(completedAt ?? "") - 1;
+}
+
 /** Whether a result that arrived at `at` still counts as unread in the sidebar list. */
 export function isListedUnread(at: string | null | undefined, expiredBefore: number): boolean {
   const ms = Date.parse(at ?? "");

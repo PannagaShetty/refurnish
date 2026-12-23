@@ -165,7 +165,7 @@ import {
 } from "./sidebarRowLayout";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { firstTextLine, useThreadAsk } from "./useThreadAsk";
-import { isListedUnread, useUnreadExpiredBefore } from "./unreadExpiry";
+import { isListedUnread, isMarkedUnread, useUnreadExpiredBefore } from "./unreadExpiry";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -1313,10 +1313,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const unreadExpiredBefore = useUnreadExpiredBefore();
   const listedUnread =
     (isUnread || isWoke) &&
-    isListedUnread(
-      isWoke ? props.wokeAt : (thread.latestRun?.completedAt ?? null),
-      unreadExpiredBefore,
-    );
+    (isMarkedUnread(lastVisitedAt, thread.latestRun?.completedAt) ||
+      isListedUnread(
+        isWoke ? props.wokeAt : (thread.latestRun?.completedAt ?? null),
+        unreadExpiredBefore,
+      ));
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",

@@ -68,6 +68,7 @@ import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPic
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isMarkedUnread } from "./sidebar/unreadExpiry";
 import {
   isRecentThreadSwitcherOpen,
   subscribeToRecentThreadSwitcherOpen,
@@ -151,7 +152,9 @@ export function resolveSidebarLift(
     wokeAt !== null &&
     thread.settledOverride !== "settled" &&
     (input.lastVisitedAt === undefined || Date.parse(input.lastVisitedAt) < Date.parse(wokeAt));
-  const expiredBefore = input.unreadExpiredBefore ?? Number.NEGATIVE_INFINITY;
+  const expiredBefore = isMarkedUnread(input.lastVisitedAt, thread.latestRun?.completedAt)
+    ? Number.NEGATIVE_INFINITY
+    : (input.unreadExpiredBefore ?? Number.NEGATIVE_INFINITY);
   if (woke) {
     const at = Date.parse(wokeAt);
     return Number.isNaN(at) || at > expiredBefore ? { lift: "unread", at: at || 0 } : null;

@@ -1202,6 +1202,17 @@ describe("resolveSidebarLift", () => {
     ).toBeNull();
   });
 
+  it("keeps a thread marked unread by hand lifted after the gap", () => {
+    // Mark unread rewinds the visit to 1ms before the run finished.
+    expect(
+      resolveSidebarLift(finished("2026-03-01T10:00:00.000Z"), {
+        lastVisitedAt: "2026-03-01T09:59:59.999Z",
+        now,
+        unreadExpiredBefore: Date.parse("2026-03-01T11:00:00.000Z"),
+      })?.lift,
+    ).toBe("unread");
+  });
+
   it("leaves a working or read thread in its place", () => {
     const working = makeThreadFixture({
       runtime: {
