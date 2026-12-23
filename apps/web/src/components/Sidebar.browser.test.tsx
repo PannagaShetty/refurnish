@@ -1688,7 +1688,7 @@ describe("sidebar order", () => {
     );
     await expect.poll(() => row()?.dataset.sidebarParent).toBe("shelf:needs");
 
-    // Added to a group while open in Needs you -> immediately shows under its group heading.
+    // Added to a group while it asks -> keeps its row in Needs you, now with the group's name.
     const group = { id: "grp-live", name: "Live Group" };
     vi.mocked(useQuietThreadShells).mockReturnValue([
       makeOpen({ hasPendingUserInput: true, group }),
@@ -1698,8 +1698,161 @@ describe("sidebar order", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
+    await expect.poll(() => row()?.querySelector("[data-row-group]")?.textContent).toBe(group.name);
+    expect(row()?.dataset.sidebarParent).toBe("shelf:needs");
+
+    // Answered -> goes back under its group heading.
+    vi.mocked(useQuietThreadShells).mockReturnValue([makeOpen({ group })]);
+    await screen.rerender(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
     await expect.poll(() => row()?.dataset.sidebarParent).toBe("group:active:grp-live");
-    await expect.element(screen.getByText("Live Group")).toBeVisible();
+    expect(row()?.querySelector("[data-row-group]")).toBeNull();
+  });
+
+  // regression: with Idle closed, questions inside a group had no row and no mark anywhere
+  it("shows what needs the user from closed groups, and keeps every group in its place", async () => {
+    await using _viewport = await useDesktopViewport();
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    const stored = {
+      "classic:sidebar:pinned-groups": JSON.stringify(["pinned"]),
+      "classic:sidebar:groups-expanded": "true",
+      "classic:sidebar:idle-expanded": "false",
+      "t3code:sidebar:collapsed-groups": JSON.stringify(["asking", "busy", "pinned"]),
+    };
+    for (const [key, value] of Object.entries(stored)) {
+      const previous = window.localStorage.getItem(key);
+      stack.defer(() =>
+        previous === null
+          ? window.localStorage.removeItem(key)
+          : window.localStorage.setItem(key, previous),
+      );
+      window.localStorage.setItem(key, value);
+    }
+    const proj = project("groups");
+    const done = (id: string, day: string) => ({
+      runtime: null,
+      latestRun: {
+        runId: RunId.make(`run-${id}`),
+        status: "completed" as const,
+        requestedAt: `${day}T00:00:00.000Z`,
+        startedAt: `${day}T00:00:00.000Z`,
+        completedAt: `${day}T00:05:00.000Z`,
+        assistantMessageId: null,
+      },
+    });
+    const thread = (
+      id: string,
+      groupId: string | null,
+      extra: Parameters<typeof makeThreadFixture>[0] = {},
+    ) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        projectId: proj.id,
+        id: ThreadId.make(id),
+        title: id,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        lastVisitedAt: "2026-01-10T00:00:00.000Z",
+        ...(groupId === null ? {} : { group: { id: groupId, name: `Group ${groupId}` } }),
+        ...extra,
+      });
+    const threads = [
+      thread("ask-1", "asking", { hasPendingUserInput: true }),
+      thread("ask-2", "asking", { hasPendingApprovals: true }),
+      thread("quiet", "asking"),
+      thread("runs", "busy", {
+        runtime: {
+          status: "running",
+          activeRunId: RunId.make("run-runs"),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerName: "Codex",
+          lastError: null,
+          updatedAt: "2026-01-11T00:00:00.000Z",
+        },
+      }),
+      // Pinned inside its group: the group stays under Groups.
+      thread("busy-pin", "busy", { pinnedAt: "2026-01-02T00:00:00.000Z", pinOrderKey: "a0" }),
+      thread("done-1", "finished", done("done-1", "2026-01-11")),
+      thread("done-2", "finished", done("done-2", "2026-01-12")),
+      thread("done-old", "finished"),
+      thread("one-done", "pinned", done("one-done", "2026-01-13")),
+      thread("pinned-member", "pinned"),
+      thread("single-pin", null, { pinnedAt: "2026-01-02T00:00:00.000Z", pinOrderKey: "a0" }),
+      thread("idle", null),
+    ];
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          proj.environmentId,
+          { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const rows = () =>
+      [...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row]")].map((row) =>
+        row.dataset.sidebarRow!.replace(/^local:/, ""),
+      );
+    await expect
+      .poll(rows)
+      .toEqual([
+        "shelf:pinned",
+        "group:pinned:pinned",
+        "single-pin",
+        "shelf:needs",
+        "ask-1",
+        "ask-2",
+        "one-done",
+        "group:needs:finished",
+        "shelf:groups",
+        "group:active:asking",
+        "group:active:busy",
+        "group:active:finished",
+        "done-old",
+        "needs:group:active:finished",
+        "shelf:idle",
+      ]);
+    const row = (id: string) =>
+      screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${id}"]`)!;
+    expect(row("local:ask-1").querySelector("[data-row-group]")?.textContent).toBe("Group asking");
+    expect(row("local:one-done").querySelector("[data-row-group]")?.textContent).toBe(
+      "Group pinned",
+    );
+    // The closed groups say what is going on inside.
+    expect(row("group:active:asking").textContent).toContain("Input");
+    expect(row("group:active:busy").textContent).toContain("Working");
+    expect(row("group:needs:finished").textContent).toBe("Group finished2Done");
+
+    // Number keys count the visible rows only: the closed row of results is skipped.
+    await userEvent.keyboard("{Control>}2{/Control}");
+    await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/local/ask-1"));
+    // The last line of the open group leads to its results, which open in place.
+    await userEvent.click(row("needs:group:active:finished"));
+    await expect.poll(() => document.activeElement).toBe(row("group:needs:finished"));
+    await userEvent.click(row("group:needs:finished"));
+    await expect
+      .poll(() => rows().slice(7, 10))
+      .toEqual(["group:needs:finished", "done-2", "done-1"]);
+
+    // Pinning a group pins the group, not its threads.
+    await userEvent.click(row("group:active:busy").parentElement!.querySelector("[aria-label]")!);
+    await userEvent.click(page.getByRole("menuitem", { name: "Pin group", exact: true }));
+    await expect
+      .poll(() => rows().slice(0, 4))
+      .toEqual(["shelf:pinned", "group:pinned:busy", "group:pinned:pinned", "single-pin"]);
+    expect(window.localStorage.getItem("classic:sidebar:pinned-groups")).toBe('["busy","pinned"]');
   });
 });
 

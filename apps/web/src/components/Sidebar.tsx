@@ -190,7 +190,11 @@ import {
   resolveThreadRouteTarget,
 } from "../threadRoutes";
 import type { SidebarThreadSummary } from "../types";
-import { isDefaultSidebarRowLayout, resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
+import {
+  isDefaultSidebarRowLayout,
+  resolveSidebarRowLayout,
+  sidebarRowUsesInboxStyle,
+} from "./sidebar/sidebarRowLayout";
 import { cn } from "~/lib/utils";
 import {
   buildDraftActionMenuItems,
@@ -205,6 +209,8 @@ import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "..
 import { popOutThread } from "../threadPopoutActions";
 import {
   applySidebarThreadDrop,
+  arrangeSidebarGroups,
+  arrangeSidebarNeeds,
   groupSidebarThreadsByProject,
   sidebarFolderExpansionKeys,
   buildBulkTitleRegenerationContextMenuItem,
@@ -214,11 +220,10 @@ import {
   isTrailingDoubleClick,
   listsOwnSidebarRow,
   orderItemsByPreferredIds,
+  placePinnedGroupId,
   resolveSidebarLift,
   resolveThreadLastVisitedAt,
   sortSidebarRowsByActivity,
-  type SidebarLift,
-  planSidebarGroupMove,
   threadGroupDestinations,
   planSidebarThreadDrop,
   resolveAdjacentThreadId,
@@ -274,8 +279,10 @@ import {
 import {
   outlineGroupId,
   outlineSection,
+  SidebarGroupNeedsRow,
   SidebarThreadGroup,
   useSidebarOutlines,
+  useSidebarPinnedGroups,
 } from "./sidebar/SidebarThreadGroup";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
@@ -499,6 +506,64 @@ function routeThreadOnly(
   return routeThread === undefined ? EMPTY_THREADS : [routeThread];
 }
 
+/**
+ * Places the threads of Pinned and Active: single pins, Needs you, the groups and Idle. A hook of
+ * its own, so the compiler sees its lists as frozen and caches what they feed.
+ */
+function useSidebarInbox(input: {
+  readonly threads: readonly EnvironmentThreadShell[];
+  readonly pinnedThreads: readonly EnvironmentThreadShell[];
+  readonly activeThreads: readonly EnvironmentThreadShell[];
+  /** False with project folders, where a pinned member lists its whole group under Pinned. */
+  readonly listsGroups: boolean;
+  readonly now: string;
+}) {
+  const { listsGroups, now } = input;
+  const localVisits = useUiStateStore((store) => store.threadLastVisitedAtById);
+  const unreadExpiredBefore = useUnreadExpiredBefore();
+  const { pinnedGroupIds, setPinnedGroupIds } = useSidebarPinnedGroups(input.threads, now);
+  const pinned = input.pinnedThreads.filter(listsOwnSidebarRow);
+  const active = input.activeThreads.filter(listsOwnSidebarRow);
+  const grouped = listsGroups ? [...pinned, ...active].filter((thread) => thread.group) : [];
+  const single = listsGroups ? active.filter((thread) => !thread.group) : active;
+  // Needs you takes the threads that need the user or hold an unread result, from Idle and out of
+  // every group, so a closed group hides none. Single pins and project folders keep their own place.
+  const lifted = (listsGroups ? [...grouped, ...single] : []).flatMap((thread) => {
+    const lift = resolveSidebarLift(thread, {
+      lastVisitedAt: resolveThreadLastVisitedAt(
+        thread.lastVisitedAt,
+        localVisits[threadShellKey(thread)],
+      ),
+      now,
+      childAskedAt: thread.pendingSubagentRequest == null ? undefined : newestChildAskAt(thread),
+      unreadExpiredBefore,
+    });
+    return lift === null ? [] : [{ thread, ...lift }];
+  });
+  const liftedThreads = new Set(lifted.map(({ thread }) => thread));
+  const groups = arrangeSidebarGroups({
+    threads: grouped,
+    pinnedGroupIds,
+    isLifted: (thread) => liftedThreads.has(thread),
+  });
+  const needsUnits = arrangeSidebarNeeds(lifted);
+  return {
+    pinnedThreads: listsGroups ? pinned.filter((thread) => !thread.group) : pinned,
+    pinnedGroups: groups.pinned,
+    pinnedGroupThreads: groups.pinned.flatMap(({ rows }) => rows),
+    pinnedGroupIds,
+    setPinnedGroupIds,
+    needsUnits,
+    needsThreads: needsUnits.flatMap((unit) => unit.threads),
+    groups: groups.unpinned,
+    groupThreads: groups.unpinned.flatMap(({ rows }) => rows),
+    // Idle threads list most recent activity first so finished threads land at the top.
+    activeThreads: listsGroups
+      ? sortSidebarRowsByActivity(single.filter((thread) => !liftedThreads.has(thread)))
+      : single,
+  };
+}
+
 // Separate hooks cache maps independently of later Sidebar hooks and preserve dnd-kit inputs.
 function useSidebarThreads(input: {
   readonly projectScopeKey: string | null;
@@ -575,7 +640,6 @@ function useSidebarThreads(input: {
   });
 
   // A subagent exists only as its parent; see listsOwnSidebarRow. Search still lists it.
-  const listedPinned = partition.pinnedThreads.filter(listsOwnSidebarRow);
   const listedWorking = partition.workingThreads.filter(listsOwnSidebarRow);
   const snoozedThreads = partition.snoozedThreads.filter(listsOwnSidebarRow);
   const settledThreads = partition.settledThreads.filter(listsOwnSidebarRow);
@@ -594,65 +658,37 @@ function useSidebarThreads(input: {
     true,
     Schema.Boolean,
   );
-  const localVisits = useUiStateStore((store) => store.threadLastVisitedAtById);
-  const unreadExpiredBefore = useUnreadExpiredBefore();
-  // Needs you takes loose inbox rows that need the user or hold an unread result. Explicit pins,
-  // groups and project folders keep their own place.
-  const freshLift = (thread: EnvironmentThreadShell) =>
-    folderGroups !== null || thread.group
-      ? null
-      : resolveSidebarLift(thread, {
-          lastVisitedAt: resolveThreadLastVisitedAt(
-            thread.lastVisitedAt,
-            localVisits[threadShellKey(thread)],
-          ),
-          now: partition.snoozeNow,
-          childAskedAt:
-            thread.pendingSubagentRequest == null ? undefined : newestChildAskAt(thread),
-          unreadExpiredBefore,
-        });
-  const pinnedThreads = listedPinned;
-  // A closed Pinned section keeps the open thread's row, as Needs you and Working do.
+  const [groupsExpanded, setGroupsExpanded] = useLocalStorage(
+    "classic:sidebar:groups-expanded",
+    true,
+    Schema.Boolean,
+  );
+  const {
+    pinnedThreads,
+    pinnedGroups,
+    pinnedGroupThreads,
+    pinnedGroupIds,
+    setPinnedGroupIds,
+    needsUnits,
+    needsThreads,
+    groups,
+    groupThreads,
+    activeThreads,
+  } = useSidebarInbox({
+    threads,
+    pinnedThreads: partition.pinnedThreads,
+    activeThreads: partition.activeThreads,
+    listsGroups: folderGroups === null,
+    now: partition.snoozeNow,
+  });
+  // A closed section keeps the open thread's row.
   const visiblePinned = pinnedExpanded
     ? pinnedThreads
-    : routeThreadOnly(pinnedThreads, routeRowThreadKey);
-  const loose = partition.activeThreads.filter(listsOwnSidebarRow);
-  const lifted: Array<{
-    readonly thread: EnvironmentThreadShell;
-    readonly lift: SidebarLift;
-    readonly at: number;
-  }> = [];
-  const unlifted: EnvironmentThreadShell[] = [];
-  // A group lists under Working, whole, while any of its threads work, and returns to Idle after.
-  const workingGroupIds = new Set(
-    workingShelfEnabled
-      ? loose.flatMap((thread) =>
-          thread.group && partition.isWorking(thread) ? [thread.group.id] : [],
-        )
-      : [],
-  );
-  const groupedWorking: EnvironmentThreadShell[] = [];
-  for (const thread of loose) {
-    if (thread.group && workingGroupIds.has(thread.group.id)) {
-      groupedWorking.push(thread);
-      continue;
-    }
-    const lift = freshLift(thread);
-    if (lift === null) unlifted.push(thread);
-    else lifted.push({ thread, ...lift });
-  }
-  const workingThreads = [...sortSidebarRowsByActivity(groupedWorking), ...listedWorking];
-  // Only the threads that work are counted; a group brings its idle ones along.
-  const workingCount = listedWorking.length + groupedWorking.filter(partition.isWorking).length;
-  // Idle threads list most recent activity first so finished threads land at the top.
-  const activeThreads = folderGroups === null ? sortSidebarRowsByActivity(unlifted) : unlifted;
-  // Newest ask first, then unread results, newest first.
-  const needsThreads = lifted
-    .toSorted(
-      (left, right) =>
-        Number(left.lift === "unread") - Number(right.lift === "unread") || right.at - left.at,
-    )
-    .map(({ thread }) => thread);
+    : routeThreadOnly([...pinnedGroupThreads, ...pinnedThreads], routeRowThreadKey);
+  const visibleGroupRoute = groupsExpanded
+    ? EMPTY_THREADS
+    : routeThreadOnly(groupThreads, routeRowThreadKey);
+  const workingThreads = listedWorking;
   const visibleNeeds = needsExpanded
     ? needsThreads
     : routeThreadOnly(needsThreads, routeRowThreadKey);
@@ -722,8 +758,10 @@ function useSidebarThreads(input: {
           };
         });
   const orderedThreads = [
+    ...(pinnedExpanded ? pinnedGroupThreads : EMPTY_THREADS),
     ...visiblePinned,
     ...visibleNeeds,
+    ...(groupsExpanded ? groupThreads : visibleGroupRoute),
     ...(projectFolders === null
       ? visibleActiveThreads
       : projectFolders.flatMap((folder) => folder.threads)),
@@ -733,7 +771,9 @@ function useSidebarThreads(input: {
   ];
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
+    [pinnedGroupThreads, "pinned"],
     [pinnedThreads, "pinned"],
+    [groupThreads, "active"],
     [activeThreads, "active"],
     [needsThreads, "active"],
     [workingThreads, "working"],
@@ -746,9 +786,17 @@ function useSidebarThreads(input: {
     ...partition,
     pinnedThreads,
     workingThreads,
-    workingCount,
     snoozedThreads,
     settledThreads,
+    pinnedGroups,
+    pinnedGroupIds,
+    setPinnedGroupIds,
+    groups,
+    groupsExpanded,
+    toggleGroups: () => setGroupsExpanded((value) => !value),
+    openNeeds: () => setNeedsExpanded(true),
+    visibleGroupRoute,
+    needsUnits,
     visiblePinned,
     pinnedExpanded,
     togglePinned: () => setPinnedExpanded((value) => !value),
@@ -850,22 +898,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
       optimisticDrop === null
         ? undefined
         : (thread, threadKey) => {
-            if (optimisticDrop.key !== threadKey) {
-              // A drop can pin a member of the thread's group. Hold it in Pinned until that lands.
-              const orderKey = optimisticDrop.assignedKeys.get(threadKey);
-              return optimisticDrop.section === "pinned" &&
-                orderKey !== undefined &&
-                thread.pinnedAt == null
-                ? {
-                    section: "pinned",
-                    thread: {
-                      ...thread,
-                      pinnedAt: optimisticDrop.occurredAt,
-                      pinOrderKey: orderKey,
-                    },
-                  }
-                : null;
-            }
+            if (optimisticDrop.key !== threadKey) return null;
             const projected = applySidebarThreadDrop(
               thread,
               optimisticDrop.section,
@@ -920,7 +953,6 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     visibleThreads: partition.visibleThreads,
     snoozeNow: preciseNow,
     inboxReturnAt: inboxObservation.returnedAt,
-    isWorking: inboxObservation.isWorking,
   };
 }
 
@@ -1394,6 +1426,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
   // The default layout names only remote machines.
   const rowsHidePrimaryEnvironment = isDefaultSidebarRowLayout(rowLayout);
+  const groupLinesBranch = !sidebarRowUsesInboxStyle(rowLayout);
   const remoteMachineLabelById = new Map(
     [...environmentLabelById].filter(([environmentId]) => environmentId !== primaryEnvironmentId),
   );
@@ -1529,7 +1562,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     idleExpanded,
     toggleIdle,
     workingThreads,
-    workingCount,
+    pinnedGroups,
+    pinnedGroupIds,
+    setPinnedGroupIds,
+    groups,
+    groupsExpanded,
+    toggleGroups,
+    openNeeds,
+    visibleGroupRoute,
+    needsUnits,
     snoozedThreads,
     settledThreads,
     snoozeNow,
@@ -1584,29 +1625,37 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // A closed Idle section lists only the open thread, so it takes no drops, as a closed Pinned.
   const idleCollapsed = projectFolders === null && !idleExpanded && activeThreads.length > 0;
   const setThreadGroups = useSetThreadGroups();
-  const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
-    useSidebarOutlines({
-      sections: [
-        ["pinned", pinnedExpanded ? pinnedThreads : []],
-        ["active", projectFolders === null && idleExpanded ? activeThreads : []],
-        ["working", workingShelfExpanded ? visibleWorkingThreads : []],
-        ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
-        ["settled", settledShelfExpanded ? renderedSettledThreads : []],
-      ],
-      routeKey: routeRowThreadKey,
-      threadKeys: allOrderedThreadKeys,
-      settledThreads,
-      loadedThreads: threads,
-    });
-  // Unpin group also covers pinned members the outline hides (other projects, snoozed, settled),
-  // since any of them would bring the group back to Pinned.
+  const {
+    outlines,
+    pinnedOutlines,
+    activeOutlines,
+    groupIcons,
+    groupOutlines,
+    groupOutlinesByGroup,
+    toggleGroup,
+    orderedThreadKeys,
+  } = useSidebarOutlines({
+    pinnedGroups: pinnedExpanded ? pinnedGroups : [],
+    groups: groupsExpanded ? groups : [],
+    needs: needsExpanded ? needsUnits : [],
+    sections: [
+      ["pinned", pinnedExpanded ? pinnedThreads : []],
+      ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
+      ["settled", settledShelfExpanded ? renderedSettledThreads : []],
+    ],
+    routeKey: routeRowThreadKey,
+    threadKeys: allOrderedThreadKeys,
+    settledThreads,
+    loadedThreads: threads,
+  });
+  // With project folders a pinned member lists its group under Pinned. There, Unpin group also
+  // covers pinned members the outline hides (other projects, snoozed, settled), since any of them
+  // would bring the group back.
   const pinnedThreadsByGroup = threadGroups(
     threads.filter((thread) => thread.archivedAt === null && thread.pinnedAt != null),
   );
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
-    outline.section === "pinned"
-      ? (pinnedThreadsByGroup.get(outline.group.id) ?? EMPTY_THREADS)
-      : outline.members;
+    pinnedThreadsByGroup.get(outline.group.id) ?? EMPTY_THREADS;
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
   // lock in place once multi-environment responses settle or the user navigates.
@@ -2047,7 +2096,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const settleThreads = (threadKeys: readonly string[]) => {
     const coSettlingKeys = new Set(threadKeys);
     for (const threadKey of threadKeys) {
-      const thread = threadByKeyRef.current.get(threadKey);
+      // A group settles whole, with the threads that a closed Needs you section does not list.
+      const ref = parseScopedThreadKey(threadKey);
+      const thread = threadByKeyRef.current.get(threadKey) ?? (ref && readThreadShell(ref));
       if (!thread || thread.settledOverride === "settled") continue;
       attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
     }
@@ -2151,14 +2202,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const groupDragThreads = (key: string) => {
     const groupId = outlineGroupId(key);
     const section = outlineSection(key);
-    // A group can list in two sections. The heading carries the rows under it only.
+    // A group can list in Snoozed or Settled too. The heading carries the threads it stands for:
+    // under Pinned and Groups, that includes those with a row in Needs you.
+    const live = (name: string | undefined) => name === "pinned" || name === "active";
     return groupId === undefined
       ? []
-      : [...threadByKeyRef.current.values()].filter(
-          (thread) =>
-            thread.group?.id === groupId &&
-            sectionByThreadKeyRef.current.get(threadShellKey(thread)) === section,
-        );
+      : [...threadByKeyRef.current.values()].filter((thread) => {
+          const listed = sectionByThreadKeyRef.current.get(threadShellKey(thread));
+          return (
+            thread.group?.id === groupId && (live(section) ? live(listed) : listed === section)
+          );
+        });
   };
   const contextDragThreads = (): ReadonlyArray<ScopedThreadRef> => {
     const key = contextDragKeyRef.current;
@@ -2400,26 +2454,33 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const pinThreadGroup = useStableCallback((outlineId: string) => {
     const outline = groupOutlines.get(outlineId);
     if (!outline) return;
-    const targets = groupPinTargets(outline);
-    if (!checkThreadOperations(targets, undefined, messages)) return;
-    const refs = targets.map((member) => scopeThreadRef(member.environmentId, member.id));
-    if (outline.section === "pinned") {
-      const confirmation = requestThreadGroupUnpinConfirmation(outline.group.name);
-      for (const ref of refs) attemptUnpin(ref, confirmation);
-    } else {
-      // Each pin goes to the top of Pinned, so pin the last thread first.
-      for (const ref of refs.toReversed()) attemptPin(ref);
+    const confirmation =
+      outline.section === "pinned" ? requestThreadGroupUnpinConfirmation(outline.group.name) : null;
+    if (projectFolders === null) {
+      void (async () => {
+        const confirmed = await confirmation;
+        if (confirmed && (confirmed._tag === "Failure" || !confirmed.value)) return;
+        setPinnedGroupIds(
+          confirmed
+            ? pinnedGroupIds.filter((id) => id !== outline.group.id)
+            : [outline.group.id, ...pinnedGroupIds],
+        );
+      })();
+      return;
     }
+    const targets = groupPinTargets(outline);
+    if (!confirmation || !checkThreadOperations(targets, undefined, messages)) return;
+    for (const member of targets)
+      attemptUnpin(scopeThreadRef(member.environmentId, member.id), confirmation);
   });
 
   const handleThreadDragStart = (event: DragStartEvent) => {
     const activeKey = String(event.active.id);
     contextDragKeyRef.current = activeKey;
-    // A group moves within its section only.
     const draggedGroup = groupOutlines.has(activeKey);
     const activeSection =
       sectionByThreadKey.get(activeKey) ?? groupOutlines.get(activeKey)?.section;
-    if (activeSection === undefined) return;
+    if (activeSection === undefined || activeSection === "needs") return;
     listMotionRef.current?.suspend();
     const list = threadListRef.current;
     const viewport = list?.closest('[data-slot="scroll-area-viewport"]');
@@ -2432,27 +2493,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             outside: false,
           }
         : null;
-    // A lifted group stays in its own section.
-    const activeBoundary = draggedGroup && activeSection === "active";
-    const header = list?.querySelector<HTMLElement>(
-      activeBoundary
-        ? '[data-testid="sidebar-pinned-divider"]'
-        : '[data-testid="sidebar-pinned-header"]',
-    );
-    // A group lifted in Active stays under the Idle heading.
-    const idleHeader = activeBoundary
-      ? list?.querySelector<HTMLElement>('[data-testid="sidebar-idle-header"]')
-      : null;
+    const header = list?.querySelector<HTMLElement>('[data-testid="sidebar-pinned-header"]');
     if (list && header) {
       const listRect = list.getBoundingClientRect();
       const headerRect = header.getBoundingClientRect();
       // A lifted row stops under the Pinned heading. With nothing pinned, the boundary has no height.
-      dragLabelOffsetRef.current =
-        (idleHeader
-          ? idleHeader.getBoundingClientRect().bottom
-          : activeBoundary
-            ? headerRect.top
-            : headerRect.bottom) - listRect.top;
+      dragLabelOffsetRef.current = headerRect.bottom - listRect.top;
     } else {
       dragLabelOffsetRef.current = 0;
     }
@@ -2461,11 +2507,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null;
     let carried = null;
     if (heading && viewport) {
-      const members = new Set(groupOutlines.get(activeKey)!.members.map(threadShellKey));
+      const members = new Set(groupOutlines.get(activeKey)!.rows.map(threadShellKey));
       let last: Element = heading;
       for (
         let row = heading.nextElementSibling;
-        row instanceof HTMLElement && members.has(row.dataset.threadItem ?? "");
+        row instanceof HTMLElement &&
+        (members.has(row.dataset.threadItem ?? "") || row.dataset.groupItem === activeKey);
         row = row.nextElementSibling
       ) {
         last = row;
@@ -2490,9 +2537,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : 0;
     const hints =
       Number(
-        !idleCollapsed &&
-          (activeThreads.length === 0 ||
-            (activeSection === "active" && activeThreads.length === 1)),
+        !idleCollapsed && activeThreads.every((thread) => threadShellKey(thread) === activeKey),
       ) +
       Number(
         settledShelfExpanded &&
@@ -2522,8 +2567,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const canShowEmptyState =
     !isSearchingThreads &&
     !hasProjectFolders &&
-    pinnedThreads.length +
+    pinnedGroups.length +
+      pinnedThreads.length +
       needsThreads.length +
+      groups.length +
       activeThreads.length +
       workingThreads.length +
       snoozedThreads.length ===
@@ -2553,44 +2600,73 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       header?.focus({ preventScroll: true });
     });
   };
+  // The last line of an open group leads to the first of its rows in Needs you.
+  const jumpToNeeds = (groupId: string) => {
+    openNeeds();
+    requestAnimationFrame(() => {
+      const row = needsUnits
+        .filter((unit) => unit.threads.some((thread) => thread.group?.id === groupId))
+        .flatMap((unit) => {
+          const id = unit.bundle
+            ? `group:needs:${unit.bundle.id}`
+            : threadShellKey(unit.threads[0]!);
+          const row = threadListRef.current?.querySelector<HTMLElement>(
+            `[data-sidebar-row="${CSS.escape(id)}"]`,
+          );
+          return row ? [row] : [];
+        })[0];
+      row?.scrollIntoView({ block: "nearest" });
+      row?.focus({ preventScroll: true });
+    });
+  };
   const needsKeys = new Set(visibleNeeds.map(threadShellKey));
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
-    const rowsOf = (
-      list: readonly EnvironmentThreadShell[],
-      section: SidebarSection,
-    ): SidebarListItem[] =>
-      list.flatMap((thread): SidebarListItem[] => {
-        const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-        const outline = outlines.get(key);
-        if (!outline) return [{ kind: "thread", key, section }];
-        const group = outline.group.id;
-        return [
-          ...(outline.members[0] === thread
-            ? [
-                {
-                  kind: "group" as const,
-                  key: outline.id,
-                  section,
-                  group,
-                  ...(outline.collapsed ? { collapsed: true as const } : {}),
-                },
-              ]
-            : []),
-          {
+    type GroupOutline = Parameters<typeof SidebarThreadGroup>[0]["outline"];
+    const groupItems = (outline: GroupOutline, section: SidebarSection): SidebarListItem[] => {
+      const group = outline.group.id;
+      const needs = outline.rows.length < outline.members.length;
+      return [
+        {
+          kind: "group",
+          key: outline.id,
+          section,
+          group,
+          ...(outline.collapsed ? { collapsed: true } : {}),
+          ...(needs ? { needs: true } : {}),
+        },
+        ...outline.rows.map((thread): SidebarListItem => {
+          const key = threadShellKey(thread);
+          return {
             kind: "thread",
             key,
             section,
             group,
             // A collapsed group keeps the open thread's row, so the user can see where they are.
             ...(outline.collapsed && key !== routeRowThreadKey ? { hidden: true } : {}),
-          },
-        ];
+          };
+        }),
+        ...(needs && !outline.collapsed
+          ? [{ kind: "needs" as const, key: `needs:${outline.id}`, section, group }]
+          : []),
+      ];
+    };
+    const rowsOf = (
+      list: readonly EnvironmentThreadShell[],
+      section: SidebarSection,
+    ): SidebarListItem[] =>
+      list.flatMap((thread): SidebarListItem[] => {
+        const key = threadShellKey(thread);
+        const outline = outlines.get(key);
+        if (!outline) return [{ kind: "thread", key, section }];
+        return outline.rows[0] === thread ? groupItems(outline, section) : [];
       });
     // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
     if (
       !hasProjectFolders &&
-      pinnedThreads.length +
+      pinnedGroups.length +
+        pinnedThreads.length +
         needsThreads.length +
+        groups.length +
         activeThreads.length +
         workingThreads.length +
         snoozedThreads.length +
@@ -2600,12 +2676,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return draftIds.length > 0 ? [{ kind: "marker", marker: "drafts" }] : [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
+    items.push(...pinnedOutlines.flatMap((outline) => groupItems(outline, "pinned")));
     items.push(...rowsOf(visiblePinned, "pinned"));
     if (needsThreads.length > 0) {
       items.push({ kind: "marker", marker: "needs-header" });
       items.push(...rowsOf(visibleNeeds, "active"));
     }
     items.push({ kind: "marker", marker: "pinned-divider" });
+    if (groups.length > 0) {
+      items.push({ kind: "marker", marker: "groups-header" });
+      items.push(...activeOutlines.flatMap((outline) => groupItems(outline, "active")));
+      items.push(...rowsOf(visibleGroupRoute, "active"));
+    }
     // The rest list under Idle, the way the other sections do. Project folders are their own
     // headings, so they take no Idle heading.
     if (projectFolders === null && activeThreads.length > 0) {
@@ -2639,8 +2721,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           item.key +
           (item.kind === "thread" && item.group
             ? ":" + item.group + (item.hidden ? ":hidden" : "")
-            : item.kind === "group" && item.collapsed
-              ? ":collapsed"
+            : item.kind === "group"
+              ? (item.collapsed ? ":collapsed" : "") + (item.needs ? ":needs" : "")
               : ""),
     )
     .join("\n");
@@ -2678,6 +2760,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
     pinnedExpanded,
+    groupsExpanded,
     idleExpanded,
     draftsExpanded,
     workingShelfExpanded,
@@ -2726,132 +2809,144 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   const draggedKey = dragState?.activeKey;
   const dragActivationY = dragState?.activationY;
-  // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
-  const planDrop = (activeKey: string, overId: string) => {
+  const dropTarget = (activeKey: string, overId: string) => {
     const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
     // A closed Pinned section lists only the open thread, so it has no order to drop into.
-    if (
-      target === null ||
+    return target === null ||
+      target.stays ||
       (target.section === "pinned" && !pinnedExpanded) ||
-      (target.section === "active" && idleCollapsed)
-    )
-      return null;
-    // Idle rows sort by latest activity, so reordering within Idle without a group change does nothing.
-    const activityOrdered = projectFolders === null && target.section === "active";
+      (target.section === "active" && target.group === null && idleCollapsed)
+      ? null
+      : target;
+  };
+  // The pinned groups after a heading drops on `overId`. Null when the drop changes nothing.
+  const planGroupDrop = (activeKey: string, overId: string) => {
     const outline = groupOutlines.get(activeKey);
-    if (outline) {
-      if (activityOrdered) return null;
-      const pinned = target.section === "pinned";
-      const order = pinned ? target.pinnedOrder : target.activeOrder;
-      const current = pinned ? pinnedKeys : activeKeys;
-      if (order.every((key, index) => key === current[index])) return null;
-      // Unpinned members of a pinned group follow its pinned members and hold no place of their own.
-      const members = outline.members.filter((member) => !pinned || member.pinnedAt != null);
-      const assignments = planSidebarGroupMove({
-        members: members.map(threadShellKey),
-        target,
-        keysById: pinned ? pinnedKeysById : activeKeysById,
-        reorderableKeys,
-      });
-      const thread = members[0];
-      if (!assignments || !thread) return null;
-      return {
-        target,
-        thread,
-        source: outline.section,
-        group: undefined,
-        plan: pinned
-          ? ({ kind: "reorder-pinned", order, assignments } as const)
-          : ({
-              kind: "move-active",
-              order,
-              assignments,
-              unpin: false,
-              unsettle: false,
-              unsnooze: false,
-            } as const),
-      };
-    }
+    const target = outline ? dropTarget(activeKey, overId) : null;
+    if (!outline || target === null) return null;
+    const { id } = outline.group;
+    const next =
+      target.section === "pinned"
+        ? placePinnedGroupId(pinnedGroupIds, id, target.nextGroup)
+        : pinnedGroupIds.filter((pinned) => pinned !== id);
+    return next.length === pinnedGroupIds.length &&
+      next.every((pinned, index) => pinned === pinnedGroupIds[index])
+      ? null
+      : next;
+  };
+  // What dropping the dragged thread on `overId` does. Null when the drop changes nothing.
+  const planDrop = (activeKey: string, overId: string) => {
+    const target = dropTarget(activeKey, overId);
     const thread = threadByKey.get(activeKey);
     const listed = sectionByThreadKey.get(activeKey);
-    if (thread === undefined || listed === undefined) return null;
-    // An unpinned member of a pinned group lists under Pinned. A drop there pins it.
-    const source = listed === "pinned" && thread.pinnedAt == null ? "active" : listed;
+    if (target === null || thread === undefined || listed === undefined) return null;
+    const parked = listed === "snoozed" || listed === "settled";
+    // A member of a group lists where its group does, whether it is pinned or not.
+    const source: SidebarSection = parked ? listed : thread.pinnedAt == null ? "active" : "pinned";
     const from = thread.group?.id ?? null;
-    const to = target.group === null ? null : groupOutlinesByGroup.get(target.group)?.group;
-    // A thread that comes back from Snoozed or Settled keeps its group wherever it lands.
-    const group =
-      to === undefined ||
-      target.group === from ||
-      (listed !== "pinned" && listed !== "active") ||
-      !reorderableKeys.has(activeKey) ||
-      !readEnvironmentThreadGroupsEnabled(thread.environmentId)
-        ? undefined
-        : { from, to };
-    if (activityOrdered && source === "active" && group === undefined) return null;
-    const plannedDrop =
-      activityOrdered && source === "active"
-        ? ({
-            kind: "move-active",
-            order: target.activeOrder,
-            assignments: [],
-            unpin: false,
-            unsettle: false,
-            unsnooze: false,
-          } as const)
-        : planSidebarThreadDrop({
-            activeKey,
-            activeSection: source,
-            activePinned: thread.pinnedAt != null,
-            activeSettled: thread.settledOverride === "settled",
-            supportsSettlement: serverConfigs.has(thread.environmentId),
-            target,
-            pinnedOrder: pinnedKeys,
-            pinnedKeysById,
-            reorderableKeys,
-            activeOrder: activeKeys,
-            activeKeysById,
-          });
-    // Unpinning, waking, or changing groups in Idle needs no manual order keys.
-    const plan =
-      activityOrdered && plannedDrop.kind === "move-active"
-        ? { ...plannedDrop, assignments: [] }
-        : plannedDrop;
-    // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
-    if (
-      (listed === "pinned" || target.group !== null) &&
-      plan.kind === "pin" &&
-      plan.orderKey === undefined
-    )
-      return null;
-    if (plan.kind === "none") {
-      // No plan also means the order could not be written. Only a drop that keeps the order and
-      // leaves the group's first place alone can change the group with no key write.
-      const order = target.section === "pinned" ? target.pinnedOrder : target.activeOrder;
-      const current = target.section === "pinned" ? pinnedKeys : activeKeys;
-      if (
-        group === undefined ||
-        target.section !== source ||
-        target.heir !== undefined ||
-        order.length !== current.length ||
-        order.some((key, index) => key !== current[index])
-      )
-        return null;
+    const canRegroup =
+      reorderableKeys.has(activeKey) && readEnvironmentThreadGroupsEnabled(thread.environmentId);
+    if (target.group !== null && !parked && target.section !== "settled") {
+      const to = groupOutlinesByGroup.get(target.group)?.group;
+      if (to === undefined || target.group === from || !canRegroup) return null;
+      // Joining a group changes nothing else: a pinned thread keeps its pin and lists first in it.
+      return {
+        target: { ...target, section: source === "pinned" ? "pinned" : "active" } as const,
+        thread,
+        source,
+        group: { from, to },
+        plan: { kind: "none" } as const,
+      };
     }
+    // A thread that comes back from Snoozed or Settled keeps its group wherever it lands.
+    const leaves = from !== null && !parked && target.section !== "settled";
+    if (leaves && !canRegroup) return null;
+    const group = leaves ? { from, to: null } : undefined;
+    const settled = thread.settledOverride === "settled";
+    // Idle sorts by latest activity, so a drop there writes no order. A thread that comes back into
+    // a pinned group only wakes: the group holds the pin.
+    if (
+      projectFolders === null &&
+      (target.section === "active" || (parked && target.group !== null))
+    ) {
+      if (source === "active" && group === undefined) return null;
+      if (!reorderableKeys.has(activeKey) || (settled && !serverConfigs.has(thread.environmentId)))
+        return null;
+      return {
+        target: target.section === "active" ? target : ({ ...target, section: "active" } as const),
+        thread,
+        source,
+        group,
+        plan: {
+          kind: "move-active",
+          order: target.activeOrder,
+          assignments: [],
+          unpin: thread.pinnedAt != null,
+          unsettle: settled,
+          unsnooze: listed === "snoozed",
+        } as const,
+      };
+    }
+    const planned = planSidebarThreadDrop({
+      activeKey,
+      // A pinned member of a group has no place among the single pins yet.
+      activeSection: group && source === "pinned" ? "active" : source,
+      activePinned: thread.pinnedAt != null,
+      activeSettled: settled,
+      supportsSettlement: serverConfigs.has(thread.environmentId),
+      target,
+      pinnedOrder: pinnedKeys,
+      pinnedKeysById,
+      reorderableKeys,
+      activeOrder: activeKeys,
+      activeKeysById,
+    });
+    if (planned.kind === "none") return null;
+    // It is pinned already, so it takes its place there and leaves its group.
+    const plan =
+      planned.kind === "pin" && source === "pinned"
+        ? ({
+            kind: "reorder-pinned",
+            order: planned.order,
+            assignments: planned.extraAssignments,
+          } as const)
+        : planned;
     return { target, thread, source, group, plan };
+  };
+  // Joining a group has no verb: the row steps in under the heading.
+  const dragVerb = (thread: EnvironmentThreadShell) => {
+    if (dragState === null) return null;
+    const { activeSection, targetGroup } = dragState;
+    if (activeSection !== "pinned" && activeSection !== "active")
+      return resolveSidebarDropVerb(activeSection, dragTargetSection);
+    return targetGroup !== null && dragTargetSection !== "settled"
+      ? null
+      : resolveSidebarDropVerb(thread.pinnedAt == null ? "active" : "pinned", dragTargetSection);
   };
   const dndCollisionDetection =
     draggedKey === undefined
       ? createSidebarCollisionDetection(() => true)
-      : createSidebarCollisionDetection((id) => planDrop(draggedKey, id) !== null, {
-          items: sidebarListItems,
-          activationY: dragActivationY ?? null,
-        });
+      : createSidebarCollisionDetection(
+          (id) =>
+            (groupOutlines.has(draggedKey)
+              ? planGroupDrop(draggedKey, id)
+              : planDrop(draggedKey, id)) !== null,
+          {
+            items: sidebarListItems,
+            activationY: dragActivationY ?? null,
+          },
+        );
   const handleThreadDragEnd = (event: DragEndEvent) => {
     if (projectFolders !== null) return;
     // dnd-kit publishes `over` in an effect, one commit behind the measured collisions.
     const overId = event.collisions?.[0]?.id ?? event.over?.id;
-    const planned = overId === undefined ? null : planDrop(String(event.active.id), String(overId));
+    if (overId === undefined) return;
+    if (groupOutlines.has(String(event.active.id))) {
+      const next = planGroupDrop(String(event.active.id), String(overId));
+      if (next) setPinnedGroupIds(next);
+      return;
+    }
+    const planned = planDrop(String(event.active.id), String(overId));
     if (planned === null) return;
     const { plan, target, thread: activeThread, group } = planned;
     const activeKey = threadShellKey(activeThread);
@@ -2979,10 +3074,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           !(await run(
             plan.kind === "move-active"
               ? reorderActiveThread(ref, assignment.orderKey)
-              : // An unpinned member of a pinned group has no key to reorder. The key pins it.
-                thread.pinnedAt == null
-                ? pinThread(ref, { orderKey: assignment.orderKey })
-                : reorderPinnedThread(ref, assignment.orderKey),
+              : reorderPinnedThread(ref, assignment.orderKey),
             plan.kind === "move-active"
               ? gt`Failed to reorder active threads`
               : gt`Failed to reorder pinned threads`,
@@ -4117,7 +4209,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           thread={thread}
                           variant={rowVariant}
                           lastInGroup={
-                            outline?.collapsed === true || outline?.members.at(-1) === thread
+                            outline?.collapsed === true ||
+                            (outline?.rows.at(-1) === thread &&
+                              outline.rows.length === outline.members.length)
                           }
                           followsGroupDrag={outline !== undefined && outline === draggedOutline}
                           dragInGroup={
@@ -4130,12 +4224,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           groupTint={
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                           }
+                          groupName={
+                            outline === undefined && needsKeys.has(threadKey)
+                              ? thread.group?.name
+                              : undefined
+                          }
+                          groupIcon={thread.group ? groupIcons.get(thread.group.id) : undefined}
                           layout={rowLayout}
                           section={section}
                           navigationParent={
                             outline?.id ??
                             folderRow ??
                             (needsKeys.has(threadKey) ? "shelf:needs" : undefined) ??
+                            (section === "active" && thread.group ? "shelf:groups" : undefined) ??
                             (section === "active" ? "shelf:idle" : undefined) ??
                             // Snoozed and Settled have a heading only while opened.
                             (section === "pinned" ||
@@ -4157,11 +4258,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           pinningSupported={serverConfigs.has(thread.environmentId)}
                           multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
                           isPinned={thread.pinnedAt != null}
-                          dropVerb={
-                            dragState?.activeKey === threadKey
-                              ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
-                              : null
-                          }
+                          dropVerb={dragState?.activeKey === threadKey ? dragVerb(thread) : null}
                           dragOverPinned={
                             dragState?.activeKey === threadKey && dragTargetSection === "pinned"
                           }
@@ -4227,6 +4324,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         />
                       );
                     };
+                    const needsRowOf = (item: SidebarListItem & { kind: "needs" }) => {
+                      const outline = groupOutlines.get(item.key.slice("needs:".length));
+                      return outline ? (
+                        <SidebarGroupNeedsRow
+                          key={item.key}
+                          id={item.key}
+                          outline={outline}
+                          count={outline.members.length - outline.rows.length}
+                          branches={groupLinesBranch}
+                          followsGroupDrag={outline === draggedOutline}
+                          tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
+                          onJump={() => jumpToNeeds(outline.group.id)}
+                        />
+                      ) : null;
+                    };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
                     const items: ReactNode[] = [];
@@ -4234,7 +4346,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
-                        const pinTargets = groupPinTargets(outline);
+                        const pinTargets =
+                          projectFolders === null ? null : groupPinTargets(outline);
                         items.push(
                           <SidebarThreadGroup
                             key={outline.id}
@@ -4243,15 +4356,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}
                             canPin={
-                              pinTargets.length > 0 &&
-                              pinTargets.every((member) =>
-                                serverConfigs.has(member.environmentId),
-                              ) &&
-                              canOperateThreads(pinTargets)
+                              // The group's own pin stays in this browser, so it needs no access.
+                              pinTargets === null ||
+                              (pinTargets.length > 0 &&
+                                pinTargets.every((member) =>
+                                  serverConfigs.has(member.environmentId),
+                                ) &&
+                                canOperateThreads(pinTargets))
                             }
                             onPin={pinThreadGroup}
                             contextDrag={isContextDrag}
-                            draggable={item.section === "pinned" && optimisticDrop === null}
+                            draggable={
+                              (outline.section === "pinned" || outline.section === "active") &&
+                              optimisticDrop === null
+                            }
                             timestampFormat={timestampFormat}
                             snoozeNow={snoozeNow}
                             onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
@@ -4311,6 +4429,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }}
                           />,
                         );
+                        continue;
+                      }
+                      if (item.kind === "needs") {
+                        items.push(needsRowOf(item));
                         continue;
                       }
                       if (item.kind === "thread") {
@@ -4379,12 +4501,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       switch (item.marker) {
                         case "pinned-header":
                           items.push(
-                            pinnedThreads.length > 0 ? (
+                            pinnedGroups.length + pinnedThreads.length > 0 ? (
                               <SidebarSectionHeader
                                 key="pinned-header"
                                 marker="pinned-header"
                                 label={gt({ context: "sidebar section" })`Pinned`}
-                                count={pinnedThreads.length}
+                                count={pinnedGroups.length + pinnedThreads.length}
                                 toggle={{ expanded: pinnedExpanded, onToggle: togglePinned }}
                               />
                             ) : (
@@ -4412,6 +4534,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           break;
                         }
+                        case "groups-header":
+                          items.push(
+                            <SidebarSectionHeader
+                              key="groups-shelf-header"
+                              marker="groups-header"
+                              label={gt({ context: "sidebar section" })`Groups`}
+                              count={groups.length}
+                              toggle={{ expanded: groupsExpanded, onToggle: toggleGroups }}
+                            />,
+                          );
+                          break;
                         case "idle-header":
                           items.push(
                             <SidebarSectionHeader
@@ -4433,12 +4566,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 from !== null &&
                                 !idleCollapsed &&
                                 (activeThreads.length === 0 ||
-                                  (from === "active" &&
-                                    activeThreads.length === 1 &&
+                                  (activeThreads.length === 1 &&
+                                    threadShellKey(activeThreads[0]!) === dragState?.activeKey &&
                                     dragTargetSection !== null &&
-                                    dragTargetSection !== "active"))
+                                    (dragTargetSection !== "active" ||
+                                      dragState.targetGroup !== null)))
                               }
-                              isDropTarget={dragTargetSection === "active"}
+                              isDropTarget={
+                                dragTargetSection === "active" && dragState?.targetGroup === null
+                              }
                             />,
                           );
                           break;
@@ -4486,7 +4622,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="working-shelf-header"
                               marker="working-header"
                               label={gt({ context: "sidebar section" })`Working`}
-                              count={workingCount}
+                              count={workingThreads.length}
                               toggle={{
                                 expanded: workingShelfExpanded,
                                 onToggle: toggleWorkingShelf,

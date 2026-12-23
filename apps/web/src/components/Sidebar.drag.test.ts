@@ -40,7 +40,9 @@ function layout(
       item.kind === "marker" &&
       (item.marker === "pinned-header" || item.marker === "pinned-divider");
     const height =
-      item.kind === "group" || (item.kind === "thread" && item.group !== undefined)
+      item.kind === "group" ||
+      item.kind === "needs" ||
+      (item.kind === "thread" && item.group !== undefined)
         ? 36 * scale
         : item.kind === "thread"
           ? (item.section === "pinned" || item.section === "active" ? cardHeight : 36) * scale
@@ -162,6 +164,49 @@ describe("sidebar collision detection", () => {
     // The bottom edge passes the middle of the row below the last member.
     expect(over(home.top + 42)).toBe("c");
     expect(checked).not.toContain("g1");
+  });
+
+  it("carries a group past Needs you into Pinned and back", () => {
+    const items: SidebarListItem[] = [
+      pinnedHeader,
+      thread("pin", "pinned"),
+      marker("needs-header"),
+      thread("asks", "active"),
+      divider,
+      marker("groups-header"),
+      { kind: "group", key: "heading", section: "active", group: "G" },
+      { kind: "thread", key: "g1", section: "active", group: "G" },
+      settledHeader,
+    ];
+    const { rects, activeIndex } = layout(items, "heading", "heading");
+    const home = rects[activeIndex]!;
+    const detect = createSidebarCollisionDetection(
+      (id) => resolveSidebarDropTarget(items, "heading", id) !== null,
+      { items },
+    );
+    const over = (top: number) => {
+      const collisionRect = { ...home, top, bottom: top + home.height };
+      const id = detect({
+        ...collisionArgs(),
+        active: {
+          id: "heading",
+          data: { current: {} },
+          rect: { current: { initial: home, translated: collisionRect } },
+        },
+        collisionRect,
+        droppableRects: new Map(
+          items.map((item, index) => [sidebarListItemId(item), rects[index]!]),
+        ),
+      })[0]?.id;
+      return resolveSidebarDropTarget(items, "heading", String(id));
+    };
+    // Needs you takes no drop, so the group stays home until its top edge passes that heading.
+    expect(over(rects[3]!.top)).toMatchObject({ stays: true });
+    expect(over(rects[2]!.top)).toMatchObject({ section: "pinned", nextGroup: null });
+    expect(over(rects[1]!.top)).toMatchObject({
+      section: "pinned",
+      rows: ["heading", "g1", "pin"],
+    });
   });
 
   it.each([
@@ -535,34 +580,51 @@ describe("sidebar drag projection", () => {
     expect(strategy({ ...smaller, index: 2 })?.y).toBe(-62.5);
   });
 
-  it("keeps a group heading with its members while a thread or the group moves", () => {
+  const groupRows = (group: string, section: SidebarSection, keys: readonly string[]) => [
+    { kind: "group", key: `heading:${group}`, section, group } as const,
+    ...keys.map((key) => ({ kind: "thread", key, section, group }) as const),
+  ];
+
+  it("keeps a group heading with its rows while a thread or the group moves", () => {
     const items: SidebarListItem[] = [
       pinnedHeader,
+      ...groupRows("P", "pinned", ["p1"]),
+      thread("pin", "pinned"),
       divider,
+      marker("groups-header"),
+      ...groupRows("G", "active", ["g1", "g2"]),
+      { kind: "needs", key: "needs:G", section: "active", group: "G" },
+      marker("idle-header"),
+      marker("active-placeholder"),
       thread("a", "active"),
-      { kind: "group", key: "heading", section: "active", group: "G" },
-      { kind: "thread", key: "g1", section: "active", group: "G" },
-      { kind: "thread", key: "g2", section: "active", group: "G" },
+      thread("b", "active"),
       settledHeader,
       marker("settled-placeholder"),
     ];
     const input = { items, settledOrder: [], settledExpanded: true };
-    // The card drops between the members: the heading and the first member close its gap.
-    const joined = preview(input, "a", "g1");
-    expect(["heading", "g1", "g2"].map((id) => joined.get(id)?.y)).toEqual([-83, -83, 0]);
-    // The heading drags both members above the card.
-    const lifted = preview(input, "heading", "a");
-    expect(["a", "g1", "g2"].map((id) => lifted.get(id)?.y)).toEqual([111, -83, -83]);
+    const offsets = (result: ReturnType<typeof preview>, ids: readonly string[]) =>
+      ids.map((id) => result.get(id)?.y);
+    // The card drops between the members: what follows it makes room, up to its old place.
+    const joined = preview(input, "a", "g2");
+    expect(
+      offsets(joined, ["heading:G", "g1", "g2", "needs:G", sidebarMarkerId("idle-header"), "b"]),
+    ).toEqual([0, 0, 83, 83, 83, 0]);
+    // The group drops above the pinned group with all its rows: 4 rows of 37px, 37px more than P.
+    const pinned = preview(input, "heading:G", "heading:P");
+    expect(offsets(pinned, ["heading:P", "p1", "pin"])).toEqual([148, 148, 148]);
+    expect(pinned.get("g1")!.y).toBe(pinned.get("needs:G")!.y);
+    // The only group left, so its section heading leaves with it and Idle closes the gap.
+    expect(pinned.get("b")!.y).toBeLessThan(0);
   });
 
   // regression: #52953 a group drag counted an empty shelf's hint and lifted the bottom shelves
   it("keeps bottom-pinned shelves in place while a group moves", () => {
     const items: SidebarListItem[] = [
       pinnedHeader,
+      ...groupRows("P", "pinned", ["p1"]),
+      ...groupRows("G", "pinned", ["g1"]),
       divider,
       thread("a", "active"),
-      { kind: "group", key: "heading", section: "active", group: "G" },
-      { kind: "thread", key: "g1", section: "active", group: "G" },
       settledHeader,
       marker("settled-placeholder"),
     ];
@@ -571,12 +633,13 @@ describe("sidebar drag projection", () => {
       settledOrder: [],
       settledExpanded: true,
     });
-    const args = layout(items, "heading", "a");
+    const args = layout(items, "heading:G", "heading:P");
     // The shelf sits at the bottom of a taller list, below empty space.
     const rects = args.rects.map((rect, index) =>
-      index < 5 ? rect : { ...rect, top: rect.top + 300, bottom: rect.bottom + 300 },
+      index < 7 ? rect : { ...rect, top: rect.top + 300, bottom: rect.bottom + 300 },
     );
-    expect(strategy({ ...args, rects, index: 5 })?.y).toBe(0);
+    expect(strategy({ ...args, rects, index: 1 })?.y).toBe(74);
+    expect(strategy({ ...args, rects, index: 7 })?.y).toBe(0);
   });
 });
 

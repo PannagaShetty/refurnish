@@ -39,6 +39,7 @@ import {
   type EnvironmentMachineKind,
   type ProjectIconColor,
   type ScopedThreadRef,
+  type ThreadGroup,
 } from "@t3tools/contracts";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -137,7 +138,7 @@ import {
 } from "../ThreadStatusIndicators";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { useThreadShell } from "../../state/entities";
-import { ProjectFavicon } from "../ProjectFavicon";
+import { ProjectFavicon, ThreadGroupIcon } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -1063,6 +1064,9 @@ type SidebarThreadRowProps = {
   activeGroup?: boolean | undefined;
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
+  /** Set on a grouped thread's own row in Needs you, which names the group it is from. */
+  groupName?: string | undefined;
+  groupIcon?: ThreadGroup["icon"] | undefined;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
@@ -2003,7 +2007,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         },
   );
   const middleFolds = resolvedLines.middle === null;
-  const bottomFolds = resolvedLines.bottom === null;
+  const namesGroup = variant === "card" && props.groupName !== undefined;
+  const bottomFolds = resolvedLines.bottom === null && !(namesGroup && titleLine !== "bottom");
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
@@ -2014,6 +2019,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const topTokens = tokensFor("top").filter((token) => token !== slotTime);
   // The pin sits after a leading project icon, where it sat before the line could be arranged.
   const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
+  // A card names its group on the line under its title, or above when the title is on the last line.
+  const groupLine = titleLine === "bottom" ? "top" : "bottom";
+  const groupLabel =
+    props.groupName && variant === "card" ? (
+      <span data-row-group className="flex min-w-0 max-w-3/5 items-center gap-1.5">
+        {props.groupIcon ? (
+          <ThreadGroupIcon icon={props.groupIcon} className="size-3.5 shrink-0" />
+        ) : null}
+        <span
+          className="min-w-0 truncate text-xs text-secondary-label"
+          dir={textDirection(props.groupName)}
+        >
+          {props.groupName}
+        </span>
+      </span>
+    ) : null;
   const metaLine = bottomFolds ? null : (
     <div
       className={cn(
@@ -2026,6 +2047,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
       )}
     >
+      {groupLine === "bottom" ? groupLabel : null}
       {renderLine("bottom", tokensFor("bottom"))}
     </div>
   );
@@ -2275,8 +2297,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-row-style="inbox"
               aria-label={accessibility.label}
               aria-description={
-                [hasUnsentDraft ? gt`Unsent draft` : null, machineLabel]
-                  .filter((part) => part !== null)
+                [props.groupName, hasUnsentDraft ? gt`Unsent draft` : null, machineLabel]
+                  .filter((part) => part != null)
                   .join(", ") || undefined
               }
               aria-current={accessibility.current}
@@ -2342,6 +2364,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       fallbackProjects={projectIconFallbacks}
                       className="size-3.5 shrink-0"
                     />
+                  ) : null}
+                  {props.groupName ? (
+                    <>
+                      <span
+                        data-row-group
+                        className="max-w-2/5 shrink-0 truncate"
+                        dir={textDirection(props.groupName)}
+                      >
+                        {props.groupName}
+                      </span>
+                      <span aria-hidden>·</span>
+                    </>
                   ) : null}
                   {childAsk ? (
                     <span className="flex min-w-0 items-center gap-1">
@@ -2713,7 +2747,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             data-sidebar-row={threadKey}
             data-sidebar-parent={props.navigationParent}
             aria-label={accessibility.label}
-            aria-description={hasUnsentDraft ? gt`Unsent draft` : undefined}
+            aria-description={
+              [props.groupName, hasUnsentDraft ? gt`Unsent draft` : null]
+                .filter((part) => part != null)
+                .join(", ") || undefined
+            }
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
             aria-busy={isRegeneratingTitle || undefined}
@@ -2757,6 +2795,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   label for the wider row controls. */}
               {pinIndicator}
               {hostPressureIcon}
+              {groupLine === "top" ? groupLabel : null}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
             </div>
             {renderStatusSlot(
