@@ -18,8 +18,8 @@ const EXIT_MS = 200;
 
 /**
  * Updates, warnings and other temporary notices, in one place over the end of the thread list. The
- * list always keeps this row's height free after its last item (the group's margin in Sidebar.tsx), so
- * a notice that comes, changes or goes moves neither the list nor the footer icons below.
+ * list eases this row's height free after its last item while a notice shows (classicLayout.css), so
+ * no row stays covered and the footer icons below never move.
  * One notice shows, what the user started first; the rest stack above it on request.
  */
 export const SidebarNotices = memo(function SidebarNotices() {

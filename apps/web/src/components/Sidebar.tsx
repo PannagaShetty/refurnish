@@ -3904,8 +3904,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </div>
         }
       >
-        {/* Always keeps the notice row's height free, so SidebarNotices never moves or hides a row. */}
-        <SidebarGroup className="mb-9 flex-1" role="presentation">
+        <SidebarGroup className="flex-1" role="presentation" data-sidebar-thread-list="">
           {isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <DndContext

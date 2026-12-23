@@ -898,6 +898,23 @@
 
 /* A thread row's pull request and issue markers wait for the pointer or focus, and stay grey. An
    open marker menu keeps them shown. Touch has no hover, so they stay visible there. */
+/* Room for the notice row at the end of the thread list, only while a notice shows. */
+[data-sidebar-thread-list] {
+  transition: margin-bottom 200ms ease-out;
+}
+*:has(+ [data-slot="sidebar-footer"] > [data-sidebar-notices]:not([inert])) {
+  [data-sidebar-thread-list] {
+    margin-bottom: 2.25rem;
+  }
+  > [data-slot="scroll-area-viewport"] {
+    scroll-padding-bottom: 2.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sidebar-thread-list] {
+    transition: none;
+  }
+}
 /* The machine and the links share one spot, so hovering a row moves nothing. */
 [data-inbox-row-end] {
   display: grid;
