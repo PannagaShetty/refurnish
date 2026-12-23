@@ -64,7 +64,8 @@ export function PullRequestLabelChip({
       {...(focusable && label.description ? { tabIndex: 0 } : {})}
       {...(color ? { style: { "--label": color } as CSSProperties } : {})}
     >
-      <span className="truncate" dir={textDirection(label.name)}>
+      {/* The small badge's line is as tall as its letters; the padding keeps their tails visible. */}
+      <span className="truncate py-0.5" dir={textDirection(label.name)}>
         {label.name}
       </span>
       {label.description ? <span className="sr-only">: {label.description}</span> : null}
