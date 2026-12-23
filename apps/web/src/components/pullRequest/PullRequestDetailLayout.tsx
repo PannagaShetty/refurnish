@@ -55,19 +55,20 @@ export function PullRequestDetailHeaderBody({
   state?: ReactNode;
 }) {
   const gt = useGT();
-  // Title, then one muted line: who, when, which branches and how much changed.
+  // Two fixed lines under the title: who and when with the checkout command, then the branches with
+  // what changed. A narrow panel shortens the branch before it moves the numbers to their own line.
   return (
     <div className="col-span-2 mt-1 min-w-0 px-4 pb-3">
       {title}
-      <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+      <div className="mt-1.5 flex min-h-5 min-w-0 items-center justify-between gap-3 text-xs text-ink-muted">
         <PullRequestMetaLine className="min-w-0 whitespace-nowrap">
           {author}
           {updated}
         </PullRequestMetaLine>
-        <span aria-hidden className="text-ink-faint">
-          ·
-        </span>
-        <span className="flex min-w-0 max-w-full items-center gap-1.5 font-mono text-ink-faint">
+        {checkout}
+      </div>
+      <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+        <span className="flex min-w-0 flex-1 basis-40 items-center gap-1.5 font-mono">
           {base}
           <ArrowLeftIcon
             aria-label={gt({
@@ -77,10 +78,6 @@ export function PullRequestDetailHeaderBody({
             className="size-3.5 shrink-0 opacity-60"
           />
           {head}
-          {checkout}
-        </span>
-        <span aria-hidden className="text-ink-faint">
-          ·
         </span>
         <span className="inline-flex shrink-0 items-baseline gap-2">
           <span className="inline-flex items-baseline gap-1.5 tabular-nums">
@@ -100,30 +97,26 @@ export function PullRequestDetailHeaderBody({
  */
 export function PullRequestDetailStateLine({
   sentence,
-  attention,
   checksFailing,
   children,
 }: {
   sentence: ReactNode;
-  attention: boolean;
   checksFailing?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div
       data-pull-request-state-line
-      className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill-hover py-2 ps-3 pe-2"
+      className="mt-3 flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill-hover py-2 ps-3 pe-2"
     >
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-body font-strong text-ink">
-        {checksFailing ? (
-          <PullRequestCheckStatusIcon status="failure" />
-        ) : attention ? (
-          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
-        ) : null}
+      <span className="flex min-w-0 flex-1 basis-48 items-center gap-2 text-body font-strong text-ink">
+        {checksFailing ? <PullRequestCheckStatusIcon status="failure" /> : null}
         <span className="min-w-0">{sentence}</span>
       </span>
       {children ? (
-        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">{children}</span>
+        <span className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">
+          {children}
+        </span>
       ) : null}
     </div>
   );
@@ -206,13 +199,14 @@ export function PullRequestChecksStatusLine({
   return (
     <span
       className={cn(
-        "ml-auto flex h-4 min-w-0 flex-1 flex-wrap content-start items-center justify-end gap-x-1.5 overflow-hidden text-xs",
+        // Beside the tabs while it fits, otherwise on a line of its own: a mark alone says too little.
+        "ml-auto flex h-4 max-w-full min-w-0 shrink-0 items-center justify-end gap-x-1.5 text-xs",
         className,
       )}
       {...props}
     >
       {icon}
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="truncate">{label}</span>
     </span>
   );
 }

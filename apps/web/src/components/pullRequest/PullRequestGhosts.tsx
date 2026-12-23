@@ -28,6 +28,7 @@ import { PullRequestCopyableCode } from "./PullRequestCopyableCode";
 import {
   PullRequestChecksStatusLine,
   PullRequestDetailHeaderBody,
+  PullRequestDetailStateLine,
   PullRequestDetailTabBar,
   PullRequestDetailTitleRow,
 } from "./PullRequestDetailLayout";
@@ -36,8 +37,10 @@ import {
   PullRequestDiffStat,
   PullRequestLabelChip,
   pullRequestChecksStatePresentation,
+  pullRequestStateSentence,
   resolvePullRequestState,
 } from "./pullRequestPresentation";
+import { pullRequestNeed } from "./pullRequestList.logic";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
@@ -104,6 +107,14 @@ export function PullRequestDetailGhost({
         isDraft: summary.isDraft ?? entry?.isDraft,
       }
     : entry;
+  const seedStatus = seed
+    ? {
+        state: seed.state,
+        isDraft: seed.isDraft ?? false,
+        mergeability: seed.mergeability ?? ("unknown" as const),
+        ...(seed.reviewDecision ? { reviewDecision: seed.reviewDecision } : {}),
+      }
+    : null;
   const terminology = sourceControlClients.get(seed?.provider).changeRequest;
   const statePresentation = seed
     ? resolvePullRequestState(
@@ -226,7 +237,7 @@ export function PullRequestDetailGhost({
                 <PullRequestDetailTitleRow>
                   {seed ? (
                     <h1
-                      className="min-w-0 flex-1 truncate text-base font-semibold leading-snug"
+                      className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-title font-strong text-ink"
                       dir={textDirection(seed.title)}
                     >
                       {seed.title}
@@ -286,7 +297,7 @@ export function PullRequestDetailGhost({
                     }}
                     copyLabel={gt`Copy checkout command`}
                     copiedLabel={gt`Checkout command copied`}
-                    compactLabel={gt`Copy checkout`}
+                    className="-mr-1 shrink-4 font-mono"
                     tooltipSide="bottom"
                     {...(onCheckoutError ? { onError: onCheckoutError } : {})}
                   />
@@ -354,6 +365,33 @@ export function PullRequestDetailGhost({
                 ) : (
                   <GhostBar className="h-3 w-20" />
                 )
+              }
+              state={
+                <PullRequestDetailStateLine
+                  checksFailing={seed?.state === "open" && seed.checksState === "failing"}
+                  sentence={
+                    seed && seedStatus ? (
+                      pullRequestStateSentence(
+                        {
+                          ...seedStatus,
+                          checksState: seed.checksState,
+                          baseBranch: seed.baseBranch,
+                        },
+                        pullRequestNeed(
+                          {
+                            ...seedStatus,
+                            author: seed.author ?? null,
+                            viewerReviewRequested: entry?.viewerReviewRequested === true,
+                          },
+                          null,
+                        ),
+                        resolve,
+                      )
+                    ) : (
+                      <GhostBar className="h-3 w-40" />
+                    )
+                  }
+                />
               }
             />
           </div>

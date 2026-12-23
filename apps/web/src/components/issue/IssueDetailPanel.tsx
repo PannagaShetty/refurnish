@@ -65,11 +65,7 @@ import { holdScrollTop } from "../pullRequest/holdLinkedNodeInView";
 import { toastManager } from "../ui/toast";
 import { PullRequestCandidatePicker } from "../pullRequest/PullRequestCandidatePicker";
 import { PullRequestCommentBody } from "../pullRequest/PullRequestCommentBody";
-import {
-  PullRequestDetailStateLine,
-  PullRequestDetailTitleRow,
-} from "../pullRequest/PullRequestDetailLayout";
-import { issueAssignedToViewer } from "./IssueRow";
+import { PullRequestDetailTitleRow } from "../pullRequest/PullRequestDetailLayout";
 import { PullRequestEditButton } from "../pullRequest/PullRequestEditButton";
 import {
   PullRequestMarkdown,
@@ -792,9 +788,6 @@ export function IssueDetailPanel({
                 dir={textDirection(detail.title)}
               >
                 {detail.title}
-                <span aria-hidden className="ms-1.5 font-body text-ink-faint tabular-nums">
-                  {detail.displayKey}
-                </span>
               </h2>
               {canEdit ? (
                 <PullRequestEditButton
@@ -829,10 +822,6 @@ export function IssueDetailPanel({
               </span>
             )}
           </PullRequestMetaLine>
-
-          {issueAssignedToViewer(detail, detail.viewer) ? (
-            <PullRequestDetailStateLine attention sentence={<T>Assigned to you</T>} />
-          ) : null}
 
           <WorkflowRunsAbout
             item={{
