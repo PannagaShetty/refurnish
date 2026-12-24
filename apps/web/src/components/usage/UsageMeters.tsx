@@ -22,6 +22,7 @@ import {
   formatResetsIn,
   resetCreditChoices,
 } from "@t3tools/shared/usageLimitsCopy";
+import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import {
   createContext,
@@ -32,10 +33,12 @@ import {
   useState,
   type CSSProperties,
   type FocusEvent,
+  type MouseEvent,
   type RefObject,
 } from "react";
 
 import { ExternalLinkIcon, RotateCcwIcon } from "~/classicIcons";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
@@ -46,6 +49,7 @@ import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
+import { Menu, MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuPopup } from "../ui/menu";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ResetCreditDialog, useResetCredit } from "./UsageLimits";
@@ -61,6 +65,11 @@ import {
 // A segment narrower than this drops its inline tag and percent; the card still has them.
 const SEGMENT_LABEL_MIN_WIDTH = 72;
 const SEGMENT_GAP = 3;
+
+// The limits kept in view under a provider's meter, picked in its context menu.
+const SHOWN_LIMITS_KEY = "classic:usage:shown-limits";
+const ShownLimits = Schema.Array(Schema.String);
+const NO_SHOWN_LIMITS: readonly string[] = [];
 
 type ExternalUsageLink = ReturnType<typeof collectExternalUsageLinks>[number];
 
@@ -242,11 +251,36 @@ function MeterRowView({
   const tick = paceTickPercent(reading, showUsed);
   const bindingLabel = windowLabel(pool, binding, m);
   const otherWindows = row.windows.filter((window) => window !== binding);
+  const [shownLimits, setShownLimits] = useLocalStorage(
+    SHOWN_LIMITS_KEY,
+    NO_SHOWN_LIMITS,
+    ShownLimits,
+  );
+  const limitKey = (window: LimitPoolWindow) => `${pool.driver}:${window.kind}:${window.id}`;
+  const lines = open
+    ? otherWindows
+    : otherWindows.filter((window) => shownLimits.includes(limitKey(window)));
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    // React bubbles events from the portaled menu here; only the row's own DOM counts.
+    if (otherWindows.length === 0 || !event.currentTarget.contains(event.target as Node)) return;
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    // The keyboard menu key reports no pointer position.
+    setMenuPoint(
+      event.clientX === 0 && event.clientY === 0
+        ? { x: bounds.left, y: bounds.bottom }
+        : { x: event.clientX, y: event.clientY },
+    );
+    setMenuOpen(true);
+  };
   return (
     <div
       data-usage-meter-row=""
       data-open={open ? "" : undefined}
       style={{ "--usage-row": index } as CSSProperties}
+      onContextMenu={onContextMenu}
     >
       <button
         type="button"
@@ -289,12 +323,12 @@ function MeterRowView({
         ) : null}
         <span data-usage-muted="">{bindingLabel}</span>
       </div>
-      {open ? (
+      {open || lines.length > 0 ? (
         <div id={detailId} data-usage-meter-detail="">
-          {otherWindows.map((window) => (
+          {lines.map((window) => (
             <WindowLine key={`${window.kind}:${window.id}`} pool={pool} window={window} now={now} />
           ))}
-          {links.length > 0 || showChatGptSharing ? (
+          {open && (links.length > 0 || showChatGptSharing) ? (
             <div data-usage-meter-actions="">
               {links.map((link) => (
                 <ManageUsageButton key={link.url} link={link} />
@@ -309,11 +343,45 @@ function MeterRowView({
           ) : null}
         </div>
       ) : null}
+      <Menu open={menuOpen} onOpenChange={setMenuOpen}>
+        <MenuPopup
+          align="start"
+          sideOffset={0}
+          anchor={
+            menuPoint
+              ? { getBoundingClientRect: () => new DOMRect(menuPoint.x, menuPoint.y, 0, 0) }
+              : null
+          }
+        >
+          <MenuGroup>
+            <MenuGroupLabel>
+              <T>Also show</T>
+            </MenuGroupLabel>
+            {otherWindows.map((window) => {
+              const key = limitKey(window);
+              return (
+                <MenuCheckboxItem
+                  key={key}
+                  checked={shownLimits.includes(key)}
+                  onCheckedChange={(checked) =>
+                    setShownLimits((current) => [
+                      ...current.filter((entry) => entry !== key),
+                      ...(checked ? [key] : []),
+                    ])
+                  }
+                >
+                  {windowLabel(pool, window, m)}
+                </MenuCheckboxItem>
+              );
+            })}
+          </MenuGroup>
+        </MenuPopup>
+      </Menu>
     </div>
   );
 }
 
-/** Another window of an expanded provider: the same meter, small, with its own reading. */
+/** Another window of the provider: the same meter, small, with its own reading. */
 function WindowLine({
   pool,
   window,
