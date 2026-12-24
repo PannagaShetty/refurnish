@@ -20,6 +20,7 @@ import {
 } from "../hooks/showThreadUndoNotice";
 import { getLocalStorageItem, removeLocalStorageItem } from "../hooks/useLocalStorage";
 import { BottomDock } from "./BottomDock";
+import { ProjectBoardDialogHost } from "./ProjectBoard";
 import {
   isRichTextBoldShortcut,
   isSidebarToggleShortcut,
@@ -572,6 +573,7 @@ export function AppSidebarLayout({
         ) : null}
         {children}
         <BottomDock />
+        <ProjectBoardDialogHost />
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
         <SidebarControl showSidebar={showSidebar} />

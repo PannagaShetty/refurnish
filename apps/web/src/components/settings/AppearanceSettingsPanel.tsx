@@ -42,6 +42,7 @@ import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow, ThreadDetailsStartOpenRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 import { PanelPositionRow } from "./PanelPositionRow";
+import { ProjectBoardsRow } from "./ProjectBoardsRow";
 import { ThreadDetailsSharedRow } from "./ThreadDetailsSharedRow";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
@@ -308,6 +309,7 @@ export function AppearanceSettingsPanel() {
           }
         />
         <PanelPositionRow />
+        <ProjectBoardsRow />
         <SettingsRow
           {...searchableSetting("html-preview-width")}
           description={gt`Let HTML previews in a chat grow wider than its messages, which stay centered.`}

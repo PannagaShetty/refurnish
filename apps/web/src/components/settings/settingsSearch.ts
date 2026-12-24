@@ -412,6 +412,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("wide full width column layout messages composer monitor")],
   },
   {
+    id: "project-boards",
+    title: msg("Project boards"),
+    to: "/settings/appearance",
+    searchTerms: [msg("github projects board kanban link workspace panel browser remove")],
+  },
+  {
     id: "panel-position",
     title: msg("Panel position"),
     to: "/settings/appearance",

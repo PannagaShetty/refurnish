@@ -43,6 +43,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   Bot,
   CircleDotIcon,
+  Columns2Icon,
   Smartphone,
   ChevronDown,
   ChevronLeft,
@@ -186,6 +187,8 @@ export interface RightPanelTabsProps {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Absent where no project board can open. */
+  onAddBoard?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -368,6 +371,8 @@ function RightPanelEmptyState(props: {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Absent where no project board can open. */
+  onAddBoard?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -457,6 +462,18 @@ function RightPanelEmptyState(props: {
             shortcut: "S",
             available: props.sideChatAvailable && !props.sideChatDisabledReason,
             onClick: props.onAddSideChat,
+          },
+        ]
+      : []),
+    ...(props.onAddBoard
+      ? [
+          {
+            label: msg("Board"),
+            description: msg("Open this project's board, such as a GitHub Projects board."),
+            icon: Columns2Icon,
+            shortcut: "G",
+            available: true,
+            onClick: props.onAddBoard,
           },
         ]
       : []),
@@ -1388,6 +1405,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...(props.onAddBoard
+      ? [
+          {
+            label: msg("Board"),
+            icon: Columns2Icon,
+            shortcut: "G",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddBoard,
+          },
+        ]
+      : []),
   ] as const;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 
@@ -1947,6 +1976,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
+            onAddBoard={props.onAddBoard}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}

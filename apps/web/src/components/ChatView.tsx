@@ -465,6 +465,7 @@ import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import { useBottomDockTarget } from "../bottomDock";
+import { useProjectBoardAction } from "./ProjectBoard";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
@@ -4037,6 +4038,11 @@ export default function ChatView(props: ChatViewProps) {
     runShellCommand: runSideChatShellCommandStable,
   };
 
+  const addBoardSurface = useProjectBoardAction({
+    threadRef: embedded ? null : activeThreadRef,
+    project: activeProject ? { id: activeProject.id, title: activeProject.title } : null,
+    browserAvailable: canOperatePreview && browserAvailable,
+  });
   if (!activeThread) {
     return embedded ? null : <NoActiveThreadState />;
   }
@@ -4977,6 +4983,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddDevice={addDeviceSurfaceStable}
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
+          onAddBoard={addBoardSurface}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}
           diffAvailable={diffAvailable}
