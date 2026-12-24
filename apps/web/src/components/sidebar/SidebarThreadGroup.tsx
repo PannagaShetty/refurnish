@@ -54,7 +54,10 @@ import {
   type SidebarSection,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
+import type { ProjectFolderGroup } from "./projectFolderGroups";
+import { sidebarFolderRowId } from "./SidebarProjectFolderHeader";
 import {
+  PROJECT_FOLDER_GROUP_INSET,
   INBOX_ATTENTION_STATUSES,
   InboxRowMark,
   SIDEBAR_GROUP_DRAG_OFFSET,
@@ -90,6 +93,8 @@ interface Outline {
   readonly active: boolean;
   readonly collapsed: boolean;
   readonly sharedWakeAt: string | null;
+  /** The project folder that lists the group, by project key. */
+  readonly folder?: string | undefined;
 }
 
 // Lower is more urgent. A status left out, like offline, leaves the heading its count.
@@ -148,7 +153,9 @@ const startsCollapsed = (section: SidebarSection) => section === "snoozed" || se
 // list the same group together, so sharing the bare group id preserves the state across
 // pin/unpin and keeps existing saved entries working. Parked shelves keep section-scoped keys
 // so toggling there never collapses or expands the same group above the viewport.
-function collapseKey(section: SidebarSection, groupId: string) {
+function collapseKey(section: SidebarSection, groupId: string, folder?: string) {
+  // A group in several project folders opens and closes in each on its own.
+  if (folder !== undefined) return `folder:${folder}:${groupId}`;
   return startsCollapsed(section) ? `${section}:${groupId}` : groupId;
 }
 
@@ -193,6 +200,8 @@ export function useSidebarOutlines(input: {
   /** The pinned groups and the others, in order. */
   readonly pinnedGroups: readonly SidebarGroupEntry<Thread>[];
   readonly groups: readonly SidebarGroupEntry<Thread>[];
+  /** The groups that project folders list. */
+  readonly folderGroups?: readonly ProjectFolderGroup[] | undefined;
   /** Sections that gather their own threads into groups. */
   readonly sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
   readonly routeKey: string | null;
@@ -213,9 +222,9 @@ export function useSidebarOutlines(input: {
   // group reads as open, and its heading does nothing.
   const listsOnlyRoute = (members: readonly Thread[]) =>
     members.length === 1 && threadKeyOf(members[0]!) === routeKey;
-  const toggleGroup = ({ section, group, members }: Outline) => {
+  const toggleGroup = ({ section, group, members, folder }: Outline) => {
     if (listsOnlyRoute(members)) return;
-    const key = collapseKey(section, group.id);
+    const key = collapseKey(section, group.id, folder);
     // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
     setStored((ids) =>
       ids.includes(key)
@@ -235,18 +244,20 @@ export function useSidebarOutlines(input: {
   const outlineOf = (
     section: SidebarSection,
     { group, members }: SidebarGroupEntry<Thread>,
+    folder?: string,
   ): Outline => {
     const icon = groupIcons.get(group.id);
     const wakeAt = members[0]!.snoozedUntil;
     return {
-      id: `group:${section}:${group.id}`,
+      id: `group:${section}:${group.id}${folder === undefined ? "" : `@${folder}`}`,
+      folder,
       group: icon ? { ...group, icon } : group,
       section,
       members,
       partial: section === "settled" && (settledGroups.get(group.id)?.length ?? 0) > members.length,
       active: routeKey !== null && members.some((thread) => threadKeyOf(thread) === routeKey),
       collapsed:
-        toggled.has(collapseKey(section, group.id)) !== startsCollapsed(section) &&
+        toggled.has(collapseKey(section, group.id, folder)) !== startsCollapsed(section) &&
         !listsOnlyRoute(members),
       sharedWakeAt:
         section === "snoozed" && members.every((thread) => thread.snoozedUntil === wakeAt)
@@ -259,6 +270,7 @@ export function useSidebarOutlines(input: {
   const listed = [
     ...pinnedOutlines,
     ...activeOutlines,
+    ...(input.folderGroups ?? []).map((entry) => outlineOf("active", entry, entry.folder)),
     ...input.sections.flatMap(([section, threads]) =>
       [...threadGroups(threads).values()].map((members) =>
         outlineOf(section, { group: members[0]!.group!, members }),
@@ -317,7 +329,8 @@ export function SidebarThreadGroup(props: {
   const settled = section === "settled";
   const snoozed = section === "snoozed";
   // A group on its own reads as a section, like Working or Idle. Inside one it is set in with a chevron.
-  const asSection = !props.branches && section === "active";
+  const inFolder = props.outline.folder !== undefined;
+  const asSection = !props.branches && section === "active" && !inFolder;
   // Pinning promotes snoozed and settled threads, so those sections do not offer it.
   const pinnable = !settled && !snoozed;
   const m = useMessages();
@@ -388,6 +401,7 @@ export function SidebarThreadGroup(props: {
         "group/thread-group relative flex shrink-0 list-none items-center",
         props.branches ? "h-9 pt-1" : "h-8",
         asSection && "mx-0.5",
+        inFolder && PROJECT_FOLDER_GROUP_INSET,
         props.tint &&
           cn(
             "isolate before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:rounded-t-md",
@@ -424,7 +438,13 @@ export function SidebarThreadGroup(props: {
       <button
         type="button"
         data-sidebar-row={id}
-        data-sidebar-parent={section === "active" ? undefined : `shelf:${section}`}
+        data-sidebar-parent={
+          props.outline.folder !== undefined
+            ? sidebarFolderRowId(props.outline.folder)
+            : section === "active"
+              ? undefined
+              : `shelf:${section}`
+        }
         aria-expanded={!collapsed}
         onClick={props.onToggle}
         className={cn(

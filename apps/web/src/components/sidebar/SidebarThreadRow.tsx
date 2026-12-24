@@ -641,6 +641,8 @@ export function sidebarCardHeightRem(input: {
  * would restyle every row.
  */
 export const SIDEBAR_GROUP_DRAG_OFFSET = "--sidebar-group-drag-y";
+/** Lines a group's name up with its project folder's name. */
+export const PROJECT_FOLDER_GROUP_INSET = "ms-2.5";
 export const SIDEBAR_SORTABLE_DRAG_DISABLED = { draggable: true } as const;
 export const SIDEBAR_SORTABLE_DRAG_ENABLED = { draggable: false } as const;
 
@@ -1063,6 +1065,8 @@ type SidebarThreadRowProps = {
   insetInGroup?: boolean | undefined;
   /** Outline rows: the open thread is in this group. */
   activeGroup?: boolean | undefined;
+  /** Outline rows: the group lists in a project folder, so the row is set in with its heading. */
+  inProjectFolder?: boolean | undefined;
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
   layout: SidebarRowLayout;
@@ -1487,7 +1491,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   // Snoozed and settled rows have their own wake and restore actions.
   const grouped = variant === "outline" && variantAction === "settle";
-  const inboxStyle = (variant === "card" || grouped) && sidebarRowUsesInboxStyle(props.layout);
+  // The default layout has no items for a folder row's second line, so it takes the inbox one.
+  const twoLineInFolder = variant === "folder-multiline";
+  const inboxStyle =
+    (variant === "card" || grouped || twoLineInFolder) && sidebarRowUsesInboxStyle(props.layout);
   // A subagent has no row of its own: its ask shows on this parent's second line, naming it.
   const ask = useThreadAsk({
     threadRef,
@@ -2247,6 +2254,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // One step in: the row's mark starts where its group's name starts.
           (props.dragInGroup ?? grouped) && props.insetInGroup !== false && "ps-4.5",
           grouped && "relative",
+          (props.inProjectFolder || twoLineInFolder) && PROJECT_FOLDER_GROUP_INSET,
           props.followsGroupDrag && "z-20 bg-sidebar",
           grouped &&
             props.groupTint &&
@@ -2431,6 +2439,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
           outline && "relative",
+          props.inProjectFolder && PROJECT_FOLDER_GROUP_INSET,
           // A thread dragged on its own can land in another group, so it drops its tint.
           outline &&
             props.groupTint &&

@@ -315,6 +315,7 @@ import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
 } from "./sidebar/SidebarProjectFolderHeader";
+import { activeGroupsFirst, splitProjectFolder } from "./sidebar/projectFolderGroups";
 import {
   SidebarDragBoundary,
   SidebarDraftsSection,
@@ -757,16 +758,23 @@ function useSidebarThreads(input: {
           const showAll = !collapsed && showAllFolderKeys.has(folder.group.projectKey);
           // A closed folder previews nothing; either way the open thread stays listed.
           const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
-          const tail = folder.threads.slice(previewCount);
+          const { groups, grouped, single } = splitProjectFolder(
+            folder.group.projectKey,
+            folder.threads,
+            collapsed,
+          );
+          const tail = single.slice(previewCount);
           const hidden = tail.filter((thread) => threadShellKey(thread) !== routeRowThreadKey);
           const listsAll = showAll || hidden.length === 0;
           return {
             group: folder.group,
             collapsed,
+            groups,
             threads: listsAll
-              ? folder.threads
+              ? [...grouped, ...single]
               : [
-                  ...folder.threads.slice(0, previewCount),
+                  ...grouped,
+                  ...single.slice(0, previewCount),
                   ...routeThreadOnly(tail, routeRowThreadKey),
                 ],
             hiddenThreads: listsAll ? EMPTY_THREADS : hidden,
@@ -1654,6 +1662,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarOutlines({
     pinnedGroups: pinnedExpanded ? pinnedGroups : [],
     groups,
+    folderGroups: projectFolders?.flatMap((folder) => folder.groups),
     sections: [
       ["pinned", pinnedExpanded ? pinnedThreads : []],
       ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
@@ -2482,6 +2491,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             : [outline.group.id, ...pinnedGroupIds],
         );
       })();
+      return;
+    }
+    if (outline.section !== "pinned") {
+      if (!checkThreadOperations(outline.members, undefined, messages)) return;
+      // Each pin goes to the top of Pinned, so pin the last thread first.
+      for (const member of outline.members.toReversed())
+        attemptPin(scopeThreadRef(member.environmentId, member.id));
       return;
     }
     const targets = groupPinTargets(outline);
@@ -4214,11 +4230,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           insetInGroup={
                             groupLinesBranch ||
+                            outline?.folder !== undefined ||
                             (dragState?.activeKey === threadKey && !isContextDrag
                               ? dragState.targetSection
                               : outline?.section) !== "active"
                           }
                           activeGroup={outline?.active}
+                          inProjectFolder={outline?.folder !== undefined}
                           groupTint={
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                           }
@@ -4318,13 +4336,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
                     const items: ReactNode[] = [];
-                    for (const item of sidebarListItems) {
+                    // Folders draw their groups' headings in their own place below.
+                    const folderHeadings = new Map<string, ReactNode>();
+                    const placeHeading = (id: string, inFolder: boolean, heading: ReactNode) => {
+                      if (inFolder) folderHeadings.set(id, heading);
+                      else items.push(heading);
+                    };
+                    for (const item of projectFolders === null
+                      ? sidebarListItems
+                      : activeGroupsFirst(sidebarListItems)) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
                         const pinTargets =
-                          projectFolders === null ? null : groupPinTargets(outline);
-                        items.push(
+                          projectFolders === null
+                            ? null
+                            : outline.folder === undefined
+                              ? groupPinTargets(outline)
+                              : outline.members;
+                        placeHeading(
+                          outline.id,
+                          outline.folder !== undefined,
                           <SidebarThreadGroup
                             key={outline.id}
                             outline={outline}
@@ -4345,6 +4377,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             contextDrag={isContextDrag}
                             draggable={
                               (outline.section === "pinned" || outline.section === "active") &&
+                              outline.folder === undefined &&
                               optimisticDrop === null
                             }
                             timestampFormat={timestampFormat}
@@ -4434,6 +4467,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           for (const thread of folder.threads) {
+                            const threadKey = threadShellKey(thread);
+                            const outline = outlines.get(threadKey);
+                            if (outline?.members[0] === thread)
+                              items.push(folderHeadings.get(outline.id));
+                            if (outline?.collapsed && threadKey !== routeRowThreadKey) continue;
                             items.push(renderThreadRow(thread, "active", folderRow));
                           }
                           if (showMore || folder.canShowLess) {
