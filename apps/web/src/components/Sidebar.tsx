@@ -284,6 +284,7 @@ import {
   useSidebarPinnedGroups,
 } from "./sidebar/SidebarThreadGroup";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { SidebarTopUtilityRow } from "./sidebar/SidebarTopUtilityRow";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
@@ -3941,7 +3942,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ref={sidebarContentRef}
         className="min-h-full"
         fixedHeader={
-          <div className="relative z-[1] flex w-full items-center pe-2">
+          <div className="relative z-[1] flex w-full flex-wrap items-center pe-2">
             <SidebarChromeHeader isElectron={isElectron} />
             <SidebarThreadHeader
               hasProjects={projectGroups.length > 0}
@@ -3985,6 +3986,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            <SidebarTopUtilityRow isElectron={isElectron} />
           </div>
         }
       >

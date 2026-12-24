@@ -157,7 +157,7 @@ interface SidebarHistoryShelfProps {
   onRevealShelf: (shelf: SidebarHistoryShelf) => void;
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+export const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -282,16 +282,13 @@ function usePublishHistoryShelves({
 }
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
-  isElectron,
+  isElectron: _isElectron,
   ...shelves
 }: SidebarHistoryShelfProps & { isElectron: boolean }) {
   usePublishHistoryShelves(shelves);
   return (
     <SidebarFooter className="relative">
       <SidebarNotices />
-      <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
-      </div>
     </SidebarFooter>
   );
 });

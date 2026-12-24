@@ -98,6 +98,7 @@ vi.mock("../commandPaletteBus", () => ({
 vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
   SidebarChromeFooter: vi.fn(() => null),
+  SidebarUtilityMenu: () => null,
 }));
 
 function project(id: string): Project {
