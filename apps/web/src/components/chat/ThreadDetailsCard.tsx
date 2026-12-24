@@ -161,6 +161,11 @@ export function ThreadDetailsCard({
           details.cancel();
           return;
         }
+        // Like the inline card, the popover stays open until its toggle or Escape closes it.
+        if (!open && (details.reason === "outside-press" || details.reason === "focus-out")) {
+          details.cancel();
+          return;
+        }
         useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
       }}
     >
