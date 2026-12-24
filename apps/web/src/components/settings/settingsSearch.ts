@@ -412,6 +412,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("wide full width column layout messages composer monitor")],
   },
   {
+    id: "panel-position",
+    title: msg("Panel position"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("right panel bottom dock below portrait vertical monitor browser files diffs"),
+    ],
+  },
+  {
     id: "html-preview-width",
     title: msg("HTML preview width"),
     to: "/settings/appearance",
