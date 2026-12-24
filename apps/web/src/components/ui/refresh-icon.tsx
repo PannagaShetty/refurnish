@@ -1,4 +1,4 @@
-import { RefreshCwIcon } from "~/classicIcons";
+import { LoaderCircleIcon, RefreshCwIcon } from "~/classicIcons";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "~/lib/utils";
@@ -23,8 +23,10 @@ export function RefreshIcon({
   ...props
 }: React.ComponentPropsWithoutRef<typeof RefreshCwIcon> &
   VariantProps<typeof refreshIconVariants> & { refreshing?: boolean }) {
+  // The refresh arrows are wider than they are tall, so they wobble when they turn.
+  const Icon = refreshing ? LoaderCircleIcon : RefreshCwIcon;
   return (
-    <RefreshCwIcon
+    <Icon
       aria-hidden
       ref={refreshing ? observeVisibleAnimation : undefined}
       className={cn(
