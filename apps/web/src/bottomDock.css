@@ -1,0 +1,90 @@
+/* Right panel docked below the sidebar and the chat (components/BottomDock.tsx).
+   The dock is a child of the sidebar wrapper, so the wrapper can make room while a panel is open. */
+[data-bottom-dock] {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  height: 0;
+  flex-direction: column;
+  background: var(--background);
+}
+
+[data-slot="sidebar-wrapper"]:has(
+  > [data-bottom-dock] [data-preview-panel-mode="inline"]:not([data-workspace-unavailable])
+) {
+  padding-bottom: var(--bottom-dock-height, 40dvh);
+
+  & > [data-bottom-dock] {
+    height: var(--bottom-dock-height, 40dvh);
+    border-top: 1px solid var(--border);
+  }
+  & [data-slot="sidebar-container"] {
+    bottom: var(--bottom-dock-height, 40dvh);
+    height: auto;
+  }
+  & [data-slot="sidebar-inset"] {
+    height: auto !important;
+    min-height: 0;
+  }
+}
+
+/* Maximized covers the window, as it covers the chat when the panel sits beside it. */
+[data-bottom-dock]:has([data-preview-panel-maximized="true"]) {
+  height: 100dvh !important;
+  border-top: 0 !important;
+}
+
+[data-bottom-dock-handle] {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 41;
+  height: 7px;
+  translate: 0 -50%;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 1px;
+    background: transparent;
+    transition: background-color 150ms;
+  }
+  &:hover::after,
+  &:active::after {
+    background: var(--border);
+  }
+  &:focus-visible::after {
+    height: 2px;
+    background: color-mix(in srgb, var(--primary) 60%, transparent);
+  }
+}
+[data-bottom-dock]:has([data-preview-panel-maximized="true"]) [data-bottom-dock-handle] {
+  display: none;
+}
+
+/* The panel keeps its inline mode, so tabs, focus and shortcuts behave as before; only its
+   width and the width handle change here. */
+[data-bottom-dock] [data-preview-panel-mode="inline"] {
+  --resizable-width: calc(100vw + 1px) !important;
+  width: 100% !important;
+  min-height: 0;
+  flex: 1 1 auto;
+  border-left-width: 0;
+
+  & > [role="separator"][aria-orientation="vertical"] {
+    display: none;
+  }
+}
+
+/* Its tab bar is a window drag region only when it reaches the top of the window. */
+[data-bottom-dock] [data-preview-panel-maximized="false"] [data-right-panel-tabbar] {
+  -webkit-app-region: initial;
+}

@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+
+import { useBottomDockTarget } from "../../bottomDock";
 import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
@@ -31,6 +34,19 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     container: workspaceLayoutElement,
     widthStorageKey,
   });
+  const bottomDock = useBottomDockTarget();
+  if (bottomDock) {
+    return createPortal(
+      <RightPanelTabs
+        {...tabs}
+        mode="inline"
+        maximized={maximized}
+        inlineSize={inlineSize}
+        layoutControls={layoutControls}
+      />,
+      bottomDock,
+    );
+  }
   if (!sheet) {
     return (
       <RightPanelTabs

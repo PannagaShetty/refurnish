@@ -19,6 +19,7 @@ import {
   undoLatestThreadAction,
 } from "../hooks/showThreadUndoNotice";
 import { getLocalStorageItem, removeLocalStorageItem } from "../hooks/useLocalStorage";
+import { BottomDock } from "./BottomDock";
 import {
   isRichTextBoldShortcut,
   isSidebarToggleShortcut,
@@ -570,6 +571,7 @@ export function AppSidebarLayout({
           </>
         ) : null}
         {children}
+        <BottomDock />
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
         <SidebarControl showSidebar={showSidebar} />

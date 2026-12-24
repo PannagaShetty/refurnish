@@ -2,6 +2,7 @@
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "./classicLayout.css";
+@import "./bottomDock.css";
 
 /* In the Classic tray, let the model and effort take their intrinsic width.
    Anchor the remaining workspace strip to that width, including long model names. */
