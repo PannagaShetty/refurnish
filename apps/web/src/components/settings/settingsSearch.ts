@@ -442,6 +442,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hide hidden closed collapsed panel card start")],
   },
   {
+    id: "thread-details-shared",
+    title: msg("Same thread details for all threads"),
+    to: "/settings/appearance",
+    searchTerms: [msg("keep open every thread global sticky panel card details")],
+  },
+  {
     id: "sidebar-row-layout",
     title: msg("Sidebar thread rows"),
     to: "/settings/appearance",

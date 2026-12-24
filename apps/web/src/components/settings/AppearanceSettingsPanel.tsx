@@ -42,6 +42,7 @@ import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow, ThreadDetailsStartOpenRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 import { PanelPositionRow } from "./PanelPositionRow";
+import { ThreadDetailsSharedRow } from "./ThreadDetailsSharedRow";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
   artwork: msg("Artwork"),
@@ -349,6 +350,7 @@ export function AppearanceSettingsPanel() {
         />
         <ThreadDetailsItemsRow />
         <ThreadDetailsStartOpenRow />
+        <ThreadDetailsSharedRow />
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}

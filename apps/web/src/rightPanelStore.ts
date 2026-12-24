@@ -17,6 +17,11 @@ import {
   type LinkedThreadSurface,
 } from "./linkedThreadSurface";
 import type { ThreadPanelPresentation } from "./rightPanelLayout";
+import {
+  isThreadDetailsShared,
+  setSharedThreadDetailsOpen,
+  sharedThreadDetailsOpen,
+} from "./threadDetailsShared";
 import type { ChatFileAttachment } from "./types";
 
 const RIGHT_PANEL_KINDS = [
@@ -1706,7 +1711,13 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             return { ...current, isOpen: !current.isOpen };
           }),
         ),
-      setThreadPanelOpen: (ref, presentation, open) =>
+      setThreadPanelOpen: (ref, presentation, open) => {
+        if (isThreadDetailsShared()) {
+          if (sharedThreadDetailsOpen(get().threadDetailsStartOpen) === open) return;
+          setSharedThreadDetailsOpen(open);
+          set({});
+          return;
+        }
         set((state) => ({
           threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
             state.threadPanelVisibilityByThreadKey,
@@ -1717,8 +1728,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               return visibility[key] === open ? visibility : { ...visibility, [key]: open };
             },
           ),
-        })),
-      toggleThreadPanel: (ref, presentation) =>
+        }));
+      },
+      toggleThreadPanel: (ref, presentation) => {
+        if (isThreadDetailsShared()) {
+          setSharedThreadDetailsOpen(!sharedThreadDetailsOpen(get().threadDetailsStartOpen));
+          set({});
+          return;
+        }
         set((state) => ({
           threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
             state.threadPanelVisibilityByThreadKey,
@@ -1729,7 +1746,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 ? { ...visibility, inlineOpen: !visibility.inlineOpen }
                 : { ...visibility, popoverOpen: !visibility.popoverOpen },
           ),
-        })),
+        }));
+      },
       removeThread: (ref) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
@@ -1872,6 +1890,7 @@ export function selectThreadPanelOpen(
   ref: ScopedThreadRef | null | undefined,
   presentation: ThreadPanelPresentation,
 ): boolean {
+  if (isThreadDetailsShared()) return sharedThreadDetailsOpen(state.threadDetailsStartOpen);
   const visibility =
     (ref ? state.threadPanelVisibilityByThreadKey[scopedThreadKey(ref)] : undefined) ??
     (state.threadDetailsStartOpen ? STARTS_OPEN : STARTS_CLOSED);
