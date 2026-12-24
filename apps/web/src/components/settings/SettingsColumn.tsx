@@ -302,7 +302,8 @@ function SettingsHome({ currentPage }: { currentPage: string | undefined }) {
 
   return (
     <div data-settings-list="home" className="flex flex-col">
-      {scope.kind !== "all" ? (
+      {/* Beside an open page, the page itself shows the scope. */}
+      {currentPage === undefined && scope.kind !== "all" ? (
         <div data-settings-list-scope="">
           <SettingsScopeSentence />
         </div>
