@@ -157,9 +157,7 @@ export function ChatCanvas({
     };
   }, [store, composerOverlayElement, timelineElement, detailsCardTopInset, rightPanelOpen]);
   const detailsCardInlineOpen = useRightPanelStore((state) =>
-    threadRef === null
-      ? false
-      : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
+    threadRef === null ? false : selectThreadPanelOpen(state, threadRef, "inline"),
   );
   const model = resolveChatCanvasModel({
     measurements,

@@ -428,6 +428,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "thread-details-start-open",
+    title: msg("Open thread details by default"),
+    to: "/settings/appearance",
+    searchTerms: [msg("hide hidden closed collapsed panel card start")],
+  },
+  {
     id: "sidebar-row-layout",
     title: msg("Sidebar thread rows"),
     to: "/settings/appearance",
