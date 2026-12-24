@@ -169,6 +169,13 @@ import { isListedUnread, isMarkedUnread, useUnreadExpiredBefore } from "./unread
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import {
+  resolveThreadActivity,
+  resolveThreadActivityStatusLabel,
+  showsThreadActivityBesideStatus,
+  ThreadActivityIcon,
+  type ThreadActivity,
+} from "./ThreadActivityIcon";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -583,7 +590,7 @@ export function SidebarInboxRowContent(props: {
       className="relative z-10 flex h-(--sidebar-inbox-row-height) min-w-0 gap-2 px-(--sidebar-row-content-inset) py-1.5"
       style={{ "--sidebar-inbox-row-height": props.height } as CSSProperties}
     >
-      <span className="flex h-[1.125rem] w-2.5 shrink-0 items-center justify-center">
+      <span className="flex h-[1.125rem] w-3.5 shrink-0 items-center justify-center">
         {props.mark}
       </span>
       <div className="min-w-0 flex-1">
@@ -1000,11 +1007,13 @@ type InboxRowKind = "needs" | "failed" | "unread" | "quiet";
 /** A row's dot: amber when it needs the user, red when it failed, foreground when unread. */
 export function InboxRowMark(props: {
   kind: InboxRowKind;
-  activity: "working" | "waiting" | "disconnected" | null;
+  connection: "connecting" | "disconnected" | null;
+  threadActivity?: ThreadActivity | null | undefined;
+  tooltipDisabled?: boolean | undefined;
   /** Names the lost connection. */
   label: string | undefined;
 }) {
-  if (props.kind === "quiet" && props.activity === "disconnected") {
+  if (props.kind === "quiet" && props.connection === "disconnected") {
     return (
       <WifiOffIcon
         role="img"
@@ -1014,18 +1023,23 @@ export function InboxRowMark(props: {
       />
     );
   }
-  // A quiet row that is running turns; one that waits on something holds still.
-  if (props.kind === "quiet" && props.activity !== null) {
+  if (props.kind === "quiet" && props.connection === "connecting") {
     return (
       <span
         aria-hidden
-        data-inbox-row-activity={props.activity}
-        className={cn(
-          "size-2.5 shrink-0 rounded-full border border-sidebar-foreground/25",
-          props.activity === "working" &&
-            "animate-spin border-t-sidebar-foreground/80 motion-reduce:animate-none",
-        )}
+        data-inbox-row-activity="waiting"
+        className="size-2.5 shrink-0 rounded-full border border-sidebar-foreground/25"
       />
+    );
+  }
+  if (
+    props.threadActivity != null &&
+    (props.kind === "quiet" ||
+      (props.kind === "unread" &&
+        (props.threadActivity.kind === "subagent" || props.threadActivity.kind === "command")))
+  ) {
+    return (
+      <ThreadActivityIcon activity={props.threadActivity} tooltipDisabled={props.tooltipDisabled} />
     );
   }
   const dotClassName =
@@ -1558,13 +1572,40 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
+  const showActivityIcon = variantAction === "settle";
+  const threadActivity =
+    showActivityIcon && !pendingSync ? resolveThreadActivity(thread, status) : null;
+  const activityTooltipDisabled = isRenaming || sortable?.isDragging || props.preview;
+  // Rows outside the inbox style spell their status out, so the slot stays empty, holding the
+  // title's place, where an idle mark would contradict it.
+  const titleActivityIcon = (className: string | undefined) =>
+    threadActivity === null ? null : showsThreadActivityBesideStatus(threadActivity, status) ? (
+      <ThreadActivityIcon
+        activity={threadActivity}
+        tooltipDisabled={activityTooltipDisabled}
+        className={className}
+      />
+    ) : (
+      <span aria-hidden className={cn("w-3.5 shrink-0", className)} />
+    );
+  const baseStatusLabel = pendingSync
+    ? gt`Pending`
+    : !listedUnread && (topStatus?.icon === "done" || topStatus?.icon === "woke")
+      ? null
+      : (topStatus?.label ?? null);
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync
-      ? gt`Pending`
-      : !listedUnread && (topStatus?.icon === "done" || topStatus?.icon === "woke")
-        ? null
-        : (topStatus?.label ?? null),
+    statusLabel:
+      threadActivity === null
+        ? baseStatusLabel
+        : resolveThreadActivityStatusLabel(
+            {
+              activity: threadActivity,
+              status,
+              baseStatusLabel,
+            },
+            messages,
+          ),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1931,6 +1972,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "title":
         return (
           <>
+            {titleActivityIcon(titleWraps ? "h-5" : undefined)}
             {title}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
@@ -2252,7 +2294,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           "list-none [content-visibility:auto]",
           sortable?.isDragging && "relative z-20 [content-visibility:visible]",
           // One step in: the row's mark starts where its group's name starts.
-          (props.dragInGroup ?? grouped) && props.insetInGroup !== false && "ps-4.5",
+          (props.dragInGroup ?? grouped) && props.insetInGroup !== false && "ps-5.5",
           grouped && "relative",
           (props.inProjectFolder || twoLineInFolder) && PROJECT_FOLDER_GROUP_INSET,
           props.followsGroupDrag && "z-20 bg-sidebar",
@@ -2306,18 +2348,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             mark={
               <InboxRowMark
                 kind={kind}
-                activity={
+                connection={
                   pendingSync
                     ? null
                     : status === "reconnecting" || status === "offline"
                       ? "disconnected"
-                      : status === "preparing" || status === "working"
-                        ? "working"
-                        : // The first connection holds still: nothing is lost yet.
-                          status === "waiting" || status === "connecting"
-                          ? "waiting"
-                          : null
+                      : status === "connecting"
+                        ? "connecting"
+                        : null
                 }
+                threadActivity={threadActivity}
+                tooltipDisabled={activityTooltipDisabled}
                 label={topStatus?.label}
               />
             }
@@ -2530,6 +2571,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline ? projectFavicon : null}
             {draftIndicator}
+            {titleActivityIcon(isRenaming ? undefined : "-me-1")}
             {title}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.

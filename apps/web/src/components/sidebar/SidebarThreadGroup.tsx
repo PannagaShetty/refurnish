@@ -67,6 +67,7 @@ import {
   resolveThreadStatusPresentation,
 } from "./SidebarThreadRow";
 import { isListedUnread, isMarkedUnread, useUnreadExpiredBefore } from "./unreadExpiry";
+import { resolveThreadActivity, resolveThreadActivityLabel } from "./ThreadActivityIcon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -117,8 +118,13 @@ function resolveHeadingStatus(
   localLastVisitedAtById: Readonly<Record<string, string>>,
   unreadExpiredBefore: number,
 ) {
-  let best: { status: ThreadListStatus; unread: boolean; goal: boolean; rank: number } | null =
-    null;
+  let best: {
+    thread: Thread;
+    status: ThreadListStatus;
+    unread: boolean;
+    goal: boolean;
+    rank: number;
+  } | null = null;
   for (const thread of members) {
     const lastVisitedAt = resolveThreadLastVisitedAt(
       thread.lastVisitedAt,
@@ -135,7 +141,7 @@ function resolveHeadingStatus(
     const rank =
       status === "ready" ? (unread ? UNREAD_DONE_RANK : undefined) : HEADING_STATUS_RANK[status];
     if (rank !== undefined && (best === null || rank < best.rank)) {
-      best = { status, unread, goal: thread.goal?.status === "active", rank };
+      best = { thread, status, unread, goal: thread.goal?.status === "active", rank };
     }
   }
   return best;
@@ -369,6 +375,17 @@ export function SidebarThreadGroup(props: {
           : INBOX_ATTENTION_STATUSES.has(markStatus)
             ? "needs"
             : "quiet";
+  const headingActivity =
+    showsMark && headingStatus
+      ? resolveThreadActivity(headingStatus.thread, headingStatus.status)
+      : null;
+  const headingStatusSrLabel =
+    headingActivity !== null &&
+    (markKind === "quiet" ||
+      (markKind === "unread" &&
+        (headingActivity.kind === "subagent" || headingActivity.kind === "command")))
+      ? resolveThreadActivityLabel(headingActivity, m)
+      : status?.label;
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -474,7 +491,7 @@ export function SidebarThreadGroup(props: {
             className={cn(
               "flex shrink-0 items-center justify-center",
               // The chevron takes the place of a row's mark, so names line up with row titles.
-              props.branches ? "w-3" : "w-2.5",
+              props.branches ? "w-3" : "w-3.5",
             )}
           >
             <ChevronDownIcon
@@ -534,14 +551,16 @@ export function SidebarThreadGroup(props: {
           {showsMark ? members.length : null}
           {showsMark ? (
             <>
-              <span className="flex w-2.5 shrink-0 items-center justify-center">
+              <span className="flex w-3.5 shrink-0 items-center justify-center">
                 <InboxRowMark
                   kind={markKind}
-                  activity={markStatus === "waiting" ? "waiting" : "working"}
+                  connection={null}
+                  threadActivity={headingActivity}
+                  tooltipDisabled={isDragging || menuOpen}
                   label={undefined}
                 />
               </span>
-              <span className="sr-only">{status.label}</span>
+              <span className="sr-only">{headingStatusSrLabel}</span>
             </>
           ) : props.branches && status ? (
             <>
