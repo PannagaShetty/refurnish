@@ -71,7 +71,6 @@ import {
   IconFolderCode,
   IconFolderFill,
   IconFolderOpen,
-  IconGear,
   IconGlobe,
   IconGlobeLines,
   IconHash,
@@ -1031,7 +1030,14 @@ export const SendIcon = /* @__PURE__ */ draw(
   </>,
 );
 export const ServerIcon = /* @__PURE__ */ pierre("server", IconServer);
-export const SettingsIcon = /* @__PURE__ */ pierre("settings", IconGear);
+// The packaged gear has eight teeth, which run together at 16px on a 1x display.
+export const SettingsIcon = /* @__PURE__ */ draw(
+  "settings",
+  <>
+    <path d="M6.42 3.15L6.52 1.06L9.48 1.06L9.58 3.15L11.41 4.21L13.28 3.25L14.75 5.81L12.99 6.94L12.99 9.06L14.75 10.19L13.28 12.75L11.41 11.79L9.58 12.85L9.48 14.94L6.52 14.94L6.42 12.85L4.59 11.79L2.72 12.75L1.25 10.19L3.01 9.06L3.01 6.94L1.25 5.81L2.72 3.25L4.59 4.21Z" />
+    <circle cx="8" cy="8" r="2.1" />
+  </>,
+);
 export const Settings2Icon = /* @__PURE__ */ pierre("settings2", IconSliders);
 export const ShieldIcon = /* @__PURE__ */ pierre("shield", IconShield);
 export const ShieldCheckIcon = /* @__PURE__ */ draw(
