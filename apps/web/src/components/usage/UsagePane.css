@@ -314,9 +314,15 @@
   height: 12px;
   color: var(--usage-icon);
 }
+/* A window named after its models can be wider than the column; it wraps instead of covering
+   the meter. */
 [data-usage-meter-reset] > [data-usage-muted] {
+  max-width: 100%;
   font-size: 11px;
   line-height: 15px;
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 [data-usage-meter-detail],
