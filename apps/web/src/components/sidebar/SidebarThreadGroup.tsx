@@ -209,8 +209,13 @@ export function useSidebarOutlines(input: {
     NO_COLLAPSED_GROUPS,
     CollapsedGroupIds,
   );
-  const toggleGroup = (section: SidebarSection, groupId: string) => {
-    const key = collapseKey(section, groupId);
+  // The open thread keeps its row, so folding a group that lists no other would hide nothing. Such a
+  // group reads as open, and its heading does nothing.
+  const listsOnlyRoute = (members: readonly Thread[]) =>
+    members.length === 1 && threadKeyOf(members[0]!) === routeKey;
+  const toggleGroup = ({ section, group, members }: Outline) => {
+    if (listsOnlyRoute(members)) return;
+    const key = collapseKey(section, group.id);
     // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
     setStored((ids) =>
       ids.includes(key)
@@ -240,7 +245,9 @@ export function useSidebarOutlines(input: {
       members,
       partial: section === "settled" && (settledGroups.get(group.id)?.length ?? 0) > members.length,
       active: routeKey !== null && members.some((thread) => threadKeyOf(thread) === routeKey),
-      collapsed: toggled.has(collapseKey(section, group.id)) !== startsCollapsed(section),
+      collapsed:
+        toggled.has(collapseKey(section, group.id)) !== startsCollapsed(section) &&
+        !listsOnlyRoute(members),
       sharedWakeAt:
         section === "snoozed" && members.every((thread) => thread.snoozedUntil === wakeAt)
           ? (wakeAt ?? null)

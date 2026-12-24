@@ -496,6 +496,14 @@ function resolveDraggedSettledOrder(
   ]).map(threadShellKey);
 }
 
+/** Closing such a section would hide nothing, since the open thread keeps its row. */
+function holdsOnlyRouteThread(
+  threads: readonly EnvironmentThreadShell[],
+  routeThreadKey: string | null,
+): boolean {
+  return threads.length === 1 && threadShellKey(threads[0]!) === routeThreadKey;
+}
+
 function routeThreadOnly(
   threads: readonly EnvironmentThreadShell[],
   routeThreadKey: string | null,
@@ -605,9 +613,9 @@ function useSidebarThreads(input: {
   const nowMinute = useNowMinute();
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
-  const [settledShelfExpanded, setSettledShelfExpanded] = useState(false);
-  const [snoozedShelfExpanded, setSnoozedShelfExpanded] = useState(false);
-  const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
+  const [settledShelfOpen, setSettledShelfExpanded] = useState(false);
+  const [snoozedShelfOpen, setSnoozedShelfExpanded] = useState(false);
+  const [workingShelfOpen, setWorkingShelfExpanded] = useLocalStorage(
     WORKING_SHELF_EXPANDED_KEY,
     true,
     Schema.Boolean,
@@ -644,17 +652,17 @@ function useSidebarThreads(input: {
   const listedWorking = partition.workingThreads.filter(listsOwnSidebarRow);
   const snoozedThreads = partition.snoozedThreads.filter(listsOwnSidebarRow);
   const settledThreads = partition.settledThreads.filter(listsOwnSidebarRow);
-  const [pinnedExpanded, setPinnedExpanded] = useLocalStorage(
+  const [pinnedOpen, setPinnedExpanded] = useLocalStorage(
     "classic:sidebar:pinned-expanded",
     true,
     Schema.Boolean,
   );
-  const [needsExpanded, setNeedsExpanded] = useLocalStorage(
+  const [needsOpen, setNeedsExpanded] = useLocalStorage(
     "classic:sidebar:needs-expanded",
     true,
     Schema.Boolean,
   );
-  const [idleExpanded, setIdleExpanded] = useLocalStorage(
+  const [idleOpen, setIdleExpanded] = useLocalStorage(
     "classic:sidebar:idle-expanded",
     true,
     Schema.Boolean,
@@ -676,7 +684,19 @@ function useSidebarThreads(input: {
     listsGroups: folderGroups === null,
     now: partition.snoozeNow,
   });
-  // A closed section keeps the open thread's row.
+  // A closed section keeps the open thread's row. With no other row to hide it reads as open, and
+  // its heading does nothing.
+  const pinnedFixed =
+    pinnedGroups.length === 0 && holdsOnlyRouteThread(pinnedThreads, routeRowThreadKey);
+  const needsFixed = holdsOnlyRouteThread(needsThreads, routeRowThreadKey);
+  const idleFixed = holdsOnlyRouteThread(activeThreads, routeRowThreadKey);
+  const workingFixed = holdsOnlyRouteThread(listedWorking, routeRowThreadKey);
+  const snoozedFixed = holdsOnlyRouteThread(snoozedThreads, shelfRouteThreadKey);
+  const pinnedExpanded = pinnedOpen || pinnedFixed;
+  const needsExpanded = needsOpen || needsFixed;
+  const idleExpanded = idleOpen || idleFixed;
+  const workingShelfExpanded = workingShelfOpen || workingFixed;
+  const snoozedShelfExpanded = snoozedShelfOpen || snoozedFixed;
   const visiblePinned = pinnedExpanded
     ? pinnedThreads
     : routeThreadOnly([...pinnedGroupThreads, ...pinnedThreads], routeRowThreadKey);
@@ -695,7 +715,7 @@ function useSidebarThreads(input: {
       environmentIds: [...serverConfigs.keys()],
       scopedProjectKeys,
     }),
-    expanded: settledShelfExpanded,
+    expanded: settledShelfOpen,
     visibleCount: settledVisibleCount,
   });
   const shelves = deriveThreadListShelves({
@@ -704,7 +724,7 @@ function useSidebarThreads(input: {
     settledThreads,
     workingShelfExpanded,
     snoozedShelfExpanded,
-    settledShelfExpanded,
+    settledShelfExpanded: settledShelfOpen,
     workingRouteThreadKey: routeRowThreadKey,
     parkedRouteThreadKey: shelfRouteThreadKey,
     settledLimit: settledVisibleCount,
@@ -722,6 +742,9 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
+  const settledFixed =
+    settledCount === 1 && holdsOnlyRouteThread(settledThreads, shelfRouteThreadKey);
+  const settledShelfExpanded = settledShelfOpen || settledFixed;
   const projectFolders =
     folderGroups === null
       ? null
@@ -786,15 +809,21 @@ function useSidebarThreads(input: {
     groups,
     visiblePinned,
     pinnedExpanded,
-    togglePinned: () => setPinnedExpanded((value) => !value),
+    togglePinned: () => {
+      if (!pinnedFixed) setPinnedExpanded((value) => !value);
+    },
     activeThreads,
     needsThreads,
     visibleNeeds,
     needsExpanded,
-    toggleNeeds: () => setNeedsExpanded((value) => !value),
+    toggleNeeds: () => {
+      if (!needsFixed) setNeedsExpanded((value) => !value);
+    },
     visibleActiveThreads,
     idleExpanded,
-    toggleIdle: () => setIdleExpanded((value) => !value),
+    toggleIdle: () => {
+      if (!idleFixed) setIdleExpanded((value) => !value);
+    },
     threads,
     searchableThreads: [
       ...partition.pinnedThreads,
@@ -814,11 +843,17 @@ function useSidebarThreads(input: {
         count: current.count + THREAD_LIST_SETTLED_PAGE_COUNT,
       })),
     settledShelfExpanded,
-    toggleSettledShelf: () => setSettledShelfExpanded((value) => !value),
+    toggleSettledShelf: () => {
+      if (!settledFixed) setSettledShelfExpanded((value) => !value);
+    },
     snoozedShelfExpanded,
-    toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
+    toggleSnoozedShelf: () => {
+      if (!snoozedFixed) setSnoozedShelfExpanded((value) => !value);
+    },
     workingShelfExpanded,
-    toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
+    toggleWorkingShelf: () => {
+      if (!workingFixed) setWorkingShelfExpanded((value) => !value);
+    },
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -4318,7 +4353,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               for (const member of outline.members)
                                 attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                             }}
-                            onToggle={() => toggleGroup(outline.section, outline.group.id)}
+                            onToggle={() => toggleGroup(outline)}
                             onSettle={() => {
                               if (!checkThreadOperations(outline.members, true, messages)) return;
                               if (outline.section === "settled") {

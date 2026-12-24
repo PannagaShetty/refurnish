@@ -1617,6 +1617,32 @@ describe("sidebar order", () => {
     await expect
       .element(screen.getByTestId("sidebar-idle-shelf-toggle"))
       .toHaveAttribute("aria-expanded", "false");
+    await screen.unmount();
+    // With only the open thread to list, closing would hide nothing: Idle, or a group, reads as open
+    // and a click on it changes nothing.
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(open.environmentId, open.id),
+    });
+    const group = { id: "solo", name: "Solo" };
+    for (const [only, row] of [
+      [open, "shelf:idle"],
+      [{ ...open, group }, "group:active:solo"],
+    ] as const) {
+      vi.mocked(useQuietThreadShells).mockReturnValue([only]);
+      await using alone = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      const heading = () =>
+        alone.container.querySelector<HTMLElement>(`button[data-sidebar-row="${row}"]`)!;
+      await expect.poll(heading).not.toBeNull();
+      await userEvent.click(heading());
+      expect(heading().getAttribute("aria-expanded")).toBe("true");
+      expect(listed(alone.container)).toEqual(["open-idle"]);
+    }
+    expect(window.localStorage.getItem(storageKey)).toBe("false");
   });
 
   it("updates the open thread's section and group immediately", async () => {
