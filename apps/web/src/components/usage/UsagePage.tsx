@@ -435,12 +435,12 @@ export function UsagePage() {
           ) : (
             <>
               <section ref={limitsRef} aria-label={gt`Limits`} data-usage-section="">
-                {limitsLoading && limitPresentations.size > 0 ? (
-                  <LimitsWhileLoading
-                    presentations={limitPresentations}
-                    now={limitsNow}
-                    showChatGptSharing={showChatGptSharing}
-                  />
+                {limitsLoading &&
+                limitPresentations.size > 0 &&
+                !hasKnownLimits(limitPresentations) ? (
+                  <p data-usage-muted-line="">
+                    <T>Loading limits…</T>
+                  </p>
                 ) : (
                   <UsageMeters
                     presentations={limitPresentations}
@@ -503,19 +503,15 @@ export function UsagePage() {
   );
 }
 
-/** While the first limits read runs, meters already known show; with none, one loading line. */
-function LimitsWhileLoading(props: Parameters<typeof UsageMeters>[0]) {
-  const known = [...props.presentations.values()].some((presentation) =>
+/**
+ * While the first limits read runs, meters already known show; with none, one loading line. Both
+ * states share one UsageMeters, so its meters do not mount and grow again when the read ends.
+ */
+function hasKnownLimits(presentations: Parameters<typeof UsageMeters>[0]["presentations"]) {
+  return [...presentations.values()].some((presentation) =>
     (presentation.serverConfig?.providers ?? []).some(
       (provider) => provider.usageLimits !== undefined && provider.usageLimits.windows.length > 0,
     ),
-  );
-  return known ? (
-    <UsageMeters {...props} />
-  ) : (
-    <p data-usage-muted-line="">
-      <T>Loading limits…</T>
-    </p>
   );
 }
 
