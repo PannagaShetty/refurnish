@@ -402,7 +402,7 @@
     transition: none;
   }
 }
-/* working spinner, literal port of .spark from working-pill.html */
+/* Working spinner. It turns smoothly, like the app's other loaders; only its transform animates. */
 [data-activity="spark"] {
   display: inline-block;
   flex: none;
@@ -411,7 +411,7 @@
   height: 15px;
   vertical-align: middle;
   color: color-mix(in srgb, var(--foreground) 80%, var(--background));
-  animation: activity-spark-spin 1.45s steps(10) infinite;
+  animation: activity-spark-spin 1.45s linear infinite;
 }
 [data-activity="spark"] > i {
   position: absolute;
